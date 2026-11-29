@@ -1029,6 +1029,126 @@ export const REMOVE_FX_MODES = {
 };
 
 /* ======================================================================== */
+/*  Durações                                                                */
+/* ======================================================================== */
+
+/**
+ * Por quanto tempo uma coisa dura.
+ *
+ * Há dois relógios no jogo, e cada modo usa o seu:
+ *
+ *   RODADAS  — conta no combate, uma a cada turno do portador.
+ *   TEMPO    — hora, dia, semana, mês e ano contam no relógio do mundo
+ *              (`game.time.worldTime`), que o Mestre avança entre as cenas.
+ *              Uma maldição de uma semana atravessa quantos combates
+ *              houver e cai quando a semana passa, não quando a luta acaba.
+ *   CENA     — vale enquanto a cena durar, sem contagem.
+ *   PERMANENTE — não acaba sozinha: sai quando alguém a tirar.
+ *
+ * O número ao lado é a QUANTIDADE: "3" + "dia" são três dias, e "1" + "hora"
+ * é a hora que se esperava. Cena e permanente ignoram o número.
+ */
+export const DURATION_MODES = {
+  rounds: "Em rodadas",
+  scene: "Até o fim da cena",
+  hour: "Horas",
+  day: "Dias",
+  week: "Semanas",
+  month: "Meses",
+  year: "Anos",
+  permanent: "Permanente",
+};
+
+/** Quantos segundos vale cada unidade de tempo (mês = 30 dias, ano = 365). */
+export const DURATION_SECONDS = {
+  hour: 3600,
+  day: 86400,
+  week: 604800,
+  month: 2592000,
+  year: 31536000,
+};
+
+/** O modo conta no relógio do mundo? */
+export function isTimedDuration(mode) {
+  return Object.prototype.hasOwnProperty.call(DURATION_SECONDS, mode);
+}
+
+/** O relógio do mundo agora, em segundos (0 quando não há jogo). */
+export function worldNow() {
+  return Number(globalThis.game?.time?.worldTime) || 0;
+}
+
+/**
+ * Traduz "modo + quantidade" no que vai ser gravado na duração.
+ *
+ * @returns {{mode:string, rounds:number, until:number|null}}
+ *   rounds — quantas rodadas (0 quando não conta por rodada)
+ *   until  — o instante do relógio do mundo em que acaba (null se não conta
+ *            no relógio)
+ */
+export function durationFrom(mode, quantidade = 1, agora = null) {
+  const modo = mode && modo_valido(mode) ? mode : "scene";
+  const qtd = Math.max(1, Math.round(Number(quantidade) || 0) || 1);
+  if (modo === "rounds") return { mode: "rounds", rounds: qtd, until: null };
+  if (isTimedDuration(modo)) {
+    const base = agora === null ? worldNow() : Number(agora) || 0;
+    return { mode: modo, rounds: 0, until: base + DURATION_SECONDS[modo] * qtd };
+  }
+  // cena e permanente não contam nada: ficam até alguém encerrar.
+  return { mode: modo, rounds: 0, until: null };
+}
+
+function modo_valido(m) {
+  return Object.prototype.hasOwnProperty.call(DURATION_MODES, m);
+}
+
+/**
+ * A duração já venceu, pelo relógio do mundo?
+ * Só responde sim para o que conta no relógio: rodadas vencem no turno, e
+ * cena e permanente não vencem por tempo nenhum.
+ */
+export function durationExpired(duration, agora = null) {
+  if (!duration?.until) return false;
+  const t = agora === null ? worldNow() : Number(agora) || 0;
+  return t >= Number(duration.until);
+}
+
+/** Quanto falta, em palavras ("2 dias", "3 horas", "faltam minutos"). */
+export function durationLeftLabel(duration, agora = null) {
+  if (!duration?.until) return "";
+  const t = agora === null ? worldNow() : Number(agora) || 0;
+  const faltam = Math.max(0, Number(duration.until) - t);
+  if (faltam <= 0) return "acabou";
+  const unidades = [
+    ["year", "ano", "anos"], ["month", "mês", "meses"], ["week", "semana", "semanas"],
+    ["day", "dia", "dias"], ["hour", "hora", "horas"],
+  ];
+  for (const [chave, um, varios] of unidades) {
+    const seg = DURATION_SECONDS[chave];
+    if (faltam >= seg) {
+      const n = Math.floor(faltam / seg);
+      return `${n} ${n === 1 ? um : varios}`;
+    }
+  }
+  const min = Math.ceil(faltam / 60);
+  return `${min} min`;
+}
+
+/** Como a duração se lê inteira ("3 dias", "5 rodadas", "permanente"). */
+export function durationLabel(mode, quantidade = 1) {
+  if (mode === "scene") return "até o fim da cena";
+  if (mode === "permanent") return "permanente";
+  const qtd = Math.max(1, Math.round(Number(quantidade) || 0) || 1);
+  const nomes = {
+    rounds: ["rodada", "rodadas"], hour: ["hora", "horas"], day: ["dia", "dias"],
+    week: ["semana", "semanas"], month: ["mês", "meses"], year: ["ano", "anos"],
+  };
+  const par = nomes[mode];
+  if (!par) return "";
+  return `${qtd} ${qtd === 1 ? par[0] : par[1]}`;
+}
+
+/* ======================================================================== */
 /*  Condicional: o efeito que só vale quando a circunstância acontece       */
 /* ======================================================================== */
 

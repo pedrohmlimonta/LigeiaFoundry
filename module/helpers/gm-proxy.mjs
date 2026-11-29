@@ -499,7 +499,10 @@ async function executarTransformacao(pedido) {
     effects: [],
     conditionId: "",
     disabled: false,
-    duration: { rounds: String(rounds), remaining: rounds },
+    duration: {
+      rounds: String(rounds), remaining: rounds,
+      mode: pedido.durMode || "rounds", until: pedido.until ?? null,
+    },
     fxId: foundry.utils.randomID(),
     source: pedido.source || "",
     transform: {

@@ -13,7 +13,8 @@ import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PRE
          chainTargetKeys, actionShowsInSheet, defesasComoAlvos, resistenciasComoAlvos,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
-         EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES } from "../helpers/effects.mjs";
+         EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
+         DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
 
 import { createSustainLink, isSustainLink } from "../helpers/sustain.mjs";
 import { actionEconomyOn, spendActions, refundActions, restoreActions, actionPoolFor, poolEntries,
@@ -341,6 +342,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.weaponTagSuggestions = tipagensConhecidas();
     // CLASSIFICAÇÃO dos efeitos (polaridade × natureza), lida pelas
     // dissipações para saber o que podem anular.
+    context.durationModes = DURATION_MODES;
     context.fxPolarities = FX_POLARITIES;
     context.fxNatures = FX_NATURES;
     // ECONOMIA DE AÇÕES: o painel da rodada só existe com a mecânica ligada.
@@ -427,6 +429,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         // VÍNCULO DE SUSTENTAÇÃO: este efeito não modifica nada — ele segura
         // uma coisa de pé pagando uma ação por rodada. Desligá-lo larga a
         // coisa, e é isso que a nota na ficha explica.
+        // Cena e permanente não têm número a preencher; as de tempo mostram
+        // quanto falta no relógio do mundo.
+        durationSemNumero: ae.duration?.mode === "scene" || ae.duration?.mode === "permanent",
+        durationRestante: durationLeftLabel(ae.duration),
         isSustain: isSustainLink(ae),
         sustainNote: isSustainLink(ae)
           ? `Custa ${ACTION_TYPES[ae.sustain.action]?.label || ae.sustain.action} por rodada. ${
@@ -461,7 +467,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
             ? `Regen +${ae.tickHeal.amount} ${({ hp: "PV", mp: "PM", heroic: "PH" })[ae.tickHeal.resource || "hp"]}/rodada`
             : "",
         ].filter(Boolean).join(" · "),
-        hasDuration: resolveEffectValue(ae.duration?.rounds, actor) > 0,
+        // O botão de passar uma rodada só faz sentido em duração por
+        // rodada: as de tempo correm no relógio do mundo.
+        hasDuration: (ae.duration?.mode || "rounds") === "rounds"
+          && resolveEffectValue(ae.duration?.rounds, actor) > 0,
         // Rodadas que ainda faltam (parte do total quando ainda não começou).
         durationLeft: resolveEffectValue(ae.duration?.rounds, actor) > 0
           ? ((ae.duration.remaining > 0) ? ae.duration.remaining : resolveEffectValue(ae.duration.rounds, actor))
@@ -1185,6 +1194,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       label: ae.label || "Encantamento",
       effects: ae.effects,
       rounds: String(ae.duration?.rounds ?? "0"),
+      // O encantamento herda a duração do efeito que o criou — inclusive o
+      // instante de acabar, para o relógio não reiniciar na troca de item.
+      durMode: ae.duration?.mode || "rounds",
+      until: ae.duration?.until ?? null,
       source: actor.name,
     });
     if (!ok) return;

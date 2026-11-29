@@ -22,7 +22,7 @@
 
 import { measuredTemplatesAvailable } from "./compat.mjs";
 import { passesAreaFilter } from "./dice.mjs";
-import { areaFilterOverrideFor, resolveEffectValue, actionIndexOf } from "./effects.mjs";
+import { areaFilterOverrideFor, resolveEffectValue, actionIndexOf, durationFrom } from "./effects.mjs";
 
 function MTObjectClass() {
   return (
@@ -152,7 +152,15 @@ function buildEmanationFlags(actor, item, action) {
     // primeira rolagem; usado como CD das defesas por turno. null = ainda não
     // rolado (ou ação sem ataque).
     attackTotal: null,
-    // Duração: rounds>0 = N rodadas; 0 = até o fim da cena.
+    // Duração: o modo diz onde ela conta. Rodadas descem a cada rodada do
+    // combate; hora, dia, semana, mês e ano vencem no relógio do mundo;
+    // cena e permanente não vencem sozinhas.
+    ...(() => {
+      const d = durationFrom(action.persistDurationMode, resolveEffectValue(action.persistRounds, actor));
+      // Quantidade 0 em rodadas é o velho "até o fim da cena".
+      const semConta = d.mode === "rounds" && resolveEffectValue(action.persistRounds, actor) <= 0;
+      return { durMode: semConta ? "scene" : d.mode, until: d.until };
+    })(),
     rounds: resolveEffectValue(action.persistRounds, actor),
     // Rodada do combate em que foi criada (para expiração).
     createdRound: game.combat?.round ?? null,

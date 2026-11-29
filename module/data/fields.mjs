@@ -134,6 +134,10 @@ export function activatableFields() {
         effects: effectField(),
         rounds: new fields.StringField({ blank: true, initial: "0" }),
         remaining: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        // Como a duração conta. "rounds" é o padrão por causa dos
+        // encantamentos antigos, que só sabiam contar rodadas.
+        durMode: new fields.StringField({ blank: true, initial: "rounds" }),
+        until: new fields.NumberField({ required: false, nullable: true, initial: null }),
         source: new fields.StringField({ blank: true, initial: "" }),
         disabled: new fields.BooleanField({ initial: false }),
       }),
@@ -508,8 +512,12 @@ export function actionEntryField() {
         fxValue: new fields.StringField({ blank: true, initial: "0" }),
         // Para reroll: se true, rerrola TODOS os dados no valor alvo.
         fxAll: new fields.BooleanField({ initial: false }),
-        // Duração: "rounds" (em rodadas) ou "scene" (até o fim da cena)
-        durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "scene"] }),
+        // Duração: rodadas, até o fim da cena, um tempo do relógio do
+        // mundo (hora, dia, semana, mês, ano) ou permanente.
+        // Ver helpers/effects.mjs — DURATION_MODES.
+        durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+        // A QUANTIDADE da duração: "3" com o modo "dia" são três dias.
+        // Cena e permanente ignoram este número.
         durationRounds: new fields.StringField({ blank: true, initial: "1" }),
           // CONDICIONAL: o efeito só vale quando a circunstância acontece.
         // Desligado (o normal), o efeito vale sempre que o item estiver ativo.
@@ -690,7 +698,9 @@ export function actionEntryField() {
       }),
       { initial: [] },
     ),
-    // Duração da transformação: rodadas (0 = até ser desfeita à mão).
+    // Duração da transformação: modo e quantidade (0 rodadas, cena ou
+    // permanente = até ser desfeita à mão, apagando o efeito na ficha nova).
+    transformDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
     transformRounds: new fields.StringField({ blank: true, initial: "0" }),
     // Leva os PV atuais para a forma nova, em vez de entrar com a vida
     // cheia da criatura.
@@ -727,7 +737,9 @@ export function actionEntryField() {
           initial: "same",
           choices: ["same", "friendly", "neutral", "hostile", "secret"],
         }),
-        // Quantas rodadas a criatura dura. 0 = fica até ser removida.
+        // Quanto a criatura dura: o modo e a quantidade. 0 rodadas (ou o
+        // modo permanente) = fica até ser dispensada.
+        durationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
         rounds: new fields.StringField({ blank: true, initial: "0" }),
         // Entrega o controle do token a quem conjurou.
         giveControl: new fields.BooleanField({ initial: true }),
@@ -755,7 +767,10 @@ export function actionEntryField() {
     // uma duração. Enquanto ativa, todo token que INICIAR o turno dentro da
     // área refaz a rolagem/efeito da ação automaticamente (emanação contínua).
     persistArea: new fields.BooleanField({ initial: false }),
-    // Duração da emanação: número de rodadas, ou 0 = até o fim da cena.
+    // Duração da emanação: o modo diz se conta em rodadas, no relógio do
+    // mundo (hora, dia, semana, mês, ano), até o fim da cena ou nunca.
+    persistDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+    // A QUANTIDADE da duração (rodadas, dias…). 0 = até o fim da cena.
     persistRounds: new fields.StringField({ blank: true, initial: "1" }),
     // Se a área deve afetar também quem a criou ao iniciar o turno dentro dela.
     persistAffectsSelf: new fields.BooleanField({ initial: false }),

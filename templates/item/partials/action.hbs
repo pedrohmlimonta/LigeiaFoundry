@@ -115,9 +115,16 @@
       </label>
       {{#if act.persistArea}}
       <div class="lig-item-row">
-        <label>Duração (rodadas, 0 = até fim da cena)
-          <input type="text" value="{{act.persistRounds}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.persistRounds"/>
+        <label>Duração
+          <select name="system.actions.{{i}}.persistDurationMode">
+            {{selectOptions ../durationModes selected=act.persistDurationMode}}
+          </select>
         </label>
+        {{#unless (or (eq act.persistDurationMode "scene") (eq act.persistDurationMode "permanent"))}}
+        <label title="A quantidade da duração: 3 com o modo 'dia' são três dias. Em rodadas, 0 = até o fim da cena. Aceita fórmula com @variáveis: @nivel, ceil(@nivel/2)." >Quantas
+          <input type="text" value="{{act.persistRounds}}" name="system.actions.{{i}}.persistRounds"/>
+        </label>
+        {{/unless}}
         <label class="lig-inline-check">
           <input type="checkbox" name="system.actions.{{i}}.persistAffectsSelf" {{checked act.persistAffectsSelf}}/>
           Afeta também a fonte
@@ -615,15 +622,14 @@
         <div class="lig-item-row">
           <label>Duração
             <select name="system.actions.{{i}}.appliesEffects.{{fi}}.durationMode">
-              <option value="scene" {{#if (eq fx.durationMode "scene")}}selected{{/if}}>Até o fim da cena</option>
-              <option value="rounds" {{#if (eq fx.durationMode "rounds")}}selected{{/if}}>Em rodadas</option>
+              {{selectOptions ../../durationModes selected=fx.durationMode}}
             </select>
           </label>
-          {{#if (eq fx.durationMode "rounds")}}
-          <label>Rodadas
-            <input type="text" value="{{fx.durationRounds}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.appliesEffects.{{fi}}.durationRounds"/>
+          {{#unless (or (eq fx.durationMode "scene") (eq fx.durationMode "permanent"))}}
+          <label title="A quantidade da duração: 3 com o modo 'dia' são três dias. Aceita fórmula com @variáveis: @nivel, ceil(@nivel/2).">Quantas
+            <input type="text" value="{{fx.durationRounds}}" name="system.actions.{{i}}.appliesEffects.{{fi}}.durationRounds"/>
           </label>
-          {{/if}}
+          {{/unless}}
           <label class="lig-inline-check" title="Condicional: o efeito só vale enquanto a circunstância acontecer — PV pela metade, mana zerada, uma condição marcada, um item ligado.">
             <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.enabled" {{checked fx.conditional.enabled}}/> condicional
           </label>
@@ -775,9 +781,16 @@
       <div class="lig-subtitle">Transformação (virar outra criatura)</div>
       {{#if act.transforms.length}}
       <div class="lig-item-row lig-summon-geral">
-        <label title="Quantas rodadas a forma dura. 0 = até ser desfeita à mão, apagando o efeito na ficha nova.">Rodadas
+        <label>Duração
+          <select name="system.actions.{{i}}.transformDurationMode">
+            {{selectOptions ../durationModes selected=act.transformDurationMode}}
+          </select>
+        </label>
+        {{#unless (or (eq act.transformDurationMode "scene") (eq act.transformDurationMode "permanent"))}}
+        <label title="Quanto a forma dura. Em rodadas, 0 = até ser desfeita à mão, apagando o efeito na ficha nova.">Quanto
           <input type="text" name="system.actions.{{i}}.transformRounds" value="{{act.transformRounds}}"/>
         </label>
+        {{/unless}}
         <label class="lig-inline-check" title="A forma nova entra com os PV atuais do alvo, em vez da vida cheia da criatura.">
           <input type="checkbox" name="system.actions.{{i}}.transformKeepHp" {{checked act.transformKeepHp}}/> manter os PV
         </label>
@@ -844,9 +857,16 @@
               <option value="secret" {{#if (eq sum.disposition "secret")}}selected{{/if}}>Secreta</option>
             </select>
           </label>
-          <label title="Quantas rodadas a criatura fica. 0 = até ser removida à mão.">Rodadas
+          <label>Duração
+            <select name="system.actions.{{i}}.summons.{{si}}.durationMode">
+              {{selectOptions ../../durationModes selected=sum.durationMode}}
+            </select>
+          </label>
+          {{#unless (or (eq sum.durationMode "scene") (eq sum.durationMode "permanent"))}}
+          <label title="Quanto a criatura fica. Em rodadas, 0 = até ser removida à mão.">Quanto
             <input type="text" name="system.actions.{{i}}.summons.{{si}}.rounds" value="{{sum.rounds}}"/>
           </label>
+          {{/unless}}
           {{#if ../../actionEconomy}}
           <label title="Sustentação: a criatura só fica em campo enquanto quem a conjurou pagar esta ação por rodada. Sem a ação, ela some da cena e da iniciativa.">Sustentar
             <select name="system.actions.{{i}}.summons.{{si}}.sustain">

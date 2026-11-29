@@ -191,6 +191,23 @@ uma aura em volta de quem o carrega: o valor do efeito é o raio, e o texto ao
 lado nomeia a ação que a aura dispara a cada turno (vazio = só o círculo). A
 aura nasce quando o efeito fica ativo e some quando ele sai.
 
+### Durações
+Onde houver duração, há a mesma lista: **rodadas**, **até o fim da cena**,
+**horas**, **dias**, **semanas**, **meses**, **anos** e **permanente** — mais
+a quantidade ao lado (3 com "dias" são três dias; cena e permanente não
+pedem número). Vale para o efeito que uma ação aplica, o efeito já na ficha,
+a **emanação** (área ou aura contínua), cada **criatura conjurada**, a
+**transformação** e o **encantamento** gravado num item.
+
+As rodadas descontam no combate, como sempre. As durações de tempo contam no
+**relógio do mundo** do Foundry: passado o prazo, o efeito sai sozinho,
+esteja ou não alguém em combate — adiantar oito horas de descanso encerra o
+que durava uma hora e deixa de pé o que durava um mês. A ficha mostra quanto
+falta ("4 dias", "2 horas") e esconde o botão de passar rodada no que não
+conta por rodada. Cena e permanente não vencem sozinhas — saem pelo ✕ na
+ficha, por uma ação que as dissipe ou pelo fim do que as sustentava. Fichas,
+itens e ações de antes seguem em rodadas, como estavam.
+
 ### Caixa de rolagem
 Antes de cada rolagem abre uma caixa para ajustar bônus, dados de melhoria e
 a CD (ou o atributo de defesa do alvo). Com a economia de ações ligada, ela

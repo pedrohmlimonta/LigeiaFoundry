@@ -12,7 +12,8 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
          FX_POLARITY_FILTERS, FX_NATURE_FILTERS,
-         COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO } from "../helpers/effects.mjs";
+         COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO,
+         DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
@@ -322,6 +323,13 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           if (arr[i].applyAllEffects === undefined) arr[i].applyAllEffects = false;
           // Sustentação da emanação: mesmo caso do custo de ação.
           if (arr[i].persistSustain === undefined) arr[i].persistSustain = cur.persistSustain || "none";
+          // Duração da emanação: o seletor e o número só são desenhados com a
+          // emanação ligada, e o número também desaparece nos modos que não
+          // pedem conta (cena, permanente) — preserva os dois.
+          if (arr[i].persistDurationMode === undefined) {
+            arr[i].persistDurationMode = cur.persistDurationMode || "rounds";
+          }
+          if (arr[i].persistRounds === undefined) arr[i].persistRounds = cur.persistRounds ?? "0";
           // Formas da transformação: mesma história da conjuração.
           const tr = arr[i].transforms;
           if (tr && !Array.isArray(tr) && typeof tr === "object") {
@@ -330,6 +338,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
             arr[i].transforms = foundry.utils.deepClone(cur.transforms || []);
           }
           if (arr[i].transformRounds === undefined) arr[i].transformRounds = cur.transformRounds ?? "0";
+          if (arr[i].transformDurationMode === undefined) {
+            arr[i].transformDurationMode = cur.transformDurationMode || "rounds";
+          }
           // Criaturas conjuradas: a lista é montada por drag&drop, então um
           // submit parcial não a traz. Objeto indexado → array; ausente →
           // preserva o que está no documento.
@@ -350,6 +361,11 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
               // número geral — sem preservar, destravar "geral" mostraria 1
               // no lugar do que estava configurado.
               if (s.count === undefined) s.count = antigos[j]?.count ?? "1";
+              // A duração: cena e permanente não pedem número, então o campo
+              // da conta sai do formulário — sem preservar, voltar para
+              // rodadas mostraria 0 no lugar do que estava configurado.
+              if (s.durationMode === undefined) s.durationMode = antigos[j]?.durationMode || "rounds";
+              if (s.rounds === undefined) s.rounds = antigos[j]?.rounds ?? "0";
             });
           }
           // O número geral só é desenhado quando há criaturas na lista.
@@ -539,6 +555,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     // CLASSIFICAÇÃO dos efeitos (polaridade e natureza) e os filtros que a
     // dissipação usa para alcançar só uma parte deles.
     // CONDICIONAL: as listas da circunstância que liga um efeito ou um item.
+    context.durationModes = DURATION_MODES;
     context.condKinds = COND_KINDS;
     context.condOps = COND_OPS;
     context.condResources = COND_RESOURCES;
@@ -741,7 +758,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
 
     context.enchantments = (item.system?.enchantments || []).map((e) => ({
       ...e,
-      duracaoTexto: (e.remaining > 0) ? `${e.remaining} rodada(s)` : "",
+      duracaoTexto: (e.until != null)
+        ? durationLeftLabel({ until: e.until })
+        : ((e.remaining > 0) ? `${e.remaining} rodada(s)` : ""),
       resumo: (e.effects || [])
         .map((x) => `${x.type} ${Number(x.value) >= 0 ? "+" : ""}${x.value} ${x.target || ""}`.trim())
         .join(", "),

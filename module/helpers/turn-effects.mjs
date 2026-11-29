@@ -13,9 +13,9 @@
 
 import { rollLigeia, resolveAttr, rerollFor, critFor, applyHealingToActor, applyDamageToActor, attackCategories, categoryMods, mergeReroll, hasAutoCrit } from "./dice.mjs";
 import { processWoundRollAtTurnStart } from "./wounds.mjs";
-import { resolveEffectValue, resistMods } from "./effects.mjs";
+import { resolveEffectValue, resistMods, durationExpired } from "./effects.mjs";
 import { privateResource } from "./chat-privacy.mjs";
-import { tickEnchantmentsAtTurnStart } from "./enchant.mjs";
+import { tickEnchantmentsAtTurnStart, expirarEncantamentosPorTempo } from "./enchant.mjs";
 
 /** Detecta se ESTE cliente deve processar (apenas um GM ativo). */
 function isResponsibleClient() {
@@ -169,6 +169,12 @@ export async function processDurationAtTurnStart(actor) {
   const expirados = [];
   const restantes = [];
   for (const ae of arr) {
+    // Só conta por rodada quem dura RODADAS. Hora, dia, semana, mês e ano
+    // vencem no relógio do mundo, e cena e permanente não vencem por
+    // contagem nenhuma — descontar aqui faria um efeito de três dias
+    // acabar em três rodadas de combate.
+    const modo = ae?.duration?.mode || "rounds";
+    if (modo !== "rounds") { restantes.push(ae); continue; }
     const rounds = resolveEffectValue(ae?.duration?.rounds, actor);
     if (rounds <= 0) { restantes.push(ae); continue; } // vazio/0 = permanente
     // remaining só vale quando já foi iniciado (> 0). Como o campo da ficha
@@ -182,7 +188,8 @@ export async function processDurationAtTurnStart(actor) {
   }
   // Nada expirou e nenhum efeito tem duração por rodada? Nada a gravar.
   // (a duração pode ser uma fórmula, então precisa ser resolvida aqui também)
-  if (!expirados.length && !arr.some((ae) => resolveEffectValue(ae?.duration?.rounds, actor) > 0)) return;
+  if (!expirados.length && !arr.some((ae) => (ae?.duration?.mode || "rounds") === "rounds"
+    && resolveEffectValue(ae?.duration?.rounds, actor) > 0)) return;
 
   const update = { "system.appliedEffects": restantes };
   if (expirados.length) {
@@ -265,7 +272,63 @@ export async function rollSingleEndEffect(actor, idx) {
 }
 
 /** Registra o hook de início de turno para as rolagens de fim de efeito. */
+/**
+ * Expira os efeitos cuja duração conta no RELÓGIO DO MUNDO.
+ *
+ * Hora, dia, semana, mês e ano não contam em rodadas: eles guardam o
+ * instante em que acabam e vencem quando o Mestre avança o relógio — entre
+ * cenas, num descanso, num salto de dias. Rodadas, cena e permanente
+ * passam batido por aqui.
+ *
+ * @returns {Promise<string[]>} os nomes do que venceu
+ */
+export async function expireTimedEffects(actor, agora = null) {
+  if (!actor?.isOwner) return [];
+  const arr = actor.system?.appliedEffects || [];
+  if (!arr.length) return [];
+  const vencidos = arr.filter((ae) => durationExpired(ae?.duration, agora));
+  if (!vencidos.length) return [];
+
+  const fora = new Set(vencidos.map((ae) => ae.fxId).filter(Boolean));
+  const restantes = arr.filter((ae) => !fora.has(ae.fxId));
+  // As condições que só esses efeitos sustentavam saem junto.
+  const aindaAtivas = new Set(
+    restantes.filter((ae) => !ae.disabled && ae.conditionId).map((ae) => ae.conditionId),
+  );
+  const sair = new Set(
+    vencidos.map((ae) => ae.conditionId).filter((c) => c && !aindaAtivas.has(c)),
+  );
+  const update = { "system.appliedEffects": restantes };
+  if (sair.size) {
+    update["system.conditions"] = (actor.system?.conditions || []).filter((c) => !sair.has(c));
+  }
+  await actor.update(update);
+  return vencidos.map((ae) => ae.label || "Efeito");
+}
+
 export function registerTurnEffectHooks() {
+  // O RELÓGIO DO MUNDO avançou: o que durava horas, dias ou anos pode ter
+  // vencido. É o que faz uma maldição de uma semana cair num descanso
+  // longo, sem depender de combate nenhum.
+  Hooks.on("updateWorldTime", async (worldTime) => {
+    if (!isResponsibleClient()) return;
+    for (const actor of globalThis.game?.actors ?? []) {
+      try {
+        const idos = await expireTimedEffects(actor, worldTime);
+        // Os encantamentos gravados nos itens contam pelo mesmo relógio.
+        idos.push(...(await expirarEncantamentosPorTempo(actor, worldTime)));
+        if (idos.length) {
+          await ChatMessage.create({
+            speaker: ChatMessage.getSpeaker({ actor }),
+            content: `<div class="ligeia-roll-flavor">Com o tempo, acabou: <strong>${idos.join(", ")}</strong></div>`,
+          });
+        }
+      } catch (e) {
+        console.warn("Ligeia | falha ao expirar efeito por tempo:", e);
+      }
+    }
+  });
+
   Hooks.on("updateCombat", async (combat, changed, options, userId) => {
     if (!isResponsibleClient()) return;
     // Só quando o turno (ou a rodada, que muda o combatente) avança.

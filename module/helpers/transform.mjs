@@ -20,7 +20,7 @@
  * A posse acompanha: quem era dono do personagem é dono da forma nova.
  */
 
-import { resolveEffectValue } from "./effects.mjs";
+import { resolveEffectValue, durationFrom } from "./effects.mjs";
 
 /** O cardápio de formas que a ação oferece (as utilizáveis). */
 export function cardapioDeTransformacao(action) {
@@ -83,6 +83,7 @@ export async function transformarAlvo({ alvo, forma, action, caster }) {
   if (!tokenDoc) return { ok: false, erro: `${alvo.name} não tem token na cena` };
 
   const rounds = Math.max(0, Math.round(resolveEffectValue(action?.transformRounds, caster)));
+  const prazo = durationFrom(action?.transformDurationMode, rounds);
   const { transformAsGM } = await import("./gm-proxy.mjs");
   const res = await transformAsGM({
     alvoUuid: alvo.uuid,
@@ -90,6 +91,10 @@ export async function transformarAlvo({ alvo, forma, action, caster }) {
     sceneId: tokenDoc.parent?.id || globalThis.canvas?.scene?.id || "",
     tokenId: tokenDoc.id,
     rounds,
+    // A duração traduzida: rodadas contam no combate, hora/dia/semana/mês/
+    // ano contam no relógio do mundo, cena e permanente não contam.
+    durMode: prazo.mode,
+    until: prazo.until,
     keepHp: !!action?.transformKeepHp,
     source: caster?.name || "",
   });

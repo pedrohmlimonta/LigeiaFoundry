@@ -291,9 +291,17 @@
         <label>Efeito visual
           <input type="text" name="system.appliedEffects.{{ae.index}}.fxFile" value="{{ae.fxFile}}" placeholder="ex.: jb2a.shield.01.complete.blue" title="Caminho de um efeito do Sequencer (ex.: jb2a.shield.01.complete.blue). Fica preso ao token enquanto durar."/>
         </label>
-        <label>Duração (rodadas)
-          <input type="text" value="{{#if ae.duration.rounds}}{{ae.duration.rounds}}{{/if}}" placeholder="permanente" title="Vazio ou 0 = permanente (dura até ser removido). Um número = quantas rodadas o efeito dura, descontando 1 no início de cada turno do personagem." name="system.appliedEffects.{{ae.index}}.duration.rounds"/>
+        <label title="Como a duração conta: rodadas no combate, até o fim da cena, um tempo do relógio do mundo (hora, dia, semana, mês, ano) ou permanente.">Duração
+          <select name="system.appliedEffects.{{ae.index}}.duration.mode">
+            {{selectOptions ../durationModes selected=ae.duration.mode}}
+          </select>
         </label>
+        {{#unless ae.durationSemNumero}}
+        <label title="A quantidade da duração: 3 com o modo &quot;dia&quot; são três dias.">Quantas
+          <input type="text" value="{{#if ae.duration.rounds}}{{ae.duration.rounds}}{{/if}}" placeholder="1" name="system.appliedEffects.{{ae.index}}.duration.rounds"/>
+        </label>
+        {{/unless}}
+        {{#if ae.durationRestante}}<span class="lig-hint lig-dur-left">falta {{ae.durationRestante}}</span>{{/if}}
       </div>
 
       {{!-- DANO CONTÍNUO e REGENERAÇÃO por rodada --}}

@@ -37,7 +37,11 @@ function definitionBonuses(actor) {
  *  - label/icon: identificação
  *  - effects: lista de modificadores (mesma estrutura dos itens)
  *  - disabled: liga/desliga sem remover
- *  - duration: { rounds, remaining } em rodadas (0 = sem limite)
+ *  - duration: { rounds, remaining } em rodadas (0 = sem limite), mais
+ *    { mode, until }: o modo diz onde a duração conta — rodadas no combate,
+ *    até o fim da cena, um tempo do relógio do mundo (hora, dia, semana,
+ *    mês, ano) ou permanente — e `until` é o instante em que o relógio do
+ *    mundo a encerra, nos modos de tempo.
  *  - endRoll: { enabled, attr, dc } — rolagem por rodada para encerrar
  *  - source: nome de quem aplicou
  */
@@ -59,6 +63,14 @@ function appliedEffectsField() {
         // Número OU fórmula com @variáveis do portador (ex.: "@nivel").
         rounds: new fields.StringField({ blank: true, initial: "" }),
         remaining: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        // COMO a duração conta: rodadas, cena, tempo do mundo (hora, dia,
+        // semana, mês, ano) ou permanente. Ver helpers/effects.mjs.
+        // O padrão é "rounds" por causa das fichas antigas: elas guardam só
+        // o número, e é como rodadas que ele sempre foi lido.
+        mode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+        // Para as durações de TEMPO: o instante do relógio do mundo
+        // (game.time.worldTime, em segundos) em que o efeito acaba.
+        until: new fields.NumberField({ required: false, nullable: true, initial: null }),
       }),
       endRoll: new fields.SchemaField({
         enabled: new fields.BooleanField({ initial: false }),

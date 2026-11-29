@@ -38,7 +38,7 @@ import { executeActionMovement } from "./movement.mjs";
 import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel } from "./effects.mjs";
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
 import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment } from "./enchant.mjs";
@@ -1156,11 +1156,14 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
             tActor, `${origem} — encantar um item de ${tActor.name}`,
           );
           if (alvoItem) {
-            const rodadasEnc = ae.durationMode === "rounds" ? resolveEffectValue(ae.durationRounds, caster) : 0;
+            const qtdEnc = resolveEffectValue(ae.durationRounds, caster);
             const ok = await applyEnchantment(alvoItem, {
               label: ae.label || "Encantamento",
               effects,
-              rounds: String(rodadasEnc),
+              rounds: String(qtdEnc),
+              // O encantamento dura o que o efeito dura: rodadas, cena, uma
+              // hora, um dia, uma semana, um mês, um ano ou para sempre.
+              durMode: ae.durationMode,
               source: caster?.name || "",
             });
             if (ok) encantados.push(`${ae.label || "Encantamento"} → ${alvoItem.name}`);
@@ -1168,7 +1171,9 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           continue; // não vai para os efeitos do personagem
         }
 
-        const rounds = ae.durationMode === "rounds" ? resolveEffectValue(ae.durationRounds, caster) : 0;
+        // A duração traduzida: rodadas contam no combate, hora/dia/semana/
+        // mês/ano contam no relógio do mundo, cena e permanente não contam.
+        const dur = durationFrom(ae.durationMode, resolveEffectValue(ae.durationRounds, caster));
         const condLabel = CONFIG.LIGEIA?.conditions?.[condId]?.label || condId;
         cur.push({
           label: ae.label || (isCondition ? condLabel : "Efeito"),
@@ -1180,7 +1185,10 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           polarity: ae.fxPolarity || "none",
           nature: ae.fxNature || "none",
           disabled: false,
-          duration: { rounds: String(rounds), remaining: rounds }, // rounds 0 = até o fim da cena
+          duration: {
+            rounds: String(dur.rounds), remaining: dur.rounds,
+            mode: dur.mode, until: dur.until,
+          },
           endRoll: {
             enabled: !!ae.resist,
             attr: ae.resistAttr || "vigor",
@@ -1385,7 +1393,8 @@ export function resumoDoEfeitoAplicado(ae) {
     const sinal = String(ae.fxValue).startsWith("-") ? "" : "+";
     partes.push(`${sinal}${ae.fxValue}${ae.fxTarget && ae.fxTarget !== "all" ? ` em ${ae.fxTarget}` : ""}`);
   }
-  if (ae.durationMode === "rounds" && ae.durationRounds) partes.push(`${ae.durationRounds} rodadas`);
+  const dur = durationLabel(ae.durationMode, ae.durationRounds);
+  if (dur && ae.durationMode !== "scene") partes.push(dur);
   return partes.join(" · ");
 }
 

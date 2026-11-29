@@ -11,7 +11,7 @@
  * o avanço de rodada no combate remove o que venceu.
  */
 
-import { resolveEffectValue } from "./effects.mjs";
+import { resolveEffectValue, durationFrom, durationExpired } from "./effects.mjs";
 import { createSummonAsGM } from "./gm-proxy.mjs";
 import { pickPoint, metersToPx, centerOf } from "./movement.mjs";
 import { DEATH_HP } from "./wounds.mjs";
@@ -143,6 +143,7 @@ export async function executarConjuracoes({ actor, item, action, gasto = 0 }) {
     // A quantidade vem do número geral ou do próprio, conforme a entrada.
     const quantas = Math.max(1, Math.round(resolveEffectValue(conj.countEff ?? conj.count, actor, { gasto }) || 1));
     const duracao = Math.max(0, Math.round(resolveEffectValue(conj.rounds, actor, { gasto })));
+    const prazo = durationFrom(conj.durationMode, duracao);
     let feitas = 0;
     // Tokens (e as fichas próprias deles) desta criatura, para o vínculo
     // de sustentação saber o que dispensar quando a ação faltar.
@@ -174,6 +175,10 @@ export async function executarConjuracoes({ actor, item, action, gasto = 0 }) {
           rounds: duracao,
           createdRound: rodadaAtual,
           remaining: duracao,
+          // O modo diz onde a duração conta: rodadas, relógio do mundo
+          // (hora, dia…), ou nunca (cena e permanente).
+          durMode: prazo.mode,
+          until: prazo.until,
         },
       });
       if (res?.ok) {
@@ -282,6 +287,8 @@ export function summonFlagOf(tokenDoc) {
  * Devolve 0 quando venceu e null quando a conjuração não expira.
  */
 export function roundsLeft(summon, rodadaAtual) {
+  // Só conta por rodada a conjuração que dura RODADAS.
+  if ((summon?.durMode || "rounds") !== "rounds") return null;
   const total = Math.max(0, Math.round(Number(summon?.rounds) || 0));
   if (!total) return null; // fica até ser removida
   const inicio = Number(summon?.createdRound);
@@ -294,14 +301,17 @@ export function roundsLeft(summon, rodadaAtual) {
  * rodada do combate.
  * @returns {Promise<string[]>} nomes do que foi embora
  */
-export async function expirarConjuracoes(rodadaAtual, cena = null) {
+export async function expirarConjuracoes(rodadaAtual, cena = null, agora = null) {
   const sc = cena || globalThis.canvas?.scene;
   if (!sc) return [];
   const vencidos = [];
   for (const tokenDoc of sc.tokens || []) {
     const summon = summonFlagOf(tokenDoc);
     if (!summon) continue;
-    if (roundsLeft(summon, rodadaAtual) === 0) vencidos.push(tokenDoc);
+    // Vence por rodada ou pelo relógio do mundo, conforme o modo.
+    if (roundsLeft(summon, rodadaAtual) === 0 || durationExpired({ until: summon.until }, agora)) {
+      vencidos.push(tokenDoc);
+    }
   }
   if (!vencidos.length) return [];
   try {
@@ -322,6 +332,14 @@ export function registerSummonHooks() {
     if (idos.length) {
       ui.notifications?.info(`Conjuração desfeita: ${idos.join(", ")}.`);
     }
+  });
+
+  // O relógio do mundo avançou: as criaturas de hora/dia/semana podem ter
+  // ido embora.
+  Hooks.on("updateWorldTime", async (worldTime) => {
+    if (!mestreResponsavel()) return;
+    const idos = await expirarConjuracoes(null, null, worldTime);
+    if (idos.length) ui.notifications?.info(`Conjuração desfeita com o tempo: ${idos.join(", ")}.`);
   });
 
   // MORREU: a criatura conjurada some do campo, e a ficha dela vai junto.

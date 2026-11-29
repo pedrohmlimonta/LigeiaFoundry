@@ -14,7 +14,7 @@
  */
 
 import { rollItemAction, passesAreaFilter } from "./dice.mjs";
-import { areaFilterOverrideFor, actionIsAvailable, emanationEffectsOf, normalizeKey } from "./effects.mjs";
+import { areaFilterOverrideFor, actionIsAvailable, emanationEffectsOf, normalizeKey, durationExpired } from "./effects.mjs";
 
 const FLAG_SCOPE = "ligeia-rpg";
 const FLAG_KEY = "emanation";
@@ -201,6 +201,9 @@ async function handleRoundAdvance(combat) {
   const updates = [];
   for (const template of emanationTemplates(scene)) {
     const ema = emanationOf(template);
+    // Só conta por rodada a área que dura RODADAS: as de tempo vencem no
+    // relógio do mundo, e cena/permanente não vencem por contagem.
+    if ((ema?.durMode || "rounds") !== "rounds") continue;
     if (!ema || !ema.rounds) continue; // 0 = até fim da cena
     const remaining = (ema.remaining ?? ema.rounds) - 1;
     if (remaining <= 0) {
@@ -447,7 +450,33 @@ export async function resyncEffectAuras(actor) {
   }
 }
 
+/**
+ * Tira do mapa as áreas cuja duração de TEMPO venceu (hora, dia, semana,
+ * mês, ano). Chamada quando o relógio do mundo avança.
+ * @returns {Promise<number>} quantas saíram
+ */
+export async function expirarEmanacoesPorTempo(agora = null, scene = null) {
+  const sc = scene || globalThis.canvas?.scene;
+  if (!sc) return 0;
+  const vencidas = [];
+  for (const template of emanationTemplates(sc)) {
+    const ema = emanationOf(template);
+    if (durationExpired({ until: ema?.until }, agora)) vencidas.push(template.id);
+  }
+  if (!vencidas.length) return 0;
+  await deleteTemplates(sc, vencidas);
+  return vencidas.length;
+}
+
 export function registerEmanationHooks() {
+  // O relógio do mundo avançou: as áreas de hora/dia/semana/mês/ano podem
+  // ter vencido.
+  Hooks.on("updateWorldTime", async (worldTime) => {
+    if (!isResponsibleClient()) return;
+    const n = await expirarEmanacoesPorTempo(worldTime);
+    if (n) ui.notifications?.info(`${n} emanação(ões) acabaram com o tempo.`);
+  });
+
   // Início de turno: o Foundry dispara updateCombat com mudança de turn/round.
   Hooks.on("updateCombat", async (combat, changed, options, userId) => {
     if (!isResponsibleClient()) return;

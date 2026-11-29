@@ -16,7 +16,7 @@
  * some. Cada um guarda de onde veio e quanto ainda dura.
  */
 
-import { resolveEffectValue } from "./effects.mjs";
+import { resolveEffectValue, durationFrom, durationExpired } from "./effects.mjs";
 import { updateItemAsGM } from "./gm-proxy.mjs";
 
 /** Tipos de item que fazem sentido encantar (os que têm ações). */
@@ -141,12 +141,26 @@ export async function applyEnchantment(item, ench) {
   if (!item) return false;
   const lista = foundry.utils.deepClone(item.system?.enchantments || []);
   const rodadas = resolveEffectValue(ench.rounds, item.parent);
+  // A duração traduzida: rodadas contam no combate, hora/dia/semana/mês/ano
+  // contam no relógio do mundo, cena e permanente não contam.
+  // Quando o encantamento HERDA o prazo de um efeito que já estava
+  // correndo (o botão ✨ na ficha), vem o instante de acabar pronto: usá-lo
+  // é o que impede o relógio de reiniciar a cada troca de item.
+  // Sem modo declarado vale RODADAS, e não cena: é como os encantamentos
+  // sempre contaram, e quem não disser nada continua contando assim.
+  const prazo = (ench.until != null)
+    ? { mode: ench.durMode || "rounds", until: ench.until }
+    : durationFrom(ench.durMode || "rounds", rodadas);
   lista.push({
     id: ench.id || foundry.utils.randomID(),
     label: ench.label || "Encantamento",
     effects: foundry.utils.deepClone(ench.effects || []),
     rounds: String(ench.rounds ?? "0"),
-    remaining: rodadas,
+    // Só a contagem em rodadas tem "quantas faltam": nos modos de tempo o
+    // que vale é o instante de acabar, e em cena/permanente, nada.
+    remaining: prazo.mode === "rounds" ? rodadas : 0,
+    durMode: prazo.mode,
+    until: prazo.until,
     source: ench.source || "",
     disabled: false,
   });
@@ -244,6 +258,9 @@ export async function tickEnchantmentsAtTurnStart(actor) {
     const restantes = [];
     let mudou = false;
     for (const ench of lista) {
+      // Só a contagem em rodadas desconta por turno: cena e permanente não
+      // vencem, e hora/dia/semana/mês/ano vencem pelo relógio do mundo.
+      if ((ench.durMode || "rounds") !== "rounds") { restantes.push(ench); continue; }
       const rodadas = resolveEffectValue(ench.rounds, actor);
       if (rodadas <= 0) { restantes.push(ench); continue; } // 0 = permanente
       const falta = (ench.remaining > 0 ? ench.remaining : rodadas) - 1;
@@ -254,6 +271,34 @@ export async function tickEnchantmentsAtTurnStart(actor) {
     if (mudou) {
       const res = await updateItemAsGM(item, { "system.enchantments": restantes });
       if (!res.ok) console.warn("Ligeia | falha ao descontar encantamento:", res);
+    }
+  }
+  return terminados;
+}
+
+/**
+ * Retira os encantamentos cujo prazo no RELÓGIO DO MUNDO venceu — os de
+ * hora, dia, semana, mês e ano. Chamado quando o tempo do mundo avança, não
+ * por turno: uma hora de encantamento acaba ao passar a hora, esteja ou não
+ * alguém em combate.
+ *
+ * @param {Actor} actor
+ * @param {number} agora  o tempo do mundo
+ * @returns {Promise<string[]>} rótulos dos que terminaram
+ */
+export async function expirarEncantamentosPorTempo(actor, agora = null) {
+  const terminados = [];
+  for (const item of actor?.items || []) {
+    const lista = item.system?.enchantments || [];
+    if (!lista.length) continue;
+    const restantes = lista.filter((ench) => {
+      if (!durationExpired({ until: ench?.until }, agora)) return true;
+      terminados.push(`${ench.label} (${item.name})`);
+      return false;
+    });
+    if (restantes.length !== lista.length) {
+      const res = await updateItemAsGM(item, { "system.enchantments": restantes });
+      if (!res.ok) console.warn("Ligeia | falha ao expirar encantamento:", res);
     }
   }
   return terminados;
