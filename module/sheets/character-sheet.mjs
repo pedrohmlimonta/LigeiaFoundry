@@ -7,7 +7,9 @@ import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
 import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabel,
-         XP_SOURCES, nextLevelAt } from "../helpers/xp.mjs";
+         XP_SOURCES, nextLevelAt, heritageCost } from "../helpers/xp.mjs";
+import { purseOf, itemPriceInCopper, spendCopper, copperLabel, coinLabel,
+         COIN_KINDS, COIN_LABELS } from "../helpers/coins.mjs";
 import { performRest, performMedicalCare, DEATH_HP } from "../helpers/wounds.mjs";
 import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PREFIX, tipagensComoAlvos,
          activationLevelChoices, activationLevelOf, LEVELED_TYPES,
@@ -550,6 +552,25 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     // O próximo degrau da tabela de progressão (null no nível máximo). O
     // nível em si não se digita: sobe sozinho quando o XP cruza a marca.
     context.xpNext = actor.type === "personagem" ? nextLevelAt(sys.details?.xp) : null;
+    // HERANÇAS: o que cada uma custou, em XP de criação, para a etiqueta da
+    // linha. Mapa id → custo, como o das habilidades.
+    context.heritageCosts = {};
+    for (const h of heritageCost(actor).perHeritage) context.heritageCosts[h.id] = h.cost;
+
+    // BOLSA: as quatro peças para o painel no topo dos equipamentos, e o
+    // preço de cada equipamento em palavras para a linha dele.
+    context.purse = purseOf(actor);
+    context.itemPrices = {};
+    for (const it of actor.items) {
+      if (it.type !== "equipamento") continue;
+      const unidade = coinLabel(it.system?.cost, { zero: "" });
+      if (!unidade) continue;
+      const total = itemPriceInCopper(it);
+      const quantas = Math.max(1, Math.floor(Number(it.system?.qty) || 1));
+      context.itemPrices[it.id] = quantas > 1
+        ? `${unidade} cada · ${copperLabel(total)}`
+        : unidade;
+    }
     // Rótulos curtos para o seletor de bolso na linha de cada habilidade. O
     // da raça só entra quando a raça carrega XP: sem isso ele não existe.
     context.xpSourceShort = { "": xpSourceLabel(""), creation: xpSourceLabel("creation") };
@@ -691,6 +712,48 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (item.parent === this.document) return;
 
     const toCreate = [item.toObject()];
+
+    // EQUIPAMENTO ARRASTADO = COMPRA, cobrada da BOLSA com troco. Custo
+    // zero não cobra nada e não avisa nada: equipamento de graça existe.
+    // Sem dinheiro, o equipamento entra e o aviso diz que não foi cobrado —
+    // a bolsa nunca fica negativa, e o Mestre que está dando o item de
+    // presente não é barrado por isso.
+    if (item.type === "equipamento") {
+      const preco = itemPriceInCopper(item);
+      if (preco > 0) {
+        const res = spendCopper(this.document.system?.coins, preco);
+        if (res.ok) {
+          await this.document.update({ "system.coins": res.coins });
+          ui.notifications?.info(
+            `${item.name}: ${copperLabel(preco)} pagos — restam ${copperLabel(res.depois, { zero: "0" })}.`,
+          );
+        } else {
+          ui.notifications?.warn(
+            `${item.name} custa ${copperLabel(preco)} e faltam ${copperLabel(res.faltam)} —`
+            + " o equipamento entrou sem ser cobrado.",
+          );
+        }
+      }
+    }
+
+    // HERANÇA ARRASTADA = COMPRA, e sempre do XP DE CRIAÇÃO. Não há escolha
+    // de bolso: nenhum outro XP compra herança. Só avisa quando o bolso da
+    // criação não dá conta — e deixa passar, como no resto da ficha, porque
+    // o painel mostra o negativo.
+    if (item.type === "heranca" && this.document.type === "personagem") {
+      const custo = Math.max(0, resolveEffectValue(item.system?.cost, this.document));
+      if (custo > 0) {
+        const bolso = xpPools(this.document).creation;
+        if (custo > bolso.left) {
+          ui.notifications?.warn(
+            `${item.name} custa ${custo} de XP de criação e só restam ${bolso.left} —`
+            + " a herança entrou e o bolso ficou negativo.",
+          );
+        } else {
+          ui.notifications?.info(`${item.name}: ${custo} de XP de criação (restam ${bolso.left - custo}).`);
+        }
+      }
+    }
 
     // HABILIDADE ARRASTADA = COMPRA. Aqui se decide de qual bolso ela sai —
     // XP normal, os 60 da criação de personagem ou o que a raça carrega.

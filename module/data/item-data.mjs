@@ -241,6 +241,18 @@ export class EquipamentoData extends foundry.abstract.TypeDataModel {
       tagsExtra: new fields.StringField({ blank: true, initial: "" }),
       qty: new fields.NumberField({ initial: 1, integer: true, min: 0 }),
       weight: new fields.NumberField({ initial: 0, min: 0 }),
+      // CUSTO em moedas. Arrastar o equipamento para a ficha cobra isto da
+      // bolsa, com troco (ver helpers/coins.mjs). Tudo zero é um preço
+      // legítimo — equipamento de graça existe — e simplesmente não cobra.
+      cost: new fields.SchemaField({
+        platina: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        ouro: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        prata: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        cobre: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+      }),
+      // LEGADO: o preço era um texto livre ("50 Vo"). Fica para não apagar
+      // o que os mundos escreveram; a ficha o mostra como nota enquanto
+      // tiver conteúdo, e quem cobra usa o `cost` acima.
       price: new fields.StringField({ blank: true, initial: "" }),
       notes: new fields.StringField({ blank: true, initial: "" }),
       description: new fields.HTMLField({ blank: true, initial: "" }),
@@ -344,7 +356,13 @@ export class RacaData extends foundry.abstract.TypeDataModel {
 
 export class HerancaData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return { ...definitionBaseFields() };
+    return {
+      ...definitionBaseFields(),
+      // CUSTO da herança, em XP DE CRIAÇÃO de personagem. Arrastá-la para a
+      // ficha gasta este valor, e gasta SÓ desse bolso: nenhum outro XP
+      // compra herança. Vazio ou 0 = de graça. Aceita fórmula.
+      cost: new fields.StringField({ blank: true, initial: "0" }),
+    };
   }
 }
 

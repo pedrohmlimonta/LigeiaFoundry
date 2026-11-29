@@ -11,9 +11,35 @@
     <label>Peso
       <input type="number" name="system.weight" value="{{system.weight}}" min="0" step="0.1"/>
     </label>
-    <label>Preço
-      <input type="text" name="system.price" value="{{system.price}}" placeholder="ex: 50 Vo"/>
+  </div>
+
+  {{!-- CUSTO: arrastar este equipamento para uma ficha cobra isto da bolsa,
+        com troco. Tudo zero é um preço legítimo e não cobra nada. --}}
+  <div class="lig-cost-coins">
+    <div class="lig-section-title">Custo</div>
+    <div class="lig-item-row">
+      <label title="Peças de Platina — 1 platina vale 10 ouro.">PL
+        <input type="number" name="system.cost.platina" value="{{system.cost.platina}}" min="0"/>
+      </label>
+      <label title="Peças de Ouro — 1 ouro vale 10 prata.">PO
+        <input type="number" name="system.cost.ouro" value="{{system.cost.ouro}}" min="0"/>
+      </label>
+      <label title="Peças de Prata — 1 prata vale 10 cobre.">PP
+        <input type="number" name="system.cost.prata" value="{{system.cost.prata}}" min="0"/>
+      </label>
+      <label title="Peças de Cobre — a menor peça.">PC
+        <input type="number" name="system.cost.cobre" value="{{system.cost.cobre}}" min="0"/>
+      </label>
+    </div>
+    <p class="lig-hint">Ao arrastar este equipamento para uma ficha, o custo é cobrado da bolsa
+      <strong>com troco</strong> — pagar 5 PP com uma peça de ouro deixa 5 PP na bolsa. Com a
+      quantidade acima de 1, cobra-se o preço vezes a quantidade. <strong>Tudo zero</strong> é um
+      preço legítimo: não cobra nada e não avisa nada.</p>
+    {{#if system.price}}
+    <label class="lig-full" title="O preço em texto livre de antes das moedas. Fica aqui para nada se perder; quem cobra usa as peças acima.">Preço antigo (texto livre)
+      <input type="text" name="system.price" value="{{system.price}}"/>
     </label>
+    {{/if}}
   </div>
 
   {{!-- TIPAGENS: campo de etiquetas. Escolhe-se da lista do livro ou

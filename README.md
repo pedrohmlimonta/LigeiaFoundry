@@ -191,6 +191,25 @@ uma aura em volta de quem o carrega: o valor do efeito é o raio, e o texto ao
 lado nomeia a ação que a aura dispara a cada turno (vazio = só o círculo). A
 aura nasce quando o efeito fica ativo e some quando ele sai.
 
+### Moedas e o preço dos equipamentos
+A bolsa fica no topo dos **Equipamentos**, com as quatro peças: **PL** platina,
+**PO** ouro, **PP** prata e **PC** cobre. Cada uma vale dez da seguinte —
+1 platina = 10 ouro = 100 prata = 1000 cobre — e ao lado aparece o que a
+bolsa soma.
+
+Cada equipamento tem um **Custo** nessas mesmas quatro peças. Arrastá-lo para
+a ficha cobra o custo da bolsa **com troco**: pagar 5 PP com uma peça de ouro
+deixa 5 PP na bolsa, sem ninguém precisar trocar moeda à mão. Com a
+quantidade acima de 1, cobra-se o preço vezes a quantidade, e a linha do
+equipamento mostra "5 PO cada · 1 PL 5 PO".
+
+**Custo zero é um preço**: um equipamento de graça não cobra nada e não avisa
+nada. E quando falta dinheiro, o equipamento **entra sem ser cobrado**, com um
+aviso dizendo quanto faltou — a bolsa nunca fica negativa, e um Mestre que
+esteja dando o item de presente não é barrado por isso. Apagar o equipamento
+da ficha **não** devolve o dinheiro (jogar fora não é vender); a bolsa é
+editável à mão para quando a mesa decidir o contrário.
+
 ### Nível pelo XP de progresso
 O nível **não se digita**: ele sobe sozinho quando o XP de progresso cruza
 cada marca da tabela — **100** para o 2, **210** para o 3, **330** para o 4,
@@ -248,6 +267,13 @@ para o Básico, devolve **exatamente** o que aquele degrau custou, **ao mesmo
 bolso** que o pagou: subiu com XP de raça, recebe XP de raça de volta. Um
 nível de cima mais barato que o de baixo não devolve nada — não há como
 ganhar XP subindo.
+
+**Heranças também se pagam.** Arrastar uma herança para a ficha gasta o
+custo dela em **XP de criação**, e só nesse bolso: nenhum outro XP compra
+herança, então não há caixa de escolha — o custo sai da criação e um aviso
+diz quanto restou (ou que o bolso ficou negativo). O custo fica na ficha da
+herança, aceita fórmula, e vazio ou 0 significa de graça. Tirar a herança da
+ficha devolve o XP, como tudo o mais aqui.
 
 **A compra é o arraste.** Ao arrastar uma habilidade para a ficha, uma caixa
 pergunta com qual XP pagar, mostrando o custo em cada bolso e o que sobra

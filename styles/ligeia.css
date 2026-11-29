@@ -912,6 +912,83 @@ label.lig-bars-players {
   border: 1px solid rgba(46,139,87,0.5);
 }
 
+/* BOLSA: as quatro peças no topo dos equipamentos. */
+.lig-purse {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--lig-bg-soft, rgba(0,0,0,0.12));
+  border: 1px solid var(--lig-border);
+  border-radius: 4px;
+}
+
+.lig-purse-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 56px;
+}
+
+.lig-purse-cell input {
+  width: 100% !important;
+  text-align: center;
+}
+
+.lig-purse-abbr {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--lig-gold);
+}
+
+/* Uma cor por peça, para a bolsa se ler de relance. */
+.lig-purse-cell:nth-child(1) .lig-purse-abbr { color: #cfd6de; }
+.lig-purse-cell:nth-child(2) .lig-purse-abbr { color: #e2c25c; }
+.lig-purse-cell:nth-child(3) .lig-purse-abbr { color: #c3cbd3; }
+.lig-purse-cell:nth-child(4) .lig-purse-abbr { color: #c98a5e; }
+
+.lig-purse-total {
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  text-align: right;
+}
+
+.lig-purse-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lig-ink-soft);
+}
+
+.lig-purse-sum {
+  font-family: "Modesto Condensed", serif;
+  font-size: 1.05rem;
+  color: var(--lig-gold);
+  line-height: 1.1;
+}
+
+/* O preço na linha do equipamento. */
+.lig-price-tag {
+  font-size: 0.62rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 8px;
+  white-space: nowrap;
+  background: rgba(226,194,92,0.16);
+  color: #e2c25c;
+  border: 1px solid rgba(226,194,92,0.4);
+}
+
+.lig-cost-tag.creation {
+  background: rgba(70,130,180,0.22);
+  color: #9fd3e8;
+  border: 1px solid rgba(70,130,180,0.5);
+}
+
 .lig-cost-tag.off-list {
   background: rgba(200,60,60,0.22);
   color: #f0a8a0;

@@ -278,6 +278,15 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
         // dois trechos curtos somam, não se cobram como dois começos.
         moved: new fields.NumberField({ initial: 0, min: 0 }),
       }),
+      // BOLSA: as moedas do personagem. Platina, ouro, prata e cobre, cada
+      // uma valendo dez da seguinte. A conta de verdade acontece em cobre
+      // (ver helpers/coins.mjs), e é de onde sai o troco.
+      coins: new fields.SchemaField({
+        platina: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        ouro: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        prata: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        cobre: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+      }),
       // Condições ativas (lista de ids; ver CONFIG.LIGEIA.conditions)
       conditions: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
 
@@ -603,6 +612,15 @@ export class NpcData extends PersonagemData {
         // o próximo passo ainda está no verde ou já entrou no amarelo —
         // dois trechos curtos somam, não se cobram como dois começos.
         moved: new fields.NumberField({ initial: 0, min: 0 }),
+      }),
+      // BOLSA: as moedas do personagem. Platina, ouro, prata e cobre, cada
+      // uma valendo dez da seguinte. A conta de verdade acontece em cobre
+      // (ver helpers/coins.mjs), e é de onde sai o troco.
+      coins: new fields.SchemaField({
+        platina: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        ouro: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        prata: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        cobre: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
       }),
       // Condições ativas (lista de ids; ver CONFIG.LIGEIA.conditions)
       conditions: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),

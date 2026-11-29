@@ -268,7 +268,7 @@
           <span class="lig-xp-value">{{xpPools.race.left}}<span class="lig-xp-of">/{{xpPools.race.max}}</span></span>
         </div>
         {{/if}}
-        <div class="lig-xp-hint">Habilidades fora das suas listas de acesso custam o dobro. As complicações concedem XP de criação — e só isso: não fazem subir de nível nem servem para comprar depois. O XP de criação é um bolso à parte, fora do XP de progresso: nele as habilidades de progressão da vocação também custam o dobro. O da raça nunca custa o dobro.</div>
+        <div class="lig-xp-hint">Habilidades fora das suas listas de acesso custam o dobro. As complicações concedem XP de criação — e só isso: não fazem subir de nível nem servem para comprar depois. As heranças também se pagam só com XP de criação. O XP de criação é um bolso à parte, fora do XP de progresso: nele as habilidades de progressão da vocação também custam o dobro. O da raça nunca custa o dobro.</div>
       </div>
       {{/unless}}
 
@@ -337,6 +337,9 @@
           <div class="lig-item-entry def" data-item-id="{{item.id}}" draggable="true">
             <span class="lig-def-kind">Herança</span>
             <span class="lig-item-title">{{item.name}}</span>
+            {{#with (lookup @root.heritageCosts item.id) as |custo|}}{{#if custo}}{{#unless @root.isNpc}}
+            <span class="lig-cost-tag creation" title="Custo da herança, em XP de criação de personagem. Herança se paga só com esse XP.">{{custo}} XP criação</span>
+            {{/unless}}{{/if}}{{/with}}
             <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
             {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
           </div>
@@ -384,6 +387,19 @@
 
     {{!-- ======================= EQUIPAMENTOS ======================= --}}
     <section class="lig-tab-panel {{#if (eq activeTab "equipamentos")}}active{{/if}}" data-tab="equipamentos">
+      {{!-- BOLSA: as moedas, no topo dos equipamentos --}}
+      <div class="lig-purse">
+        {{#each purse.entries as |moeda|}}
+        <label class="lig-purse-cell" title="{{moeda.label}} — vale {{moeda.worth}} de cobre">
+          <span class="lig-purse-abbr">{{moeda.abbr}}</span>
+          <input type="number" name="system.coins.{{moeda.key}}" value="{{moeda.value}}" min="0"/>
+        </label>
+        {{/each}}
+        <div class="lig-purse-total" title="O que a bolsa vale somada, em peças de cobre. 1 platina = 10 ouro = 100 prata = 1000 cobre.">
+          <span class="lig-purse-label">na bolsa</span>
+          <span class="lig-purse-sum">{{purse.label}}</span>
+        </div>
+      </div>
       <div class="lig-item-group">
         <div class="lig-item-group-head">
           <span>Equipamentos</span>
@@ -394,6 +410,7 @@
           <img class="lig-item-icon" src="{{item.img}}" alt=""/>
           <span class="lig-item-title">{{item.name}}</span>
           {{#if item.system.qty}}<span class="lig-item-tag">×{{item.system.qty}}</span>{{/if}}
+          {{#with (lookup @root.itemPrices item.id) as |preco|}}<span class="lig-price-tag" title="Preço deste equipamento. Arrastar um para a ficha cobra da bolsa, com troco.">{{preco}}</span>{{/with}}
           {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
           {{#if (eq item.system.mode "active")}}
           <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>

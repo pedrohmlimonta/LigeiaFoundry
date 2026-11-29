@@ -331,6 +331,28 @@ export function skillStepCosts(skillItem, accessLists, keySkills = null,
 }
 
 /**
+ * O que as HERANÇAS do personagem custam, em XP de criação.
+ *
+ * Herança se paga com XP de criação e com mais nada: não há escolha de
+ * bolso, não há dobro, não há lista que a torne mais barata. Tirá-la da
+ * ficha devolve o XP, como tudo o mais aqui — o custo é recalculado.
+ *
+ * @param {Actor} actor
+ * @returns {{total:number, perHeritage:Array<{id:string,name:string,cost:number}>}}
+ */
+export function heritageCost(actor) {
+  let total = 0;
+  const perHeritage = [];
+  for (const item of actor?.items || []) {
+    if (item.type !== "heranca") continue;
+    const cost = Math.max(0, resolveEffectValue(item.system?.cost, actor));
+    total += cost;
+    perHeritage.push({ id: item.id, name: item.name, cost });
+  }
+  return { total, perHeritage };
+}
+
+/**
  * Soma o XP gasto em todas as habilidades do ator, aplicando a regra do
  * bolso de cada compra.
  *
@@ -384,6 +406,8 @@ export function xpPools(actor) {
   const ganho = computeXpGained(actor).gained;
   const criacao = Math.max(0, Number(CONFIG.LIGEIA?.creationXp) || 0);
   const raca = raceCreationXp(actor);
+  // As HERANÇAS saem do bolso da criação, e só dele.
+  const herancas = heritageCost(actor).total;
   const monta = (id, max, spent) => ({
     id, label: XP_SOURCES[id], short: xpSourceLabel(id),
     max, spent, left: max - spent,
@@ -393,7 +417,7 @@ export function xpPools(actor) {
     // As COMPLICAÇÕES engrossam o bolso da CRIAÇÃO, e só ele: o XP que elas
     // concedem é XP de criação de personagem, não XP de progresso — não faz
     // o personagem subir de nível nem serve para comprar mais tarde.
-    creation: monta("creation", criacao + ganho, gasto.creation || 0),
+    creation: monta("creation", criacao + ganho, (gasto.creation || 0) + herancas),
     race: monta("race", raca, gasto.race || 0),
   };
 }

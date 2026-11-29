@@ -24,6 +24,13 @@
     </label>
   </div>
   {{/if}}
+  {{#if (eq itemType "heranca")}}
+  <div class="lig-item-row">
+    <label title="O que esta herança custa para entrar numa ficha, em XP de criação de personagem. Herança se paga SÓ com esse XP — nenhum outro compra herança. Vazio ou 0 = de graça. Aceita fórmula com @variáveis.">Custo em XP de criação
+      <input type="text" name="system.cost" value="{{system.cost}}"/>
+    </label>
+  </div>
+  {{/if}}
   {{#if (eq itemType "vocacao")}}
   <div class="lig-item-row">
     <label>Bônus de PV
