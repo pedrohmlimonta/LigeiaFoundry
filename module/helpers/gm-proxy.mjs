@@ -293,9 +293,10 @@ async function criarTokenConjurado(cena, pedido) {
   // não aceitar, o Mestre segue no controle e a conjuração acontece igual.
   const dono = pedido.controlUserId && globalThis.game?.users?.get?.(pedido.controlUserId);
   if (dono && !dono.isGM && !propria) {
-    try {
-      dados.delta = { ...(dados.delta || {}), ownership: { [dono.id]: 3 } };
-    } catch (e) { /* o Mestre fica com o controle */ }
+    // Só mexe no delta se o retrato estiver completo: o schema dele exige
+    // todas as chaves, e um pedaço solto faria o Foundry recusar a criação
+    // do token inteiro. Sem isso, o Mestre fica com o controle e pronto.
+    if (deltaCompleto(dados.delta)) dados.delta = { ...dados.delta, ownership: { [dono.id]: 3 } };
   }
 
   const criados = await cena.createEmbeddedDocuments("Token", [dados]);
@@ -521,12 +522,17 @@ async function executarTransformacao(pedido) {
   await forma.update({ "system.appliedEffects": [...(forma.system?.appliedEffects || []), vinculo] });
 
   // 3) O token passa a ser a criatura.
+  //
+  // O `delta` NÃO entra nesta atualização. Ele é um documento com schema
+  // próprio (_id, system, items, effects, flags), e mandar um objeto vazio
+  // para "limpá-lo" faz o Foundry recusar a atualização inteira. Com o
+  // token vinculado à ficha nova o delta não é usado, e o Foundry mesmo o
+  // refaz ao trocar a ficha — não há o que limpar à mão.
   const doToken = await forma.getTokenDocument({}, { parent: cena });
   const novo = doToken.toObject();
   await tokenDoc.update({
     actorId: forma.id,
     actorLink: true,
-    delta: {},
     name: forma.name,
     texture: novo.texture,
     width: novo.width,
@@ -534,6 +540,17 @@ async function executarTransformacao(pedido) {
   });
 
   return { nome: molde.name, formaId: forma.id };
+}
+
+/**
+ * O retrato de um delta de token está completo o bastante para ser gravado?
+ * O schema exige estas chaves; faltando qualquer uma, o Foundry recusa a
+ * atualização inteira do token — e é melhor perder o estado avulso do que
+ * deixar a pessoa presa na forma.
+ */
+function deltaCompleto(delta) {
+  if (!delta || typeof delta !== "object") return false;
+  return ["_id", "system", "items", "effects", "flags"].every((k) => delta[k] !== undefined);
 }
 
 /** Devolve o token e a ficha de antes, e apaga a cópia. */
@@ -547,7 +564,6 @@ async function executarDesfazer(pedido) {
     const volta = {
       actorId: antes?.actorId ?? original?.id,
       actorLink: antes?.actorLink ?? true,
-      delta: antes?.delta ?? {},
     };
     if (antes?.name) volta.name = antes.name;
     if (antes?.texture) volta.texture = antes.texture;
@@ -555,6 +571,16 @@ async function executarDesfazer(pedido) {
     if (antes?.height) volta.height = antes.height;
     try { await tokenDoc.update(volta); }
     catch (e) { console.warn("Ligeia | falha ao devolver o token à forma original:", e); }
+
+    // O DELTA do token (o que um token avulso tinha de seu: dano levado,
+    // efeitos próprios) volta numa atualização à parte, e só se o retrato
+    // estiver completo — o schema dele exige _id, system, items, effects e
+    // flags, e um pedaço solto faria o Foundry recusar tudo. Um token
+    // vinculado não tem delta que valha a pena, e nada se perde.
+    if (deltaCompleto(antes?.delta)) {
+      try { await tokenDoc.update({ delta: antes.delta }); }
+      catch (e) { console.warn("Ligeia | o token voltou, mas sem o estado avulso de antes:", e); }
+    }
   }
 
   // A cópia some — mas só se for mesmo uma forma criada aqui.
