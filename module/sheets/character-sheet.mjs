@@ -7,7 +7,7 @@ import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
 import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabel,
-         XP_SOURCES } from "../helpers/xp.mjs";
+         XP_SOURCES, nextLevelAt } from "../helpers/xp.mjs";
 import { performRest, performMedicalCare, DEATH_HP } from "../helpers/wounds.mjs";
 import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PREFIX, tipagensComoAlvos,
          activationLevelChoices, activationLevelOf, LEVELED_TYPES,
@@ -541,10 +541,15 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const gain = computeXpGained(actor);
     context.xpSpent = xp.spent;
     context.xpGained = gain.gained;
-    context.xpAvailable = (sys.details.xp || 0) + gain.gained - xp.spent;
+    // O XP de progresso livre. O que as complicações concedem NÃO entra
+    // aqui: aquilo é XP de criação, e engrossa o bolso da criação.
+    context.xpAvailable = (sys.details.xp || 0) - xp.spent;
     // Os três bolsos, cada um com o seu teto: o painel mostra o que resta de
     // criação e de raça ao lado do XP livre.
     context.xpPools = xpPools(actor);
+    // O próximo degrau da tabela de progressão (null no nível máximo). O
+    // nível em si não se digita: sobe sozinho quando o XP cruza a marca.
+    context.xpNext = actor.type === "personagem" ? nextLevelAt(sys.details?.xp) : null;
     // Rótulos curtos para o seletor de bolso na linha de cada habilidade. O
     // da raça só entra quando a raça carrega XP: sem isso ele não existe.
     context.xpSourceShort = { "": xpSourceLabel(""), creation: xpSourceLabel("creation") };
@@ -625,7 +630,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           const id = ev.currentTarget.closest("[data-item-id]")?.dataset.itemId;
           const item = this.document.items.get(id);
           if (!item) return;
-          await item.update({ "system.xpSource": ev.currentTarget.value });
+          // O campo vem na marcação: numa habilidade que já subiu de nível,
+          // o seletor edita o degrau de cima, não o Básico.
+          const campo = ev.currentTarget.dataset.field || "xpSource";
+          await item.update({ [`system.${campo}`]: ev.currentTarget.value });
         });
         sel.addEventListener("mousedown", (ev) => ev.stopPropagation());
         sel.addEventListener("dragstart", (ev) => { ev.preventDefault(); ev.stopPropagation(); });

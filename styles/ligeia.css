@@ -856,6 +856,17 @@ label.lig-bars-players {
 .lig-xp-cell.creation .lig-xp-value { color: #9fd3e8; }
 .lig-xp-cell.race .lig-xp-value { color: #e8c99f; }
 
+/* Quanto falta para o próximo nível, embaixo do XP de progresso. */
+.lig-level-next {
+  display: block;
+  font-size: 0.6rem;
+  font-style: italic;
+  color: var(--lig-ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.lig-level-next.topo { color: var(--lig-gold); font-style: normal; }
+
 /* O teto do bolso, ao lado do que resta dele ("42/60"). */
 .lig-xp-of {
   font-size: 0.8rem;

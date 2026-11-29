@@ -32,6 +32,7 @@ import { registerTurnEffectHooks } from "./helpers/turn-effects.mjs";
 import { registerBarrierHooks } from "./helpers/barrier.mjs";
 import { applyTempHpToActor } from "./helpers/dice.mjs";
 import { activeEffectsOf, resolveEffectValue, autoActivationChanges } from "./helpers/effects.mjs";
+import { levelForXp, xpSourceOptions, XP_SOURCES, LEVEL_STEPS, LEVEL_LABELS } from "./helpers/xp.mjs";
 import {
   HabilidadeSheet,
   ComplicacaoSheet,
@@ -148,9 +149,11 @@ Hooks.once("init", function () {
     difficulties: { facil: 6, normal: 8, dificil: 10, muito_dificil: 12 },
     // Custo de XP por nível de habilidade
     skillCost: { B: 20, A: 40, E: 80 },
-    // XP CONCEDIDO por nível de complicação (o inverso do custo de
-    // habilidade: complicações DÃO XP em vez de gastar)
-    complicationXp: { B: 20, A: 40, E: 80 },
+    // XP CONCEDIDO por uma complicação (o inverso do custo de habilidade:
+    // complicações DÃO XP em vez de gastar). É UM valor só: complicação não
+    // tem nível — não existe complicação avançada. O XP que ela concede é
+    // XP de CRIAÇÃO de personagem, e só isso (ver helpers/xp.mjs).
+    complicationXp: 20,
     // Multiplicador quando a habilidade está fora das listas conhecidas
     offListMultiplier: 2,
     // XP DE CRIAÇÃO DE PERSONAGEM: um bolso à parte, que NÃO entra no XP
@@ -642,6 +645,68 @@ async function promptReplaceUniqueDefinition(actor, item, data, existing, label)
 /*  Preload de templates parciais                                      */
 /* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */
+/*  SUBIR DE NÍVEL UMA HABILIDADE É UMA COMPRA                          */
+/*                                                                      */
+/*  Do Básico para o Avançado, e do Avançado para o Épico: custa a      */
+/*  DIFERENÇA entre os dois, e essa diferença sai de um bolso escolhido */
+/*  na hora, como no arraste. Um bolso só compra direto; nenhum avisa   */
+/*  que o XP de progresso ficou negativo; desistir devolve o nível.     */
+/* ------------------------------------------------------------------ */
+Hooks.on("preUpdateItem", function (item, changes, options) {
+  if (item?.type !== "habilidade") return;
+  if (item.parent?.type !== "personagem") return;
+  const novo = foundry.utils.getProperty(changes, "system.level");
+  if (novo === undefined || novo === item.system?.level) return;
+  options.ligeiaNivelAntes = item.system?.level || "B";
+});
+
+Hooks.on("updateItem", async function (item, changes, options, userId) {
+  if (game.user.id !== userId) return;
+  const antes = options.ligeiaNivelAntes;
+  if (!antes) return;
+  const actor = item.parent;
+  if (actor?.documentName !== "Actor") return;
+
+  const de = LEVEL_STEPS.indexOf(antes);
+  const para = LEVEL_STEPS.indexOf(item.system?.level || "B");
+  // Só a SUBIDA cobra. DESCER devolve, e devolve sozinho: o custo é a soma
+  // dos degraus subidos, então tirar o Épico simplesmente deixa de contar o
+  // degrau do Épico — e com ele sai exatamente o que ele custou, do bolso
+  // que o pagou. Nada a fazer aqui.
+  if (para <= de) return;
+
+  const novos = LEVEL_STEPS.slice(de + 1, para + 1);
+  const opcoes = xpSourceOptions(actor, item, { steps: novos });
+  const deGraca = opcoes.length > 1 && opcoes.every((o) => o.total === 0);
+  const quais = novos.map((l) => LEVEL_LABELS[l]).join(" e ");
+
+  let bolso = "";
+  if (deGraca || opcoes.length === 1) {
+    bolso = opcoes[0].id;
+    if (!deGraca) ui.notifications?.info(`${item.name} → ${quais}: pago com ${XP_SOURCES[bolso]}.`);
+  } else if (opcoes.length > 1) {
+    const { pedirFonteDeXp } = await import("./apps/roll-dialog.mjs");
+    const escolhido = await pedirFonteDeXp(`${item.name} → ${quais}`, opcoes);
+    if (escolhido === null) {
+      // Desistiu: o nível volta ao que era, e nada é cobrado.
+      await item.update({ "system.level": antes });
+      return;
+    }
+    bolso = escolhido;
+  } else {
+    ui.notifications?.warn(
+      `Nenhum XP dá conta de ${item.name} → ${quais} — a subida saiu do XP de progresso e ele ficou negativo.`,
+    );
+  }
+
+  // Grava o bolso de cada degrau novo. Os degraus de baixo ficam como
+  // estavam: quem pagou o Básico na criação continua tendo pago na criação.
+  const update = {};
+  for (const lv of novos) update[`system.xpSource${lv}`] = bolso;
+  await item.update(update);
+});
+
+/* ------------------------------------------------------------------ */
 /*  Sobrevida ao ativar (efeitos "tempHp")                             */
 /*  Quando um item ativável é LIGADO, os efeitos "tempHp" válidos       */
 /*  (habilitados e dentro do nível B/A/E) concedem sobrevida ao dono.   */
@@ -720,6 +785,53 @@ Hooks.on("updateItem", async function (item, changes, options, userId) {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: `<div class="ligeia-roll-flavor"><strong>${item.name}</strong> ativada — <span class="lig-atk-heal">Sobrevida: <strong>${total}</strong></span><div class="lig-heal-applied">Sobrevida atual: ${res.newTemp}${keptNote}</div></div>`,
   });
+});
+
+/* ------------------------------------------------------------------ */
+/*  NÍVEL PELO XP DE PROGRESSO                                          */
+/*                                                                      */
+/*  O nível não se digita: ele sobe sozinho quando o XP de progresso    */
+/*  cruza cada marca da tabela (100, 210, 330, 460, 600). Passado o     */
+/*  último degrau o nível para, e o XP segue subindo sem teto.          */
+/*                                                                      */
+/*  O MESTRE pode corrigir o nível à mão; o jogador não. A correção do  */
+/*  Mestre vale até o XP mudar de novo — é o XP que manda.              */
+/* ------------------------------------------------------------------ */
+Hooks.on("preUpdateActor", function (actor, changes, options, userId) {
+  if (actor?.type !== "personagem") return; // NPCs passam do 6 e não têm XP
+  const mexeuNoXp = foundry.utils.hasProperty(changes, "system.details.xp");
+  const mexeuNoNivel = foundry.utils.hasProperty(changes, "system.details.level");
+  if (!mexeuNoXp && !mexeuNoNivel) return;
+
+  const xpFinal = mexeuNoXp
+    ? foundry.utils.getProperty(changes, "system.details.xp")
+    : actor.system?.details?.xp;
+  const devido = levelForXp(xpFinal);
+
+  const nivelAtual = Number(actor.system?.details?.level) || 1;
+  const nivelPedido = mexeuNoNivel
+    ? (Number(foundry.utils.getProperty(changes, "system.details.level")) || 1)
+    : nivelAtual;
+  // A ficha manda o formulário inteiro: o nível vir no envio não quer dizer
+  // que alguém o tenha mexido. O que conta é o valor ter MUDADO.
+  const mandouOutroNivel = mexeuNoNivel && nivelPedido !== nivelAtual;
+
+  if (mexeuNoXp) {
+    // O XP mandou: o nível acompanha. Só não acompanha se o Mestre estiver
+    // corrigindo o nível no mesmo envio — aí o dele é que vale.
+    if (mandouOutroNivel && game.user?.isGM) return;
+    if (nivelAtual !== devido || mexeuNoNivel) {
+      foundry.utils.setProperty(changes, "system.details.level", devido);
+    }
+    return;
+  }
+
+  // Só o nível mudou. Do Mestre, passa; de um jogador, não — o nível dele
+  // vem do XP de progresso, e acertá-lo à mão é coisa do Mestre.
+  if (mandouOutroNivel && !game.user?.isGM) {
+    foundry.utils.setProperty(changes, "system.details.level", nivelAtual);
+    ui.notifications?.warn("O nível vem do XP de progresso — quem o ajusta à mão é o Mestre.");
+  }
 });
 
 /* ------------------------------------------------------------------ */

@@ -48,6 +48,16 @@ export class HabilidadeData extends foundry.abstract.TypeDataModel {
       // Fica gravado porque o custo é recalculado a cada abertura da ficha:
       // sem ele, não haveria como saber de que bolso cada compra saiu.
       xpSource: new fields.StringField({ blank: true, initial: "", choices: ["", "creation", "race"] }),
+      // E com qual XP foi paga CADA SUBIDA de nível: do Básico para o
+      // Avançado, e do Avançado para o Épico. Subir é uma compra como a
+      // primeira, e cada degrau pode sair de um bolso diferente — o Básico
+      // na criação, a subida com XP de progresso.
+      //
+      // "inherit" é o inicial: herda o bolso do Básico. É o que faz uma
+      // habilidade comprada de uma vez num nível só — e toda ficha anterior
+      // a isto — continuar custando exatamente o que custava.
+      xpSourceA: new fields.StringField({ blank: true, initial: "inherit", choices: ["inherit", "", "creation", "race"] }),
+      xpSourceE: new fields.StringField({ blank: true, initial: "inherit", choices: ["inherit", "", "creation", "race"] }),
       // Pré-requisito textual (ex: "Mente 4+")
       prereq: new fields.StringField({ blank: true, initial: "" }),
       // Listas a que pertence (texto livre separado por vírgula)
@@ -113,18 +123,20 @@ function migrateCostFields(source, campos) {
 export class ComplicacaoData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
-      // Nível/severidade da complicação (mesma escala das habilidades)
+      // NÍVEL: complicação não tem. O campo fica porque o maquinário de
+      // efeitos e custos por nível é compartilhado com as habilidades
+      // (ver LEVELED_TYPES em helpers/effects.mjs) — uma complicação está
+      // sempre no Básico, e os efeitos dela valem como sempre valeram. A
+      // ficha não oferece a escolha.
       level: new fields.StringField({
         required: true,
         initial: "B",
         choices: ["B", "A", "E"],
       }),
-      // XP CONCEDIDO por nível. VAZIO = usa a tabela padrão do sistema
-      // (CONFIG.LIGEIA.complicationXp); valor escrito vale como está,
-      // inclusive "0". Aceita fórmula com @variáveis.
-      xpBasic: new fields.StringField({ blank: true, initial: "" }),
-      xpAdvanced: new fields.StringField({ blank: true, initial: "" }),
-      xpSpecial: new fields.StringField({ blank: true, initial: "" }),
+      // XP CONCEDIDO. UM valor só, porque não existe complicação avançada.
+      // VAZIO = usa o padrão do sistema (CONFIG.LIGEIA.complicationXp);
+      // valor escrito vale como está, inclusive "0". Aceita fórmula.
+      xp: new fields.StringField({ blank: true, initial: "" }),
       // Pré-requisito textual (ex: "Mente 4+")
       prereq: new fields.StringField({ blank: true, initial: "" }),
       // Listas a que pertence (texto livre separado por vírgula)
@@ -142,8 +154,30 @@ export class ComplicacaoData extends foundry.abstract.TypeDataModel {
   }
   static migrateData(source) {
     return migrateFlatActionToArray(migrateEffectTargets(migrateCostLevels(
-      migrateCostFields(super.migrateData(source), ["xpBasic", "xpAdvanced", "xpSpecial"]))));
+      migrateComplicationXp(migrateCostFields(super.migrateData(source),
+        ["xpBasic", "xpAdvanced", "xpSpecial"])))));
   }
+}
+
+/**
+ * LEGADO: a complicação tinha três valores de XP, um por nível, e um nível
+ * para dizer qual valia. Hoje tem um só.
+ *
+ * A conversão pega o valor do nível em que a complicação estava — e, se ele
+ * estava vazio (ou seja, usando a tabela antiga), o número que a tabela dava
+ * para aquele nível. Assim uma complicação Avançada que concedia 40 continua
+ * concedendo 40, e nenhuma ficha muda de conta.
+ */
+function migrateComplicationXp(source) {
+  if (!source || typeof source !== "object") return source;
+  if (source.xp !== undefined && String(source.xp).trim() !== "") return source;
+  const tinha = ["xpBasic", "xpAdvanced", "xpSpecial"].some((k) => source[k] !== undefined);
+  if (!tinha) return source;
+  const nivel = ["B", "A", "E"].includes(source.level) ? source.level : "B";
+  const porNivel = { B: source.xpBasic, A: source.xpAdvanced, E: source.xpSpecial }[nivel];
+  if (porNivel !== undefined && String(porNivel).trim() !== "") source.xp = String(porNivel);
+  else source.xp = String({ B: 20, A: 40, E: 80 }[nivel]);
+  return source;
 }
 
 /* ================================================================== */

@@ -191,19 +191,41 @@ uma aura em volta de quem o carrega: o valor do efeito é o raio, e o texto ao
 lado nomeia a ação que a aura dispara a cada turno (vazio = só o círculo). A
 aura nasce quando o efeito fica ativo e some quando ele sai.
 
+### Nível pelo XP de progresso
+O nível **não se digita**: ele sobe sozinho quando o XP de progresso cruza
+cada marca da tabela — **100** para o 2, **210** para o 3, **330** para o 4,
+**460** para o 5 e **600** para o 6. Passado o último degrau o nível para,
+mas o XP não: ele continua somando sem teto, só não muda mais o nível. A
+ficha mostra quanto falta para a marca seguinte, ou "nível máximo" no topo.
+
+O campo do nível fica **travado para o jogador** e aberto para o Mestre —
+que pode corrigi-lo à mão quando precisar. A correção vale até o XP mudar de
+novo: é o XP que manda. Um jogador que tente mexer no nível por outro
+caminho recebe o valor de volta com um aviso.
+
+(O campo que antes se chamava "XP total" agora se chama **XP de progresso**.
+É o mesmo campo, com o mesmo conteúdo: só o nome mudou, nada a migrar.)
+
 ### Três bolsos de XP
 O personagem gasta de três lugares, cada um com a sua regra:
 
 | bolso | de onde vem | fora das listas | lista de progressão |
 |---|---|---|---|
-| **XP normal** | o XP total da ficha + o que as complicações dão | dobro | normal |
-| **XP de criação** | 60, fixos, **fora** do XP total | dobro | **dobro** |
+| **XP de progresso** | o XP da ficha, que também dá o nível | dobro | normal |
+| **XP de criação** | 60 + o que as **complicações** dão, **fora** do XP de progresso | dobro | **dobro** |
 | **XP da raça** | o que a raça carrega (humanos, elfos…) | **normal** | normal |
 
-Os 60 da criação de personagem não entram no XP total: são um bolso à parte,
-que se gasta como XP normal. O da raça **nunca** custa o dobro, mesmo fora de
-todas as listas — e, esgotado, o custo volta ao normal, porque a compra
-seguinte sai de outro bolso. Os dois multiplicadores não se multiplicam: uma
+Os 60 da criação de personagem não entram no XP de progresso: são um bolso à
+parte, que se gasta como XP de progresso. As **complicações** engrossam esse
+bolso, e só ele — o XP que elas concedem é XP de criação: não faz o
+personagem subir de nível nem serve para comprar mais tarde. A complicação
+tem **um** valor de XP, não três: não existe complicação avançada, e a ficha
+dela não pede nível. Complicações de mundos anteriores são convertidas para
+o valor que o nível delas concedia, então nenhuma conta muda.
+
+O da raça **nunca** custa o dobro, mesmo fora de todas as listas — e,
+esgotado, o custo volta ao normal, porque a compra seguinte sai de outro
+bolso. Os dois multiplicadores não se multiplicam: uma
 habilidade de progressão e fora da lista, paga na criação, custa o dobro, não
 o quádruplo.
 
@@ -211,6 +233,21 @@ o quádruplo.
 progressão dá acesso como a outra — o que está nela nunca é "fora da lista" —
 mas custa o dobro quando pago com o XP de criação. A mesma habilidade,
 comprada mais tarde com XP normal, custa o preço de sempre.
+
+**Subir de nível é uma compra.** Do Básico para o Avançado, e do Avançado
+para o Épico: custa a **diferença** entre os dois níveis, e essa diferença
+sai de um bolso escolhido na hora, pela mesma caixa do arraste. Cada degrau
+guarda o seu bolso, então o Básico pago na criação e a subida paga com XP de
+progresso seguem cada um a sua regra — o que importa nas habilidades de
+progressão, que dobram na criação e não dobram depois. Com todos os degraus
+no mesmo bolso, a soma dá exatamente o preço do nível adquirido, que é como
+o sistema sempre contou.
+
+**Descer de nível devolve.** Voltar do Épico para o Avançado, ou do Avançado
+para o Básico, devolve **exatamente** o que aquele degrau custou, **ao mesmo
+bolso** que o pagou: subiu com XP de raça, recebe XP de raça de volta. Um
+nível de cima mais barato que o de baixo não devolve nada — não há como
+ganhar XP subindo.
 
 **A compra é o arraste.** Ao arrastar uma habilidade para a ficha, uma caixa
 pergunta com qual XP pagar, mostrando o custo em cada bolso e o que sobra

@@ -14,12 +14,14 @@
  * ===========================================================================
  * O personagem gasta de três lugares diferentes, e cada um tem a sua regra:
  *
- *  - XP NORMAL (details.xp + o que as complicações concedem): o total da
- *    ficha, o XP de sempre. Fora da lista custa o dobro.
+ *  - XP DE PROGRESSO (details.xp): o XP de sempre, o que faz o personagem
+ *    subir de nível. Fora da lista custa o dobro.
  *
- *  - XP DE CRIAÇÃO (60, de CONFIG.LIGEIA.creationXp): um bolso à parte, que
- *    NÃO entra no XP total. Gasta-se igual ao normal — fora da lista custa o
- *    dobro — com um acréscimo: o que vem das LISTAS DE PROGRESSÃO da vocação
+ *  - XP DE CRIAÇÃO (60, de CONFIG.LIGEIA.creationXp, mais o que as
+ *    COMPLICAÇÕES concedem — elas só dão XP de criação): um bolso à parte, que
+ *    NÃO entra no XP de progresso. Gasta-se igual ao de progresso — fora da
+ *    lista custa o dobro — com um acréscimo: o que vem das LISTAS DE
+ *    PROGRESSÃO da vocação
  *    também custa o dobro quando pago com ele. A mesma habilidade, comprada
  *    mais tarde com XP normal, custa o preço de sempre.
  *
@@ -120,14 +122,14 @@ export function raceCreationXp(actor) {
 
 /** Os três bolsos, com o rótulo de cada um. */
 export const XP_SOURCES = {
-  "": "XP normal (total da ficha)",
-  creation: "XP de criação de personagem",
+  "": "XP de progresso (o da ficha)",
+  creation: "XP de criação (com o das complicações)",
   race: "XP de criação da raça",
 };
 
 /** O rótulo curto de um bolso, para as etiquetas da ficha. */
 export function xpSourceLabel(source) {
-  return { "": "normal", creation: "criação", race: "raça" }[source || ""] || "normal";
+  return { "": "progresso", creation: "criação", race: "raça" }[source || ""] || "progresso";
 }
 
 /**
@@ -211,40 +213,121 @@ export function collectKeySkills(actor) {
  */
 export function skillCostFor(skillItem, accessLists, keySkills = null,
                              progression = null, source = null) {
-  const base = baseSkillCost(skillItem, skillItem.system?.level || "B");
-  const name = normalizeName(skillItem.name);
-  const onList = accessLists.has(name);
+  const passos = skillStepCosts(skillItem, accessLists, keySkills, progression, source);
+  const ultimo = passos[passos.length - 1] || {};
+  return {
+    // O do degrau atual, que é o que a etiqueta da linha mostra.
+    base: ultimo.base || 0,
+    onList: !!ultimo.onList,
+    isKey: !!ultimo.isKey,
+    isProgression: !!ultimo.isProgression,
+    source: ultimo.source || "",
+    multiplier: ultimo.multiplier ?? 1,
+    reason: ultimo.reason || "",
+    // A soma de TODOS os degraus subidos — o que a habilidade custou.
+    total: passos.reduce((n, p) => n + p.total, 0),
+    steps: passos,
+  };
+}
+
+/** Os três degraus de uma habilidade, na ordem em que se sobem. */
+export const LEVEL_STEPS = ["B", "A", "E"];
+
+/** O nome de cada degrau. */
+export const LEVEL_LABELS = { B: "Básico", A: "Avançado", E: "Épico" };
+
+/**
+ * De qual bolso saiu UM degrau desta habilidade.
+ *
+ * O degrau Básico guarda em system.xpSource; o Avançado e o Épico em
+ * xpSourceA e xpSourceE. Estes dois nascem com "inherit": herdam o bolso do
+ * Básico, que é o que faz uma ficha antiga — e qualquer habilidade comprada
+ * de uma vez num nível só — continuar valendo exatamente o que valia.
+ *
+ * @param {Item} skillItem
+ * @param {string} level  "B" | "A" | "E"
+ * @returns {string} "" | "creation" | "race"
+ */
+export function xpSourceOfStep(skillItem, level) {
+  const sys = skillItem?.system || {};
+  const base = sys.xpSource || "";
+  if (level === "B") return base;
+  const bruto = level === "A" ? sys.xpSourceA : sys.xpSourceE;
+  if (bruto === undefined || bruto === null || bruto === "inherit") return base;
+  return bruto || "";
+}
+
+/**
+ * O custo de CADA DEGRAU subido até o nível adquirido.
+ *
+ * Subir do Básico para o Avançado, e do Avançado para o Épico, é uma compra
+ * como a primeira: custa a DIFERENÇA entre os dois níveis, sai de um bolso
+ * escolhido na hora e segue a regra daquele bolso. Por isso o custo de uma
+ * habilidade é a soma dos degraus, e não o preço do nível de cima: quem
+ * pagou o Básico na criação e a subida com XP de progresso pagou os dois
+ * pelas regras de cada um.
+ *
+ * Com todos os degraus no mesmo bolso, a soma dá exatamente o preço do
+ * nível adquirido — que é como o sistema sempre contou.
+ *
+ * DESCER DE NÍVEL devolve o XP pelo mesmo caminho, sem precisar de nada: um
+ * degrau que deixa de ser contado leva embora o que custou, e leva de volta
+ * ao bolso que o pagou. Quem subiu para Épico com XP de raça e volta ao
+ * Avançado recebe aquele XP de raça de volta, na mesma quantia.
+ *
+ * @param {Item} skillItem
+ * @param {Set<string>} accessLists
+ * @param {Set<string>} keySkills
+ * @param {Set<string>} progression
+ * @param {string|null} source  força o bolso de todos os degraus (null = os gravados)
+ * @returns {Array<object>} um por degrau, do Básico até o nível adquirido
+ */
+export function skillStepCosts(skillItem, accessLists, keySkills = null,
+                               progression = null, source = null) {
+  const name = normalizeName(skillItem?.name);
+  const onList = !!accessLists?.has(name);
   const isProgression = !!progression?.has(name);
-  const bolso = source === null ? (skillItem.system?.xpSource || "") : (source || "");
   // Habilidade-chave de uma vocação do personagem: vem junto com a vocação
   // e não custa nada, esteja ou não nas listas de acesso.
   const isKey = !!keySkills?.has(name);
   const dobro = CONFIG.LIGEIA?.offListMultiplier || 2;
 
-  // Os dois motivos de dobrar, e o bolso que os liga:
-  //  - fora de todas as listas: vale no XP normal e no de criação;
-  //  - habilidade de progressão: vale SÓ no XP de criação.
-  // O XP da raça não dobra por motivo nenhum.
-  const foraDaLista = !onList && bolso !== "race";
-  const progressaoNaCriacao = isProgression && bolso === "creation";
-  // O MAIOR dos motivos, não a soma: progressão E fora da lista continua
-  // sendo o dobro, nunca o quádruplo.
-  const multiplier = (foraDaLista || progressaoNaCriacao) ? dobro : 1;
-  const reason = isKey ? "chave"
-    : (foraDaLista && progressaoNaCriacao) ? "fora da lista e de progressão, na criação"
-      : foraDaLista ? "fora das suas listas"
-        : progressaoNaCriacao ? "de progressão, paga na criação"
-          : "";
-  return {
-    base,
-    onList,
-    isKey,
-    isProgression,
-    source: bolso,
-    multiplier: isKey ? 0 : multiplier,
-    total: isKey ? 0 : base * multiplier,
-    reason,
-  };
+  const nivel = skillItem?.system?.level || "B";
+  const ate = Math.max(0, LEVEL_STEPS.indexOf(nivel));
+  const passos = [];
+  let anterior = 0;
+  for (let i = 0; i <= ate; i++) {
+    const lv = LEVEL_STEPS[i];
+    const base = baseSkillCost(skillItem, lv);
+    // A DIFERENÇA é o que se paga agora. Nunca negativa: um nível de cima
+    // mais barato que o de baixo não devolve XP.
+    const increment = Math.max(0, base - anterior);
+    anterior = base;
+    const bolso = source === null ? xpSourceOfStep(skillItem, lv) : (source || "");
+
+    // Os dois motivos de dobrar, e o bolso que os liga:
+    //  - fora de todas as listas: vale no XP de progresso e no de criação;
+    //  - habilidade de progressão: vale SÓ no XP de criação.
+    // O XP da raça não dobra por motivo nenhum.
+    const foraDaLista = !onList && bolso !== "race";
+    const progressaoNaCriacao = isProgression && bolso === "creation";
+    // O MAIOR dos motivos, não a soma: progressão E fora da lista continua
+    // sendo o dobro, nunca o quádruplo.
+    const multiplier = (foraDaLista || progressaoNaCriacao) ? dobro : 1;
+    const reason = isKey ? "chave"
+      : (foraDaLista && progressaoNaCriacao) ? "fora da lista e de progressão, na criação"
+        : foraDaLista ? "fora das suas listas"
+          : progressaoNaCriacao ? "de progressão, paga na criação"
+            : "";
+    passos.push({
+      level: lv, levelLabel: LEVEL_LABELS[lv], base, increment,
+      onList, isKey, isProgression, source: bolso,
+      multiplier: isKey ? 0 : multiplier,
+      total: isKey ? 0 : increment * multiplier,
+      reason,
+    });
+  }
+  return passos;
 }
 
 /**
@@ -266,8 +349,24 @@ export function computeXpSpent(actor) {
   for (const item of actor.items) {
     if (item.type !== "habilidade") continue;
     const cost = skillCostFor(item, access, chaves, progressao);
-    porBolso[cost.source] = (porBolso[cost.source] || 0) + cost.total;
-    perSkill.push({ id: item.id, name: item.name, ...cost, sourceLabel: xpSourceLabel(cost.source) });
+    // Cada DEGRAU desconta do bolso que o pagou: o Básico pode ter saído da
+    // criação e a subida para Avançado do XP de progresso.
+    for (const p of cost.steps) porBolso[p.source] = (porBolso[p.source] || 0) + p.total;
+    const topo = cost.steps[cost.steps.length - 1]?.level || "B";
+    perSkill.push({
+      id: item.id, name: item.name, ...cost,
+      sourceLabel: xpSourceLabel(cost.source),
+      // O seletor da linha edita o degrau DE CIMA — a compra mais recente.
+      // Os de baixo ficam onde estão: quem pagou o Básico na criação
+      // continua tendo pago na criação.
+      sourceField: topo === "B" ? "xpSource" : `xpSource${topo}`,
+      topStep: topo,
+      topStepLabel: LEVEL_LABELS[topo],
+      // O detalhe por degrau, para a dica da linha ("B: 20 da criação · A: +20 do progresso").
+      stepsLabel: cost.steps.length > 1
+        ? cost.steps.map((p) => `${p.level}: ${p.level === "B" ? "" : "+"}${p.total} (${xpSourceLabel(p.source)})`).join(" · ")
+        : "",
+    });
   }
   return { spent: porBolso[""], porBolso, perSkill };
 }
@@ -290,8 +389,11 @@ export function xpPools(actor) {
     max, spent, left: max - spent,
   });
   return {
-    normal: monta("", (Number(actor?.system?.details?.xp) || 0) + ganho, gasto[""] || 0),
-    creation: monta("creation", criacao, gasto.creation || 0),
+    normal: monta("", Number(actor?.system?.details?.xp) || 0, gasto[""] || 0),
+    // As COMPLICAÇÕES engrossam o bolso da CRIAÇÃO, e só ele: o XP que elas
+    // concedem é XP de criação de personagem, não XP de progresso — não faz
+    // o personagem subir de nível nem serve para comprar mais tarde.
+    creation: monta("creation", criacao + ganho, gasto.creation || 0),
     race: monta("race", raca, gasto.race || 0),
   };
 }
@@ -303,12 +405,18 @@ export function xpPools(actor) {
  * O bolso da raça só entra quando a raça carrega algum XP: sem isso ele não
  * existe para este personagem e não deve aparecer como opção.
  *
+ * Com `steps`, cobra só os degraus listados — é o caso da SUBIDA de nível,
+ * em que o que se paga agora é a diferença do degrau novo, não a habilidade
+ * inteira. Sem ele, cobra todos os degraus até o nível do item, que é o caso
+ * de arrastá-la para a ficha.
+ *
  * @param {Actor} actor
  * @param {Item} skillItem
+ * @param {{steps?: string[]}} opts
  * @returns {Array<{id:string, label:string, total:number, left:number,
  *                  reason:string, multiplier:number}>}
  */
-export function xpSourceOptions(actor, skillItem) {
+export function xpSourceOptions(actor, skillItem, { steps = null } = {}) {
   const access = collectAccessLists(actor);
   const chaves = collectKeySkills(actor);
   const progressao = collectProgressionLists(actor);
@@ -318,7 +426,13 @@ export function xpSourceOptions(actor, skillItem) {
     const bolso = chave === "" ? bolsos.normal : bolsos[chave];
     // Bolso que não existe para este personagem (raça sem XP extra).
     if (bolso.max <= 0 && chave !== "") continue;
-    const custo = skillCostFor(skillItem, access, chaves, progressao, chave);
+    const passos = skillStepCosts(skillItem, access, chaves, progressao, chave);
+    const cobrados = steps ? passos.filter((p) => steps.includes(p.level)) : passos;
+    const custo = {
+      total: cobrados.reduce((n, p) => n + p.total, 0),
+      multiplier: cobrados[cobrados.length - 1]?.multiplier ?? 1,
+      reason: cobrados[cobrados.length - 1]?.reason || "",
+    };
     // Esgotado para esta compra: não aparece como opção.
     if (custo.total > bolso.left) continue;
     out.push({
@@ -330,30 +444,83 @@ export function xpSourceOptions(actor, skillItem) {
   return out;
 }
 
+/* ======================================================================== */
+/*  Nível pelo XP de progresso                                              */
+/* ======================================================================== */
+
 /**
- * XP CONCEDIDO por uma complicação conforme o nível.
- * Prioriza os valores definidos NO PRÓPRIO item (xpBasic/xpAdvanced/
- * xpSpecial); se forem 0, cai na tabela padrão do CONFIG.
+ * A tabela de progressão, em pares [nível, XP exigido], do menor para o
+ * maior. Vem de CONFIG.LIGEIA.xpTable (1:0, 2:100, 3:210, 4:330, 5:460,
+ * 6:600), e é o que decide o nível pelo XP.
  *
- * @param {Item} compItem  item do tipo "complicacao"
- * @param {string} level  "B" | "A" | "E"
+ * @returns {Array<[number, number]>}
+ */
+export function progressionTable() {
+  const tabela = CONFIG?.LIGEIA?.xpTable || {};
+  return Object.entries(tabela)
+    .map(([nivel, xp]) => [Number(nivel), Number(xp)])
+    .filter(([n, x]) => Number.isFinite(n) && Number.isFinite(x))
+    .sort((a, b) => a[1] - b[1]);
+}
+
+/**
+ * O nível que este XP DE PROGRESSO concede.
+ *
+ * O nível sobe sozinho ao cruzar cada marca. Passado o último degrau, o
+ * nível para — mas o XP não: ele continua subindo sem teto, só não muda
+ * mais o nível.
+ *
+ * @param {number} xp
  * @returns {number}
  */
-export function baseComplicationXp(compItem, level) {
-  const table = CONFIG.LIGEIA?.complicationXp || { B: 20, A: 40, E: 80 };
-  const sys = compItem?.system || {};
-  const perItem = { B: sys.xpBasic, A: sys.xpAdvanced, E: sys.xpSpecial };
-  const bruto = perItem[level];
-  // Mesma regra do custo das habilidades: vazio usa a tabela, escrito vale
+export function levelForXp(xp) {
+  const pontos = Math.max(0, Number(xp) || 0);
+  const tabela = progressionTable();
+  if (!tabela.length) return 1;
+  let nivel = tabela[0][0];
+  for (const [n, exigido] of tabela) {
+    if (pontos >= exigido) nivel = n;
+  }
+  return nivel;
+}
+
+/**
+ * O próximo degrau da tabela: quanto falta e para que nível.
+ *
+ * @param {number} xp
+ * @returns {{level:number, at:number, missing:number}|null} null no topo
+ */
+export function nextLevelAt(xp) {
+  const pontos = Math.max(0, Number(xp) || 0);
+  for (const [n, exigido] of progressionTable()) {
+    if (pontos < exigido) return { level: n, at: exigido, missing: exigido - pontos };
+  }
+  return null; // já no último nível: o XP continua subindo, o nível não
+}
+
+/**
+ * XP CONCEDIDO por uma complicação.
+ *
+ * UM valor só: complicação não tem nível, não existe complicação avançada.
+ * Vale o que está escrito no próprio item; vazio usa o padrão do sistema
+ * (CONFIG.LIGEIA.complicationXp). Aceita fórmula com @variáveis.
+ *
+ * @param {Item} compItem  item do tipo "complicacao"
+ * @returns {number}
+ */
+export function baseComplicationXp(compItem) {
+  const bruto = compItem?.system?.xp;
+  // Mesma regra do custo das habilidades: vazio usa o padrão, escrito vale
   // como está — uma complicação que não concede nada pode valer 0.
-  if (!custoPreenchido(bruto)) return table[level] ?? 0;
+  if (!custoPreenchido(bruto)) return Math.max(0, Number(CONFIG.LIGEIA?.complicationXp) || 0);
   return Math.max(0, resolveEffectValue(bruto, compItem?.parent));
 }
 
 /**
  * Soma o XP CONCEDIDO por todas as complicações do ator. Complicações são
  * o inverso das habilidades: em vez de custar XP, cada uma ADICIONA o seu
- * valor ao total de XP disponível do personagem.
+ * valor — e ADICIONA ao bolso da CRIAÇÃO de personagem, que é o único XP
+ * que elas concedem (ver xpPools).
  *
  * @param {Actor} actor
  * @returns {{ gained: number, perComplication: Array }}
@@ -363,7 +530,7 @@ export function computeXpGained(actor) {
   const perComplication = [];
   for (const item of actor.items) {
     if (item.type !== "complicacao") continue;
-    const xp = baseComplicationXp(item, item.system?.level || "B");
+    const xp = baseComplicationXp(item);
     gained += xp;
     perComplication.push({ id: item.id, name: item.name, xp });
   }

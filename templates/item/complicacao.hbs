@@ -2,12 +2,8 @@
   {{> systems/ligeia-rpg/templates/item/partials/header.hbs}}
 
   <div class="lig-item-row">
-    <label>Nível
-      <select name="system.level">
-        <option value="B" {{#if (eq system.level "B")}}selected{{/if}}>Básico</option>
-        <option value="A" {{#if (eq system.level "A")}}selected{{/if}}>Avançado</option>
-        <option value="E" {{#if (eq system.level "E")}}selected{{/if}}>Épico/Especial</option>
-      </select>
+    <label title="O XP que esta complicação concede. É um valor só — não existe complicação avançada. Vazio usa o padrão do sistema; escreva 0 para não conceder nada. Aceita fórmula com @variáveis.">XP concedido
+      <input type="text" name="system.xp" value="{{system.xp}}" placeholder="padrão"/>
     </label>
     <label>Pré-requisito
       <input type="text" name="system.prereq" value="{{system.prereq}}" placeholder="ex: Mente 4+"/>
@@ -17,18 +13,10 @@
     </label>
   </div>
 
-  <div class="lig-item-row lig-xp-costs">
-    <label>XP concedido — Básico
-      <input type="text" name="system.xpBasic" value="{{system.xpBasic}}" placeholder="padrão" title="Vazio usa o valor padrão do sistema. Escreva 0 para não conceder XP. Aceita fórmula com @variáveis."/>
-    </label>
-    <label>XP concedido — Avançado
-      <input type="text" name="system.xpAdvanced" value="{{system.xpAdvanced}}" placeholder="padrão" title="Vazio usa o valor padrão do sistema. Escreva 0 para não conceder XP. Aceita fórmula com @variáveis."/>
-    </label>
-    <label>XP concedido — Épico
-      <input type="text" name="system.xpSpecial" value="{{system.xpSpecial}}" placeholder="padrão" title="Vazio usa o valor padrão do sistema. Escreva 0 para não conceder XP. Aceita fórmula com @variáveis."/>
-    </label>
-  </div>
-  <p class="lig-hint">Deixe <strong>vazio</strong> para usar o valor padrão do sistema; escreva <strong>0</strong> para não conceder nada. Complicações CONCEDEM XP em vez de custar: o valor é somado ao XP disponível do personagem para gastar em habilidades.</p>
+  <p class="lig-hint">Complicações <strong>concedem</strong> XP em vez de custar, e o que elas concedem é
+    <strong>XP de criação de personagem</strong> — e só isso: não faz o personagem subir de nível nem
+    serve para comprar mais tarde. Deixe <strong>vazio</strong> para usar o valor padrão do sistema;
+    escreva <strong>0</strong> para não conceder nada.</p>
 
   <label class="lig-full">Listas (separadas por vírgula)
     <input type="text" name="system.lists" value="{{system.lists}}" placeholder="maldições, dívidas, fraquezas..."/>
@@ -42,23 +30,30 @@
   </div>
 
   <div class="lig-desc-block">
-    <div class="lig-section-title">Básico</div>
+    <div class="lig-section-title">Descrição</div>
     {{#if editable}}
-    <textarea name="system.descBasic" rows="3">{{system.descBasic}}</textarea>
+    <textarea name="system.descBasic" rows="4">{{system.descBasic}}</textarea>
     {{else}}<div class="lig-rendered">{{{enrichedBasic}}}</div>{{/if}}
   </div>
+  {{!-- LEGADO: as duas descrições por nível de quando a complicação tinha
+        níveis. Aparecem só enquanto tiverem texto, para nada se perder —
+        passe o que interessa para a Descrição acima e elas somem. --}}
+  {{#if system.descAdvanced}}
   <div class="lig-desc-block">
-    <div class="lig-section-title">Avançado</div>
+    <div class="lig-section-title">Texto antigo — "Avançado"</div>
     {{#if editable}}
     <textarea name="system.descAdvanced" rows="3">{{system.descAdvanced}}</textarea>
     {{else}}<div class="lig-rendered">{{{enrichedAdvanced}}}</div>{{/if}}
   </div>
+  {{/if}}
+  {{#if system.descSpecial}}
   <div class="lig-desc-block">
-    <div class="lig-section-title">Especial / Épico</div>
+    <div class="lig-section-title">Texto antigo — "Especial / Épico"</div>
     {{#if editable}}
     <textarea name="system.descSpecial" rows="2">{{system.descSpecial}}</textarea>
     {{else}}<div class="lig-rendered">{{{enrichedSpecial}}}</div>{{/if}}
   </div>
+  {{/if}}
 
   {{> systems/ligeia-rpg/templates/item/partials/action.hbs}}
   {{> systems/ligeia-rpg/templates/item/partials/mode.hbs}}

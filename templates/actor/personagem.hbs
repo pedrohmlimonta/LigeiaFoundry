@@ -52,12 +52,14 @@
     <label>Organizações
       <input type="text" name="system.details.organizations" value="{{system.details.organizations}}"/>
     </label>
-    <label>Nível
-      <input type="number" name="system.details.level" value="{{system.details.level}}" min="1"{{#unless isNpc}} max="6"{{/unless}}/>
+    <label title="{{#unless isNpc}}O nível vem do XP de progresso: sobe sozinho em 100, 210, 330, 460 e 600. Só o Mestre o ajusta à mão.{{/unless}}">Nível
+      <input type="number" name="system.details.level" value="{{system.details.level}}" min="1"{{#unless isNpc}} max="6"{{/unless}}{{#unless isNpc}}{{#unless isGM}} disabled{{/unless}}{{/unless}}/>
     </label>
     {{#unless isNpc}}
-    <label>XP total
+    <label title="O XP que faz o personagem subir de nível. Não tem teto: passado o nível 6 ele continua somando, só não muda mais o nível. Os 60 da criação de personagem não entram aqui.">XP de progresso
       <input type="number" name="system.details.xp" value="{{system.details.xp}}" min="0"/>
+      {{#if xpNext}}<span class="lig-level-next">faltam {{xpNext.missing}} para o nível {{xpNext.level}}</span>
+      {{else}}<span class="lig-level-next topo">nível máximo</span>{{/if}}
     </label>
     {{/unless}}
     <label>Corrupção
@@ -69,11 +71,11 @@
   {{!-- Painel de XP (gasto vs disponível) --}}
   <div class="lig-xp-bar">
     <div class="lig-xp-cell">
-      <span class="lig-xp-label">XP gasto (do total)</span>
+      <span class="lig-xp-label">XP gasto (do progresso)</span>
       <span class="lig-xp-value">{{xpSpent}}</span>
     </div>
     <div class="lig-xp-cell gain">
-      <span class="lig-xp-label">XP ganho com complicações</span>
+      <span class="lig-xp-label">Complicações (vai para a criação)</span>
       <span class="lig-xp-value">+{{xpGained}}</span>
     </div>
     <div class="lig-xp-cell {{#if (lt xpAvailable 0)}}negative{{/if}}">
@@ -81,7 +83,7 @@
       <span class="lig-xp-value">{{xpAvailable}}</span>
     </div>
     <div class="lig-xp-cell creation">
-      <span class="lig-xp-label">XP de criação</span>
+      <span class="lig-xp-label">XP de criação (+ complicações)</span>
       <span class="lig-xp-value">{{xpPools.creation.left}}<span class="lig-xp-of">/{{xpPools.creation.max}}</span></span>
     </div>
     {{#if xpPools.race.max}}
@@ -90,7 +92,7 @@
       <span class="lig-xp-value">{{xpPools.race.left}}<span class="lig-xp-of">/{{xpPools.race.max}}</span></span>
     </div>
     {{/if}}
-    <div class="lig-xp-hint">Habilidades fora das suas listas de acesso custam o dobro. Complicações concedem XP extra para gastar. O XP de criação é um bolso à parte, fora do XP total: nele as habilidades de progressão da vocação também custam o dobro. O da raça nunca custa o dobro.</div>
+    <div class="lig-xp-hint">Habilidades fora das suas listas de acesso custam o dobro. As complicações concedem XP de criação — e só isso: não fazem subir de nível nem servem para comprar depois. O XP de criação é um bolso à parte, fora do XP de progresso: nele as habilidades de progressão da vocação também custam o dobro. O da raça nunca custa o dobro.</div>
   </div>
   {{/unless}}
 
@@ -488,10 +490,10 @@
         </span>
         {{else}}
         <span class="lig-cost-tag {{#if cost.multiplier}}{{#if (eq cost.multiplier 1)}}on-list{{else}}off-list{{/if}}{{/if}}"
-              title="{{#if cost.reason}}Custo dobrado: {{cost.reason}}.{{else}}Custo normal.{{/if}}">
+              title="{{#if cost.stepsLabel}}Por degrau — {{cost.stepsLabel}}. {{/if}}{{#if cost.reason}}O degrau atual custa dobrado: {{cost.reason}}.{{else}}Custo normal.{{/if}}">
           {{cost.total}} XP{{#if (gt cost.multiplier 1)}} ×2{{/if}}
         </span>
-        <select class="lig-xpsource" title="Com qual XP esta habilidade foi paga. Trocar aqui recalcula o custo pela regra do bolso novo.">
+        <select class="lig-xpsource" data-field="{{cost.sourceField}}" title="Com qual XP o degrau {{cost.topStepLabel}} foi pago. Trocar aqui recalcula o custo pela regra do bolso novo; os degraus de baixo ficam como estão.">
           {{selectOptions @root.xpSourceShort selected=cost.source}}
         </select>
         {{/if}}

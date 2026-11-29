@@ -1670,8 +1670,11 @@ export class ComplicacaoSheet extends LigeiaItemSheetBase {
     ctx.enrichedBasic = await foundry.applications.ux.TextEditor.implementation.enrichHTML(ctx.system.descBasic || "", { secrets: this.document.isOwner });
     ctx.enrichedAdvanced = await foundry.applications.ux.TextEditor.implementation.enrichHTML(ctx.system.descAdvanced || "", { secrets: this.document.isOwner });
     ctx.enrichedSpecial = await foundry.applications.ux.TextEditor.implementation.enrichHTML(ctx.system.descSpecial || "", { secrets: this.document.isOwner });
-    // Complicações também têm efeitos vinculados a nível (B/A/E)
-    ctx.showEffectLevel = true;
+    // Complicação NÃO tem nível: o seletor "a partir de qual nível" não
+    // aparece nos efeitos nem nas ações dela. O nível gravado nos efeitos
+    // antigos fica onde está, e continua valendo como valia — uma
+    // complicação está sempre no Básico.
+    ctx.showEffectLevel = false;
     return ctx;
   }
 }
