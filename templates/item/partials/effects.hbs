@@ -73,6 +73,35 @@
     </label>
     <button type="button" class="lig-mini-btn danger" data-action="removeEffect" data-index="{{i}}">✕</button>
   </div>
+  <label class="lig-inline-check" title="Condicional: o efeito só vale enquanto a circunstância acontecer — PV pela metade, mana zerada, uma condição marcada, um item ligado.">
+    <input type="checkbox" name="system.effects.{{i}}.conditional.enabled" {{checked eff.conditional.enabled}}/> condicional
+  </label>
+  {{#if eff.conditional.enabled}}
+  <div class="lig-cond-row">
+    <select name="system.effects.{{i}}.conditional.who" title="De quem é a circunstância observada.">
+      {{selectOptions ../condWho selected=eff.conditional.who}}
+    </select>
+    <select name="system.effects.{{i}}.conditional.kind" title="O que se observa.">
+      {{selectOptions ../condKinds selected=eff.conditional.kind}}
+    </select>
+    {{#if (eq eff.conditional.kind "resource")}}
+    <select name="system.effects.{{i}}.conditional.target">{{selectOptions ../condResources selected=eff.conditional.target}}</select>
+    {{else if (eq eff.conditional.kind "attribute")}}
+    <select name="system.effects.{{i}}.conditional.target">{{selectOptions ../condAttributes selected=eff.conditional.target}}</select>
+    {{else if (eq eff.conditional.kind "condition")}}
+    <select name="system.effects.{{i}}.conditional.target">{{selectOptions ../conditionChoices selected=eff.conditional.target}}</select>
+    {{else}}
+    <input type="text" name="system.effects.{{i}}.conditional.target" value="{{eff.conditional.target}}" placeholder="nome do item"/>
+    {{/if}}
+    {{#if (or (eq eff.conditional.kind "resource") (eq eff.conditional.kind "attribute"))}}
+    <select name="system.effects.{{i}}.conditional.op">{{selectOptions ../condOps selected=eff.conditional.op}}</select>
+    <input type="text" class="lig-narrow" name="system.effects.{{i}}.conditional.value" value="{{eff.conditional.value}}" title="Número ou fórmula com @variáveis."/>
+    <label class="lig-inline-check" title="Comparar com a porcentagem do máximo em vez do valor cru.">
+      <input type="checkbox" name="system.effects.{{i}}.conditional.percent" {{checked eff.conditional.percent}}/> %
+    </label>
+    {{/if}}
+  </div>
+  {{/if}}
   {{/each}}
 
   {{!-- Encantamentos gravados NESTE item: valem nas ações dele --}}

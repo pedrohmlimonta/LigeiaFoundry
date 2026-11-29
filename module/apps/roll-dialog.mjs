@@ -101,6 +101,49 @@ export async function pedirGastoVariavel(actor, { titulo, recurso, min, max, dis
 }
 
 /**
+ * Pergunta em QUAL criatura o alvo vai se transformar.
+ *
+ * Mesmo molde da conjuração: a ação carrega um cardápio de formas e quem
+ * executa escolhe na hora. Com uma forma só, nem abre.
+ *
+ * @param {Array} cardapio  entradas com { index, actorName }
+ * @returns {Promise<number|null>} o índice escolhido, ou null se cancelou
+ */
+export async function pedirFormaDaTransformacao(cardapio) {
+  if (!cardapio?.length) return null;
+  const DV2 = foundry?.applications?.api?.DialogV2;
+  if (!DV2?.wait) return cardapio[0].index;
+
+  const linhas = cardapio.map((c, n) => `
+    <label class="lig-rd-pick">
+      <input type="radio" name="forma" value="${c.index}" ${n === 0 ? "checked" : ""}/>
+      <span><strong>${c.actorName || "(ficha removida)"}</strong></span>
+    </label>`).join("");
+
+  const out = await DV2.wait({
+    window: { title: "Transformação — em quem?" },
+    classes: ["ligeia", "lig-roll-dialog-window"],
+    content: `<form class="lig-roll-dialog" autocomplete="off">
+      <p class="lig-rd-hint">A ficha e o token do alvo viram os desta criatura enquanto a transformação durar.</p>
+      ${linhas}
+    </form>`,
+    buttons: [
+      {
+        action: "ok", label: "Transformar", icon: "fas fa-mask", default: true,
+        callback: (event, button) => {
+          const v = Number(button.form?.querySelector?.('input[name="forma"]:checked')?.value);
+          return Number.isFinite(v) ? v : cardapio[0].index;
+        },
+      },
+      { action: "cancel", label: "Cancelar", icon: "fas fa-times", callback: () => null },
+    ],
+    rejectClose: false,
+    close: () => null,
+  }).catch(() => null);
+  return typeof out === "number" ? out : null;
+}
+
+/**
  * Pergunta QUAL criatura do cardápio a conjuração vai trazer.
  *
  * A ação conjura uma de cada vez: a lista do item é um cardápio, e aqui se
@@ -149,6 +192,49 @@ export async function pedirCriaturaConjurada(cardapio, marcado = 0) {
   }).catch(() => null);
 
   return typeof out === "number" ? out : null;
+}
+
+/**
+ * Pergunta QUAIS efeitos da ação vão para o alvo desta vez.
+ *
+ * Para as ações que listam vários efeitos e não querem despejar todos: a
+ * caixa mostra o que a ação tem a oferecer e a pessoa marca o que entra. A
+ * escolha vale para todos os alvos atingidos — é uma decisão da ação, não
+ * de cada vítima.
+ *
+ * @param {Array} efeitos  [{ i, label, resumo, classe }]
+ * @returns {Promise<number[]|null>} os índices escolhidos, ou null se desistiu
+ */
+export async function pedirEfeitosParaAplicar(efeitos) {
+  if (!efeitos?.length) return [];
+  const DV2 = foundry?.applications?.api?.DialogV2;
+  // Sem caixa disponível, aplica tudo — o comportamento de sempre.
+  if (!DV2?.wait) return efeitos.map((e) => e.i);
+
+  const linhas = efeitos.map((e) => `
+    <label class="lig-rd-pick">
+      <input type="checkbox" name="fx" value="${e.i}" checked/>
+      <span><strong>${e.label}</strong>${e.classe ? ` <span class="lig-rd-sub">(${e.classe})</span>` : ""}${e.resumo ? ` <span class="lig-rd-sub">· ${e.resumo}</span>` : ""}</span>
+    </label>`).join("");
+
+  const out = await DV2.wait({
+    window: { title: "Efeitos — quais aplicar?" },
+    classes: ["ligeia", "lig-roll-dialog-window"],
+    content: `<form class="lig-roll-dialog" autocomplete="off">
+      <p class="lig-rd-hint">Desmarque o que não entra desta vez. A escolha vale para todos os alvos atingidos.</p>
+      ${linhas}
+    </form>`,
+    buttons: [
+      {
+        action: "ok", label: "Aplicar", icon: "fas fa-check", default: true,
+        callback: (event, button) => [...button.form.querySelectorAll('input[name="fx"]:checked')].map((i) => Number(i.value)),
+      },
+      { action: "cancel", label: "Cancelar", icon: "fas fa-times", callback: () => null },
+    ],
+    rejectClose: false,
+    close: () => null,
+  }).catch(() => null);
+  return Array.isArray(out) ? out : null;
 }
 
 /**

@@ -44,6 +44,40 @@
   </div>
   {{/if}}
 
+  {{!-- ATIVAÇÃO AUTOMÁTICA: o item que se liga sozinho --}}
+  <div class="lig-autoactivate">
+    <label class="lig-inline-check" title="O item se liga sozinho quando a circunstância acontece — o amuleto que acende com o PV pela metade, a lâmina que desperta quando a mana acaba.">
+      <input type="checkbox" name="system.autoActivate.enabled" {{checked system.autoActivate.enabled}}/>
+      Ativar sozinho quando…
+    </label>
+    {{#if system.autoActivate.enabled}}
+    <div class="lig-cond-row">
+      <select name="system.autoActivate.kind" title="O que se observa.">
+        {{selectOptions condKinds selected=system.autoActivate.kind}}
+      </select>
+      {{#if (eq system.autoActivate.kind "resource")}}
+      <select name="system.autoActivate.target">{{selectOptions condResources selected=system.autoActivate.target}}</select>
+      {{else if (eq system.autoActivate.kind "attribute")}}
+      <select name="system.autoActivate.target">{{selectOptions condAttributes selected=system.autoActivate.target}}</select>
+      {{else if (eq system.autoActivate.kind "condition")}}
+      <select name="system.autoActivate.target">{{selectOptions conditionChoices selected=system.autoActivate.target}}</select>
+      {{else}}
+      <input type="text" name="system.autoActivate.target" value="{{system.autoActivate.target}}" placeholder="nome do item"/>
+      {{/if}}
+      {{#if (or (eq system.autoActivate.kind "resource") (eq system.autoActivate.kind "attribute"))}}
+      <select name="system.autoActivate.op">{{selectOptions condOps selected=system.autoActivate.op}}</select>
+      <input type="text" class="lig-narrow" name="system.autoActivate.value" value="{{system.autoActivate.value}}" title="Número ou fórmula com @variáveis."/>
+      <label class="lig-inline-check" title="Comparar com a porcentagem do máximo.">
+        <input type="checkbox" name="system.autoActivate.percent" {{checked system.autoActivate.percent}}/> %
+      </label>
+      {{/if}}
+      <label class="lig-inline-check" title="Desmarcado, o item acende com a circunstância e FICA aceso mesmo depois de ela passar.">
+        <input type="checkbox" name="system.autoActivate.off" {{checked system.autoActivate.off}}/> desliga sozinho
+      </label>
+    </div>
+    {{/if}}
+  </div>
+
   {{#if hasLevels}}
   <p class="lig-hint">Cada custo diz quando é cobrado, conforme o nível que for
     <strong>ativado</strong>. Os modos “+” somam os níveis abaixo: um custo em

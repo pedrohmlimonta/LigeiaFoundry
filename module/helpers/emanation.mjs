@@ -128,6 +128,10 @@ async function triggerEmanationOn(ema, targetActor) {
   // custos e sem macro (a emanação é o efeito recorrente, não um novo conjuro).
   const turnAction = foundry.utils.deepClone(action);
   turnAction.costMp = 0; turnAction.costHp = 0; turnAction.costHeroic = 0;
+  // Nem ação da rodada: o gatilho da área não é uma ação de ninguém. A
+  // ação foi gasta ao erguer a área (e é gasta de novo só para sustentá-la).
+  turnAction.actionCost = "none";
+  turnAction.variableCost = { ...(turnAction.variableCost || {}), enabled: false };
   turnAction.macroUuid = ""; turnAction.macroEnabled = false;
   // A área já existe; ao disparar por turno NÃO recriamos template.
   turnAction.targetMode = "target";

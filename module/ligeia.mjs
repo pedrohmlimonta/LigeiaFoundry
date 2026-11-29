@@ -18,6 +18,7 @@ import { registerSummonHooks } from "./helpers/summon.mjs";
 import { registerActionSettings, registerActionHooks } from "./helpers/actions.mjs";
 import { resyncEffectAuras } from "./helpers/emanation.mjs";
 import { snapshotSustainLinks, syncSustainLinks } from "./helpers/sustain.mjs";
+import { snapshotTransformLinks, syncTransformLinks } from "./helpers/transform.mjs";
 import { registerTokenLinkSettings, registerTokenLinkHooks, migrateTokenLinks, registerTokenSizeHooks, syncTokenSize } from "./helpers/token-link.mjs";
 import { registerTokenBarSettings, registerTokenBarHooks } from "./helpers/token-bars.mjs";
 import { registerTokenArtHooks } from "./helpers/token-art.mjs";
@@ -30,7 +31,7 @@ import { pedirItemParaEncantar, applyEnchantment, removeEnchantment } from "./he
 import { registerTurnEffectHooks } from "./helpers/turn-effects.mjs";
 import { registerBarrierHooks } from "./helpers/barrier.mjs";
 import { applyTempHpToActor } from "./helpers/dice.mjs";
-import { activeEffectsOf, resolveEffectValue } from "./helpers/effects.mjs";
+import { activeEffectsOf, resolveEffectValue, autoActivationChanges } from "./helpers/effects.mjs";
 import {
   HabilidadeSheet,
   ComplicacaoSheet,
@@ -497,6 +498,31 @@ Hooks.once("ready", function () {
 /*  Sim → remove a atual e adiciona a nova.                            */
 /* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */
+/*  ITENS QUE SE LIGAM SOZINHOS                                        */
+/*  Um item com ativação automática acende quando a circunstância       */
+/*  acontece (o PV caiu pela metade, a mana acabou, a condição entrou)  */
+/*  e apaga quando ela passa, se assim estiver configurado. Só quem     */
+/*  pode editar a ficha é que grava, e só uma vez por mudança.          */
+/* ------------------------------------------------------------------ */
+Hooks.on("updateActor", async function (actor, changes, options, userId) {
+  if (game.user.id !== userId) return;
+  if (!actor?.isOwner) return;
+  // Só vale a pena conferir quando mudou algo que uma condição observa.
+  const mexeu = foundry.utils.hasProperty(changes, "system.resources")
+    || foundry.utils.hasProperty(changes, "system.conditions")
+    || foundry.utils.hasProperty(changes, "system.attributes");
+  if (!mexeu) return;
+  try {
+    for (const { item, ligar } of autoActivationChanges(actor)) {
+      await item.update({ "system.active": ligar });
+      ui.notifications?.info(`${item.name} ${ligar ? "se ativou" : "se desligou"} sozinho.`);
+    }
+  } catch (e) {
+    console.warn("Ligeia | falha na ativação automática de item:", e);
+  }
+});
+
+/* ------------------------------------------------------------------ */
 /*  FICHA NOVA JÁ NASCE SEM A CAIXA DE ROLAGEM                         */
 /*  A caixa de configuração antes de cada rolagem é útil para ajustar  */
 /*  bônus e dados na hora, mas atrapalha quem rola direto. Toda ficha  */
@@ -795,6 +821,8 @@ Hooks.on("preUpdateActor", function (actor, changes, options) {
   // VÍNCULOS DE SUSTENTAÇÃO: guarda como estavam, para saber o que foi
   // largado — e desfazer o que cada um segurava.
   options.ligeiaSustainAntes = snapshotSustainLinks(actor);
+  // TRANSFORMAÇÃO: o mesmo retrato, para saber quando a forma acabou.
+  options.ligeiaTransformAntes = snapshotTransformLinks(actor);
   options.ligeiaFxAntes = (actor.system?.appliedEffects || []).map((ae) => ({
     fxId: ae.fxId,
     fxFile: ae.fxFile,
@@ -818,6 +846,12 @@ Hooks.on("updateActor", async function (actor, changes, options, userId) {
     const largados = await syncSustainLinks(actor, options.ligeiaSustainAntes);
     if (largados.length) {
       ui.notifications?.info(`Sustentação encerrada: ${largados.join(", ")}.`);
+    }
+    // O efeito "Transformado" saiu da ficha: a forma acabou e o personagem
+    // volta ao que era, com o token de antes.
+    const voltaram = await syncTransformLinks(actor, options.ligeiaTransformAntes);
+    if (voltaram.length) {
+      ui.notifications?.info(`Transformação desfeita: ${voltaram.join(", ")} voltou ao normal.`);
     }
   }
   if (!Array.isArray(options.ligeiaFxAntes)) return;

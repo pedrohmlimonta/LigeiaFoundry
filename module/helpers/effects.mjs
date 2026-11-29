@@ -40,6 +40,8 @@ export function itemIsOn(item) {
 export function effectIsActive(item, effect) {
   if (!effect || effect.enabled === false) return false;
   if (!itemIsOn(item)) return false;
+  // CONDICIONAL: ligado, o efeito só vale enquanto a circunstância durar.
+  if (effect.conditional?.enabled && !conditionMet(effect.conditional, item?.parent)) return false;
   // Nível só se aplica a habilidades e complicações. Vale o nível que está
   // sendo ATIVADO, não o adquirido: ativar no Básico uma habilidade que se
   // tem no Épico usa só os efeitos do Básico.
@@ -736,6 +738,9 @@ export function aggregateEffectModifiers(actor) {
     if (ae.disabled) continue;
     for (const effect of ae.effects || []) {
       if (effect.enabled === false) continue;
+      // CONDICIONAL: o efeito está na ficha, mas só pesa enquanto a
+      // circunstância valer — "+2 em tudo quando o PV cair pela metade".
+      if (effect.conditional?.enabled && !conditionMet(effect.conditional, actor)) continue;
       applyEffectToMods(mods, effect, actor);
     }
   }
@@ -1022,6 +1027,165 @@ export const REMOVE_FX_MODES = {
   mine: "Os que eu apliquei",
   all: "Todos",
 };
+
+/* ======================================================================== */
+/*  Condicional: o efeito que só vale quando a circunstância acontece       */
+/* ======================================================================== */
+
+/** O que a condição pode observar. */
+export const COND_KINDS = {
+  resource: "Recurso (PV, PM, PH…)",
+  attribute: "Atributo",
+  condition: "Está com a condição",
+  itemActive: "Item ligado",
+  itemUsed: "Ação de um item usada",
+};
+
+/** Como o valor é comparado. */
+export const COND_OPS = {
+  lte: "menor ou igual a",
+  lt: "menor que",
+  eq: "igual a",
+  gte: "maior ou igual a",
+  gt: "maior que",
+  ne: "diferente de",
+};
+
+/** Os recursos que a condição pode observar. */
+export const COND_RESOURCES = {
+  hp: "PV (vida)", mp: "PM (mana)", heroic: "PH (heroico)", hpTemp: "Sobrevida",
+};
+
+/** De quem é a circunstância observada. */
+export const COND_WHO = { self: "De quem carrega", caster: "De quem aplicou" };
+
+/** O valor e o máximo de um recurso na ficha. */
+function recursoDe(actor, chave) {
+  const res = actor?.system?.resources || {};
+  if (chave === "hpTemp") return { valor: Number(res.hp?.temp) || 0, max: Number(res.hp?.max) || 0 };
+  return { valor: Number(res[chave]?.value) || 0, max: Number(res[chave]?.max) || 0 };
+}
+
+/** Um atributo (primário ou secundário) na ficha. */
+function atributoDe(actor, chave) {
+  const a = actor?.system?.attributes?.[chave];
+  if (a) return Number(a.total ?? a.value) || 0;
+  return Number(actor?.system?.secondary?.[chave]) || 0;
+}
+
+/** Compara dois números pelo operador escolhido. */
+function compara(a, op, b) {
+  switch (op) {
+    case "lt": return a < b;
+    case "eq": return a === b;
+    case "gte": return a >= b;
+    case "gt": return a > b;
+    case "ne": return a !== b;
+    case "lte":
+    default: return a <= b;
+  }
+}
+
+/** O item casa com o nome procurado? (por trecho, sem acento nem caixa) */
+function itemCasa(item, procurado) {
+  if (!procurado) return true; // sem nome, vale qualquer item
+  return normalizeKey(item?.name).includes(normalizeKey(procurado));
+}
+
+/**
+ * A circunstância de um efeito condicional está acontecendo?
+ *
+ * Sem o condicional ligado, a resposta é sempre sim — o efeito vale como
+ * sempre valeu. Com ele, o que se observa pode ser:
+ *
+ *   recurso    — "PM menor ou igual a 0", "PV abaixo de 50%"
+ *   atributo   — "Força maior ou igual a 4"
+ *   condição   — "está Cego"
+ *   item ligado— "o Manto de Sombras está ativo"
+ *   ação usada — "usou alguma ação do Cajado" nesta cena
+ *
+ * `who` escolhe de quem é a circunstância: de quem carrega o efeito (o
+ * normal) ou de quem o aplicou.
+ *
+ * @param {object} cond  o bloco `conditional` do efeito
+ * @param {Actor} portador  quem carrega o efeito
+ * @param {Actor} [aplicador]  quem o aplicou (quando houver)
+ */
+export function conditionMet(cond, portador, aplicador = null) {
+  if (!cond?.enabled) return true;
+  const quem = cond.who === "caster" ? (aplicador || portador) : portador;
+  if (!quem) return false;
+
+  switch (cond.kind) {
+    case "resource": {
+      const { valor, max } = recursoDe(quem, cond.target || "hp");
+      const alvo = resolveEffectValue(cond.value, quem);
+      if (cond.percent) {
+        if (!max) return false;
+        return compara(Math.round((valor / max) * 100), cond.op, alvo);
+      }
+      return compara(valor, cond.op, alvo);
+    }
+    case "attribute":
+      return compara(atributoDe(quem, cond.target || "forca"), cond.op, resolveEffectValue(cond.value, quem));
+    case "condition":
+      return !!cond.target && (quem.system?.conditions || []).includes(cond.target);
+    case "itemActive":
+      return (quem.items || []).some((it) => it.system?.active && itemCasa(it, cond.target));
+    case "itemUsed": {
+      // "Usou uma ação deste item": o item guarda a marca do último uso, e
+      // ela é limpa no fim da cena (ver documents/item.mjs).
+      return (quem.items || []).some((it) => itemCasa(it, cond.target)
+        && !!(it.getFlag?.("ligeia-rpg", "lastUsed") ?? it.flags?.["ligeia-rpg"]?.lastUsed));
+    }
+    default:
+      return true;
+  }
+}
+
+/**
+ * Os itens de uma ficha que devem LIGAR ou DESLIGAR sozinhos agora.
+ *
+ * Um item com ativação automática acende quando a circunstância acontece —
+ * o amuleto que desperta com o PV pela metade — e, se pedir, apaga quando
+ * ela passa. Itens sem a marca nunca são tocados.
+ *
+ * @returns {Array<{item, ligar:boolean}>} o que precisa mudar de estado
+ */
+export function autoActivationChanges(actor) {
+  const mudancas = [];
+  for (const item of actor?.items || []) {
+    const cfg = item.system?.autoActivate;
+    if (!cfg?.enabled) continue;
+    const deveEstarLigado = conditionMet({ ...cfg, enabled: true }, actor);
+    const estaLigado = !!item.system?.active;
+    if (deveEstarLigado && !estaLigado) mudancas.push({ item, ligar: true });
+    // Só desliga sozinho quem pediu para desligar sozinho: há item que
+    // acende com a circunstância e fica aceso depois dela passar.
+    else if (!deveEstarLigado && estaLigado && cfg.off !== false) mudancas.push({ item, ligar: false });
+  }
+  return mudancas;
+}
+
+/** Como a condição se lê na ficha, em uma linha. */
+export function conditionLabel(cond) {
+  if (!cond?.enabled) return "";
+  const op = COND_OPS[cond.op] || cond.op;
+  switch (cond.kind) {
+    case "resource":
+      return `${COND_RESOURCES[cond.target] || cond.target} ${op} ${cond.value}${cond.percent ? "%" : ""}`;
+    case "attribute":
+      return `${cond.target} ${op} ${cond.value}`;
+    case "condition":
+      return `está ${CONFIG.LIGEIA?.conditions?.[cond.target]?.label || cond.target}`;
+    case "itemActive":
+      return `${cond.target || "algum item"} ligado`;
+    case "itemUsed":
+      return `usou ${cond.target || "algum item"}`;
+    default:
+      return "";
+  }
+}
 
 /* ======================================================================== */
 /*  Classificação dos efeitos: polaridade e natureza                        */

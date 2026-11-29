@@ -11,7 +11,8 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
-         FX_POLARITY_FILTERS, FX_NATURE_FILTERS } from "../helpers/effects.mjs";
+         FX_POLARITY_FILTERS, FX_NATURE_FILTERS,
+         COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
@@ -198,6 +199,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       addExtraDamage: LigeiaItemSheetBase._onAddExtraDamage,
       removeExtraDamage: LigeiaItemSheetBase._onRemoveExtraDamage,
       removeSummon: LigeiaItemSheetBase._onRemoveSummon,
+      removeTransform: LigeiaItemSheetBase._onRemoveTransform,
       removeMacro: LigeiaItemSheetBase._onRemoveMacro,
       toggleMacro: LigeiaItemSheetBase._onToggleMacro,
       openMacro: LigeiaItemSheetBase._onOpenMacro,
@@ -259,6 +261,19 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         for (const e of arr) mergeTargetArg(e, campo);
       };
       juntarAlvos(sys.effects, "target");
+      // O bloco da circunstância só é desenhado com o condicional ligado:
+      // sem preservar, desligar a caixa apagaria o que foi configurado.
+      const efeitosAtuais = this.document.system?.effects || [];
+      const efeitosForm = Array.isArray(sys.effects) ? sys.effects
+        : (sys.effects && typeof sys.effects === "object" ? Object.values(sys.effects) : []);
+      efeitosForm.forEach((e, i) => {
+        if (!e) return;
+        const velho = efeitosAtuais[i]?.conditional;
+        if (!velho) return;
+        e.conditional = e.conditional === undefined
+          ? foundry.utils.deepClone(velho)
+          : { ...velho, ...e.conditional };
+      });
       const acoesBrutas = Array.isArray(sys.actions) ? sys.actions
         : (sys.actions && typeof sys.actions === "object" ? Object.values(sys.actions) : []);
       for (const a of acoesBrutas) juntarAlvos(a?.appliesEffects, "fxTarget");
@@ -302,8 +317,19 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           // Custo de ação: o seletor só existe com a economia de ações
           // ligada, então sem ela o campo não vem no form e seria zerado.
           if (arr[i].actionCost === undefined) arr[i].actionCost = cur.actionCost || "none";
+          // "Aplicar todos os efeitos" é uma caixa: desmarcada não vem no
+          // formulário, e sem isto ela voltaria sozinha para marcada.
+          if (arr[i].applyAllEffects === undefined) arr[i].applyAllEffects = false;
           // Sustentação da emanação: mesmo caso do custo de ação.
           if (arr[i].persistSustain === undefined) arr[i].persistSustain = cur.persistSustain || "none";
+          // Formas da transformação: mesma história da conjuração.
+          const tr = arr[i].transforms;
+          if (tr && !Array.isArray(tr) && typeof tr === "object") {
+            arr[i].transforms = indexedToArray(tr);
+          } else if (tr === undefined) {
+            arr[i].transforms = foundry.utils.deepClone(cur.transforms || []);
+          }
+          if (arr[i].transformRounds === undefined) arr[i].transformRounds = cur.transformRounds ?? "0";
           // Criaturas conjuradas: a lista é montada por drag&drop, então um
           // submit parcial não a traz. Objeto indexado → array; ausente →
           // preserva o que está no documento.
@@ -361,6 +387,14 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
               // A sustentação do efeito só tem seletor com a economia de
               // ações ligada: sem ela, preserva o que está gravado.
               if (novo.fxSustain === undefined) novo.fxSustain = velho.fxSustain || "none";
+              // O bloco da circunstância só é desenhado com o condicional
+              // ligado: sem preservar, desligar a caixa apagaria o que foi
+              // configurado, e religá-la começaria do zero.
+              if (novo.conditional === undefined) {
+                novo.conditional = foundry.utils.deepClone(velho.conditional || {});
+              } else if (velho.conditional) {
+                novo.conditional = { ...velho.conditional, ...novo.conditional };
+              }
             }
           }
           // Idem para o dano extra (objeto indexado → array).
@@ -504,6 +538,16 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     };
     // CLASSIFICAÇÃO dos efeitos (polaridade e natureza) e os filtros que a
     // dissipação usa para alcançar só uma parte deles.
+    // CONDICIONAL: as listas da circunstância que liga um efeito ou um item.
+    context.condKinds = COND_KINDS;
+    context.condOps = COND_OPS;
+    context.condResources = COND_RESOURCES;
+    context.condWho = COND_WHO;
+    context.condAttributes = {
+      forca: "Força", agilidade: "Agilidade", vigor: "Vigor", mente: "Mente", percepcao: "Percepção",
+      bloqueio: "Bloqueio", esquiva: "Esquiva", conjuracao: "Conjuração",
+      iniciativa: "Iniciativa", deslocamento: "Deslocamento",
+    };
     context.fxPolarities = FX_POLARITIES;
     context.fxNatures = FX_NATURES;
     context.fxPolarityFilters = FX_POLARITY_FILTERS;
@@ -917,6 +961,15 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         callbacks: { drop: this._onDropSummon.bind(this) },
       });
       ddSummon.bind(root);
+
+      // ----- Drag & drop de FICHA sobre a transformação das ações -----
+      const ddTransform = new DragDropCls({
+        dragSelector: null,
+        dropSelector: ".lig-transform-drop",
+        permissions: { drop: () => this.isEditable },
+        callbacks: { drop: this._onDropTransform.bind(this) },
+      });
+      ddTransform.bind(root);
     }
 
     // ----- Preservação de scroll -----
@@ -1062,7 +1115,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       targetMode: "target", includeSelf: false, defenseAttr: "esquiva", defenseAttr2: "",
       damage: "", damageType: "", damageResource: "hp", scalingDamage: false, extraDamage: [],
       skipRollDialog: true,
-      appliesEffects: [], summons: [], range: 0, area: 0, costMp: 0, costHp: 0, costHeroic: 0,
+      appliesEffects: [], summons: [], transforms: [], range: 0, area: 0, costMp: 0, costHp: 0, costHeroic: 0,
       persistArea: false, persistRounds: 1, persistAffectsSelf: false,
       persistRerollAttack: false, persistTrigger: "both",
       animFile: "", animPlacement: "target", animScale: 1, animEnabled: true, animAttach: false,
@@ -1257,6 +1310,50 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     actions[ai].summons = lista;
     await this._replaceActions(actions);
     ui.notifications?.info(`${ficha.name} será conjurada por esta ação.`);
+  }
+
+  /* ---- Formas da transformação ---- */
+  static async _onRemoveTransform(event, target) {
+    const ai = Number(target.dataset.actionIndex);
+    const ti = Number(target.dataset.index);
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    if (!actions[ai]?.transforms) return;
+    actions[ai].transforms.splice(ti, 1);
+    await this._replaceActions(actions);
+  }
+
+  /** Recebe uma FICHA arrastada para a zona de transformação de uma ação. */
+  async _onDropTransform(event) {
+    let data;
+    try { data = JSON.parse(event.dataTransfer.getData("text/plain")); }
+    catch (e) { return; }
+    if (data?.type !== "Actor") {
+      ui.notifications?.warn("Arraste uma ficha de criatura para este campo.");
+      return;
+    }
+    const zone = event.target?.closest?.(".lig-transform-drop");
+    const ai = Number(zone?.dataset?.actionIndex);
+    if (!Number.isInteger(ai)) return;
+
+    let ficha;
+    try { ficha = await Actor.implementation.fromDropData(data); }
+    catch (e) { ficha = null; }
+    if (!ficha) {
+      ui.notifications?.warn("Não foi possível ler a ficha arrastada.");
+      return;
+    }
+
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    if (!actions[ai]) return;
+    const lista = Array.isArray(actions[ai].transforms) ? actions[ai].transforms : [];
+    if (lista.some((t) => t?.actorUuid === ficha.uuid)) {
+      ui.notifications?.info(`${ficha.name} já é uma das formas desta ação.`);
+      return;
+    }
+    lista.push({ actorUuid: ficha.uuid, actorName: ficha.name, enabled: true });
+    actions[ai].transforms = lista;
+    await this._replaceActions(actions);
+    ui.notifications?.info(`Esta ação pode transformar em ${ficha.name}.`);
   }
 
   /* ---- Macro vinculada à ação ---- */

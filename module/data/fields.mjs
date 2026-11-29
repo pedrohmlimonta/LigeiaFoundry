@@ -24,6 +24,37 @@ export function effectField() {
       // é o que a dissipação lê para saber o que pode anular.
       polarity: new fields.StringField({ initial: "none", choices: ["none", "positive", "negative"] }),
       nature: new fields.StringField({ initial: "none", choices: ["none", "magical", "natural"] }),
+      // CONDICIONAL: o efeito só vale quando a circunstância acontece.
+      // Desligado (o normal), o efeito vale sempre que o item estiver ativo.
+      conditional: new fields.SchemaField({
+        enabled: new fields.BooleanField({ initial: false }),
+        // O QUE se observa:
+        //   resource  — PV, PM, PH ou sobrevida (valor ou % do máximo)
+        //   attribute — um atributo primário ou secundário
+        //   condition — o personagem está com a condição marcada
+        //   itemActive— um item da ficha está ligado
+        //   itemUsed  — uma ação daquele item foi usada nesta cena
+        kind: new fields.StringField({
+          initial: "resource",
+          choices: ["resource", "attribute", "condition", "itemActive", "itemUsed"],
+        }),
+        // Qual recurso/atributo/condição, ou o NOME do item (itemActive,
+        // itemUsed). No nome, casa por trecho, sem acento nem maiúscula.
+        target: new fields.StringField({ blank: true, initial: "mp" }),
+        // Como comparar (só para resource/attribute).
+        op: new fields.StringField({
+          initial: "lte",
+          choices: ["lte", "lt", "eq", "gte", "gt", "ne"],
+        }),
+        // Com o que comparar — número ou fórmula com @variáveis.
+        value: new fields.StringField({ blank: true, initial: "0" }),
+        // Comparar com a PORCENTAGEM do máximo em vez do valor cru
+        // ("PV abaixo de 50%").
+        percent: new fields.BooleanField({ initial: false }),
+        // De quem é a circunstância: de quem CARREGA o efeito, ou de quem o
+        // aplicou. Um amuleto que acende com o PV do dono usa "self".
+        who: new fields.StringField({ initial: "self", choices: ["self", "caster"] }),
+      }),
       target: new fields.StringField({ required: true, initial: "all" }),
       // Número OU fórmula determinística com @variáveis do dono — ex.:
       // "floor(@nivel/2)". Dados (1d6) NÃO valem; ver resolveEffectValue.
@@ -146,6 +177,22 @@ export function activatableFields() {
       choices: ["passive", "active"],
     }),
     active: new fields.BooleanField({ initial: false }),
+    // ATIVAÇÃO AUTOMÁTICA: o item se liga sozinho quando a circunstância
+    // acontece — o amuleto que acende quando o PV cai pela metade, a lâmina
+    // que desperta quando a mana acaba. Mesmo desenho do efeito condicional.
+    autoActivate: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      kind: new fields.StringField({
+        initial: "resource",
+        choices: ["resource", "attribute", "condition", "itemActive", "itemUsed"],
+      }),
+      target: new fields.StringField({ blank: true, initial: "hp" }),
+      op: new fields.StringField({ initial: "lte", choices: ["lte", "lt", "eq", "gte", "gt", "ne"] }),
+      value: new fields.StringField({ blank: true, initial: "0" }),
+      percent: new fields.BooleanField({ initial: false }),
+      // Desliga sozinho quando a circunstância deixa de valer.
+      off: new fields.BooleanField({ initial: true }),
+    }),
     // ECONOMIA DE AÇÕES (opcional): que ação LIGAR este item consome.
     // "none" = não consome nenhuma. Só pesa com a economia de ações ligada.
     actionCost: new fields.StringField({
@@ -437,6 +484,11 @@ export function actionEntryField() {
       }),
       { initial: [] },
     ),
+    // APLICAR TODOS os efeitos abaixo, ou escolher na hora.
+    // Ligado (o normal), a ação põe no alvo tudo o que listar. Desligado,
+    // ela pergunta — numa caixa só, como a da conjuração — quais efeitos
+    // entram desta vez, e a escolha vale para todos os alvos atingidos.
+    applyAllEffects: new fields.BooleanField({ initial: true }),
     // Efeitos aplicados ao ALVO quando a ação acerta. Cada um é como um
     // efeito de habilidade (qualquer tipo, incluindo "condition") e vira um
     // "efeito ativo" na ficha do alvo, com duração e resistência por rodada.
@@ -459,6 +511,37 @@ export function actionEntryField() {
         // Duração: "rounds" (em rodadas) ou "scene" (até o fim da cena)
         durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "scene"] }),
         durationRounds: new fields.StringField({ blank: true, initial: "1" }),
+          // CONDICIONAL: o efeito só vale quando a circunstância acontece.
+        // Desligado (o normal), o efeito vale sempre que o item estiver ativo.
+        conditional: new fields.SchemaField({
+          enabled: new fields.BooleanField({ initial: false }),
+          // O QUE se observa:
+          //   resource  — PV, PM, PH ou sobrevida (valor ou % do máximo)
+          //   attribute — um atributo primário ou secundário
+          //   condition — o personagem está com a condição marcada
+          //   itemActive— um item da ficha está ligado
+          //   itemUsed  — uma ação daquele item foi usada nesta cena
+          kind: new fields.StringField({
+            initial: "resource",
+            choices: ["resource", "attribute", "condition", "itemActive", "itemUsed"],
+          }),
+          // Qual recurso/atributo/condição, ou o NOME do item (itemActive,
+          // itemUsed). No nome, casa por trecho, sem acento nem maiúscula.
+          target: new fields.StringField({ blank: true, initial: "mp" }),
+          // Como comparar (só para resource/attribute).
+          op: new fields.StringField({
+            initial: "lte",
+            choices: ["lte", "lt", "eq", "gte", "gt", "ne"],
+          }),
+          // Com o que comparar — número ou fórmula com @variáveis.
+          value: new fields.StringField({ blank: true, initial: "0" }),
+          // Comparar com a PORCENTAGEM do máximo em vez do valor cru
+          // ("PV abaixo de 50%").
+          percent: new fields.BooleanField({ initial: false }),
+          // De quem é a circunstância: de quem CARREGA o efeito, ou de quem o
+          // aplicou. Um amuleto que acende com o PV do dono usa "self".
+          who: new fields.StringField({ initial: "self", choices: ["self", "caster"] }),
+        }),
         // CLASSIFICAÇÃO do efeito que vai para o alvo — é com ela que uma
         // dissipação sabe se pode anulá-lo.
         fxPolarity: new fields.StringField({ initial: "none", choices: ["none", "positive", "negative"] }),
@@ -590,6 +673,28 @@ export function actionEntryField() {
       rangeBonus: new fields.StringField({ blank: true, initial: "" }),
       rollBonus: new fields.StringField({ blank: true, initial: "" }),
     }),
+    // --- TRANSFORMAÇÃO ---
+    // A ação troca a ficha E o token do alvo pelos de outra criatura, pela
+    // duração que ela disser. A lista é um cardápio, como na conjuração:
+    // arrastam-se as fichas possíveis e quem executa escolhe na hora qual
+    // delas o alvo vira.
+    //
+    // A ficha nova é uma CÓPIA (ninguém fere o original), e ela nasce com um
+    // efeito "Transformado" dentro. Apagar esse efeito desfaz tudo: a ficha
+    // e o token de antes voltam, e a cópia some.
+    transforms: new fields.ArrayField(
+      new fields.SchemaField({
+        actorUuid: new fields.StringField({ blank: true, initial: "" }),
+        actorName: new fields.StringField({ blank: true, initial: "" }),
+        enabled: new fields.BooleanField({ initial: true }),
+      }),
+      { initial: [] },
+    ),
+    // Duração da transformação: rodadas (0 = até ser desfeita à mão).
+    transformRounds: new fields.StringField({ blank: true, initial: "0" }),
+    // Leva os PV atuais para a forma nova, em vez de entrar com a vida
+    // cheia da criatura.
+    transformKeepHp: new fields.BooleanField({ initial: false }),
     // --- CONJURAÇÃO DE ATORES ---
     // A ação invoca criaturas: arrastam-se as fichas (personagem, NPC ou
     // veículo) para a ação, e na execução escolhe-se no mapa, dentro do

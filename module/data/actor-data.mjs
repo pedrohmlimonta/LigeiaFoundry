@@ -112,6 +112,19 @@ function appliedEffectsField() {
       // Mantém a animação no token enquanto o efeito durar.
       fxAaPersist: new fields.BooleanField({ initial: true }),
       source: new fields.StringField({ blank: true, initial: "" }),
+      // TRANSFORMAÇÃO: o efeito que segura a forma nova. Enquanto ele
+      // estiver na ficha, o personagem é a criatura; apagá-lo devolve a
+      // ficha e o token de antes (ver helpers/transform.mjs).
+      transform: new fields.SchemaField({
+        enabled: new fields.BooleanField({ initial: false }),
+        // A ficha de origem, para onde se volta.
+        originalActorUuid: new fields.StringField({ blank: true, initial: "" }),
+        originalActorName: new fields.StringField({ blank: true, initial: "" }),
+        // O token: cena, id e como ele era antes (nome, arte, tamanho…).
+        sceneId: new fields.StringField({ blank: true, initial: "" }),
+        tokenId: new fields.StringField({ blank: true, initial: "" }),
+        originalToken: new fields.ObjectField({ required: false, nullable: true, initial: null }),
+      }),
       // SUSTENTAÇÃO — o VÍNCULO.
       //
       // Tudo o que precisa de ação para continuar de pé (um item ligado, uma

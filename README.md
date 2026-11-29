@@ -93,6 +93,9 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   a ficha guarda quantas ações já saíram, não quantas restam, então o que
   chega depois entra no disponível imediatamente. O único limite por cima é
   o das condições (Imobilizado zera o movimento mesmo com bônus).
+- O **gatilho de uma área ou aura** — reagir a quem entra nela ou inicia o
+  turno dentro — **não custa ação nenhuma**: a ação paga para erguer a área
+  e para sustentá-la, não para cada disparo.
 - **Deslocamento**, nas mesmas cores do medidor do token: até o
   deslocamento (**verde**) custa a ação de movimento — ou a **padrão**, se a
   de movimento já tiver saído ou não existir, de modo que quem não tem como
@@ -121,6 +124,12 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   Para largar antes, basta desligar ou remover o vínculo — não há aba de
   concentração: o que o personagem está segurando está nos efeitos dele.
 
+### Escolher quais efeitos aplicar
+Uma ação que concede vários efeitos tem a caixa **"Aplicar todos os
+efeitos"**, ligada por padrão. Desligada, ao executar a ação uma caixa
+pergunta quais efeitos entram desta vez — a escolha vale para todos os
+alvos atingidos.
+
 ### Conjuração
 Arraste para a ação as fichas (personagem, NPC ou veículo) que ela pode
 invocar — a lista é um **cardápio**. Ao clicar no botão da ação, uma caixa
@@ -138,6 +147,25 @@ posse dela. A ficha é apagada quando a criatura é **dispensada** (o vínculo
 foi solto, a ação faltou) ou quando ela **morre**; morrendo uma de três, as
 outras duas continuam e o vínculo encolhe. Desmarcando "ficha própria", o
 token é avulso e nenhuma ficha é criada.
+
+### Transformação
+Arraste para a ação as fichas em que ela pode transformar o alvo — é um
+cardápio, como o da conjuração. Ao executar, você escolhe numa caixa **em
+qual** das formas o alvo vira (todos os atingidos viram a mesma). A ficha
+nova é uma **cópia** da criatura, na pasta *Transformados*, com a posse de
+quem era dono do personagem, e o token passa a ser o dela. A cópia nasce com
+o efeito **Transformado em…** dentro: **apagar esse efeito devolve a ficha e
+o token de antes** e a cópia some — e a duração em rodadas faz isso sozinha
+quando chega a zero. Dá para levar os PV atuais para a forma nova.
+
+### Efeitos condicionais
+Qualquer efeito pode ganhar a caixa **condicional**: enquanto a circunstância
+não acontecer, ele não pesa. A circunstância pode ser um **recurso** (PV, PM,
+PH, sobrevida — por valor ou por porcentagem do máximo), um **atributo**, uma
+**condição marcada**, um **item ligado** ou uma **ação de um item usada**, e
+pode olhar quem carrega o efeito ou quem o aplicou. O mesmo desenho serve ao
+item que **se liga sozinho** quando a circunstância acontece (e se desliga
+quando ela passa, se você quiser).
 
 ### Classificação dos efeitos e dissipação
 Todo efeito se classifica em **dois eixos de polos opostos**, independentes

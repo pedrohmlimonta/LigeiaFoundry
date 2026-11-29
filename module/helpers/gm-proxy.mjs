@@ -391,6 +391,182 @@ async function executarDispensa(pedido) {
   }
 }
 
+/* ======================================================================== */
+/*  Transformação                                                           */
+/* ======================================================================== */
+
+/** Nome da pasta onde ficam as fichas das formas transformadas. */
+const PASTA_FORMAS = "Transformados";
+
+/** A pasta das formas, criada na primeira transformação. */
+async function pastaDeFormas() {
+  try {
+    const existente = globalThis.game?.folders?.find?.(
+      (f) => f.type === "Actor" && f.name === PASTA_FORMAS,
+    );
+    if (existente) return existente.id;
+    const nova = await Folder.create({ name: PASTA_FORMAS, type: "Actor", color: "#2f6f4f" });
+    return nova?.id || null;
+  } catch (e) {
+    console.warn("Ligeia | não consegui criar a pasta de transformados:", e);
+    return null;
+  }
+}
+
+/**
+ * TRANSFORMAR: troca a ficha e o token do alvo pelos de outra criatura.
+ * Passa pelo relé porque quem conjura quase nunca é dono do alvo.
+ */
+export async function transformAsGM(pedido, timeoutMs = 20000) {
+  if (globalThis.game?.user?.isGM) {
+    try { return { ok: true, direct: true, ...(await executarTransformacao(pedido)) }; }
+    catch (e) { return { ok: false, error: e?.message || String(e) }; }
+  }
+  return relaySimples("transformRequest", pedido, timeoutMs);
+}
+
+/** DESFAZER: devolve o token e a ficha de antes, e apaga a cópia. */
+export async function untransformAsGM(pedido, timeoutMs = 20000) {
+  if (globalThis.game?.user?.isGM) {
+    try { return { ok: true, direct: true, ...(await executarDesfazer(pedido)) }; }
+    catch (e) { return { ok: false, error: e?.message || String(e) }; }
+  }
+  return relaySimples("untransformRequest", pedido, timeoutMs);
+}
+
+/** O molde dos pedidos que só vão e voltam com um ok. */
+function relaySimples(tipo, pedido, timeoutMs) {
+  const gm = mestreResponsavel();
+  if (!gm) return Promise.resolve({ ok: false, noGM: true });
+  const requestId = foundry.utils.randomID();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendentes.delete(requestId);
+      resolve({ ok: false, timeout: true });
+    }, timeoutMs);
+    pendentes.set(requestId, (res) => {
+      clearTimeout(timer);
+      pendentes.delete(requestId);
+      resolve(res);
+    });
+    game.socket?.emit(SOCKET, {
+      type: tipo, requestId, userId: gm.id, fromUserId: game.user.id, pedido,
+    });
+  });
+}
+
+/**
+ * Monta a forma nova e põe o token nela.
+ *
+ * A ficha da forma é uma CÓPIA da criatura, com a posse de quem era dono do
+ * personagem, e carrega o efeito que guarda o caminho de volta: a ficha de
+ * origem e o retrato do token antes da troca.
+ */
+async function executarTransformacao(pedido) {
+  const alvo = await fromUuid(pedido.alvoUuid);
+  const molde = await fromUuid(pedido.formaUuid);
+  if (alvo?.documentName !== "Actor") throw new Error("alvo não encontrado");
+  if (molde?.documentName !== "Actor") throw new Error("forma não encontrada");
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId) || globalThis.canvas?.scene;
+  const tokenDoc = cena?.tokens?.get?.(pedido.tokenId);
+  if (!tokenDoc) throw new Error("token não encontrado na cena");
+
+  // 1) A cópia da criatura.
+  const dados = molde.toObject();
+  delete dados._id;
+  dados.name = `${molde.name} (${alvo.name})`;
+  dados.folder = await pastaDeFormas();
+  dados.ownership = { ...(molde.ownership || {}), ...(alvo.ownership || {}) };
+  dados.flags = dados.flags || {};
+  dados.flags["ligeia-rpg"] = {
+    ...(dados.flags["ligeia-rpg"] || {}),
+    transformed: { originalUuid: alvo.uuid, moldeUuid: molde.uuid, createdAt: Date.now() },
+  };
+  // Levar os PV atuais: a forma nova entra machucada do mesmo tanto.
+  if (pedido.keepHp && dados.system?.resources?.hp) {
+    dados.system.resources.hp.value = Number(alvo.system?.resources?.hp?.value) || 0;
+  }
+  const forma = await Actor.create(dados);
+  if (!forma) throw new Error("não consegui criar a ficha da forma");
+
+  // 2) O efeito que segura a forma — e guarda o caminho de volta.
+  const antesDoToken = tokenDoc.toObject();
+  const rounds = Math.max(0, Number(pedido.rounds) || 0);
+  const vinculo = {
+    label: `Transformado em ${molde.name}`,
+    icon: molde.img || "icons/svg/mystery-man.svg",
+    effects: [],
+    conditionId: "",
+    disabled: false,
+    duration: { rounds: String(rounds), remaining: rounds },
+    fxId: foundry.utils.randomID(),
+    source: pedido.source || "",
+    transform: {
+      enabled: true,
+      originalActorUuid: alvo.uuid,
+      originalActorName: alvo.name,
+      sceneId: cena.id,
+      tokenId: tokenDoc.id,
+      originalToken: {
+        actorId: antesDoToken.actorId,
+        actorLink: antesDoToken.actorLink,
+        name: antesDoToken.name,
+        texture: antesDoToken.texture,
+        width: antesDoToken.width,
+        height: antesDoToken.height,
+        delta: antesDoToken.delta ?? null,
+      },
+    },
+  };
+  await forma.update({ "system.appliedEffects": [...(forma.system?.appliedEffects || []), vinculo] });
+
+  // 3) O token passa a ser a criatura.
+  const doToken = await forma.getTokenDocument({}, { parent: cena });
+  const novo = doToken.toObject();
+  await tokenDoc.update({
+    actorId: forma.id,
+    actorLink: true,
+    delta: {},
+    name: forma.name,
+    texture: novo.texture,
+    width: novo.width,
+    height: novo.height,
+  });
+
+  return { nome: molde.name, formaId: forma.id };
+}
+
+/** Devolve o token e a ficha de antes, e apaga a cópia. */
+async function executarDesfazer(pedido) {
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId) || globalThis.canvas?.scene;
+  const tokenDoc = cena?.tokens?.get?.(pedido.tokenId);
+  const antes = pedido.originalToken || null;
+  const original = pedido.originalActorUuid ? await fromUuid(pedido.originalActorUuid) : null;
+
+  if (tokenDoc && (antes || original)) {
+    const volta = {
+      actorId: antes?.actorId ?? original?.id,
+      actorLink: antes?.actorLink ?? true,
+      delta: antes?.delta ?? {},
+    };
+    if (antes?.name) volta.name = antes.name;
+    if (antes?.texture) volta.texture = antes.texture;
+    if (antes?.width) volta.width = antes.width;
+    if (antes?.height) volta.height = antes.height;
+    try { await tokenDoc.update(volta); }
+    catch (e) { console.warn("Ligeia | falha ao devolver o token à forma original:", e); }
+  }
+
+  // A cópia some — mas só se for mesmo uma forma criada aqui.
+  const forma = pedido.formaId ? globalThis.game?.actors?.get?.(pedido.formaId) : null;
+  const marca = forma?.getFlag?.("ligeia-rpg", "transformed") ?? forma?.flags?.["ligeia-rpg"]?.transformed;
+  if (forma && marca) {
+    try { await forma.delete(); }
+    catch (e) { console.warn("Ligeia | falha ao apagar a ficha da forma:", e); }
+  }
+  return {};
+}
+
 /** O usuário consegue alterar esta ficha (direto ou pelo Mestre)? */
 export function canAffectActor(actor) {
   if (!actor) return false;
@@ -459,6 +635,32 @@ export function registerGmProxySocket() {
         userId: payload.fromUserId,
         ok, error, tokenId, actorId,
       });
+      return;
+    }
+
+    // --- Lado do Mestre: transformar e desfazer ---
+    for (const [tipo, fn] of [["transformRequest", executarTransformacao], ["untransformRequest", executarDesfazer]]) {
+      if (payload?.type !== tipo) continue;
+      if (payload.userId !== game.user.id) return;
+      let ok = false;
+      let error = null;
+      let extra = {};
+      try { extra = (await fn(payload.pedido || {})) || {}; ok = true; }
+      catch (e) {
+        error = e?.message || String(e);
+        console.warn(`Ligeia | falha em ${tipo}:`, e);
+      }
+      game.socket?.emit(SOCKET, {
+        type: `${tipo}Response`, requestId: payload.requestId,
+        userId: payload.fromUserId, ok, error, ...extra,
+      });
+      return;
+    }
+    for (const tipo of ["transformRequestResponse", "untransformRequestResponse"]) {
+      if (payload?.type !== tipo) continue;
+      if (payload.userId !== game.user.id) return;
+      const { type, requestId, userId, ...resto } = payload;
+      pendentes.get(requestId)?.({ relayed: true, ...resto });
       return;
     }
 

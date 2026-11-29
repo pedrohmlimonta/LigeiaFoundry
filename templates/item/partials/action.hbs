@@ -553,6 +553,10 @@
         Efeitos aplicados ao alvo (buff / debuff / condição)
         <button type="button" class="lig-mini-btn" data-action="addAppliesEffect" data-action-index="{{i}}">+ efeito</button>
       </div>
+      <label class="lig-inline-check" title="Ligado, a ação põe no alvo todos os efeitos listados abaixo. Desligado, ela pergunta na hora quais entram — e a escolha vale para todos os alvos atingidos.">
+        <input type="checkbox" name="system.actions.{{i}}.applyAllEffects" {{checked act.applyAllEffects}}/>
+        Aplicar <strong>todos</strong> os efeitos
+      </label>
       {{#each act.appliesEffects as |fx fi|}}
       <div class="lig-applies-fx-row">
         <div class="lig-item-row">
@@ -619,6 +623,35 @@
           <label>Rodadas
             <input type="text" value="{{fx.durationRounds}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.appliesEffects.{{fi}}.durationRounds"/>
           </label>
+          {{/if}}
+          <label class="lig-inline-check" title="Condicional: o efeito só vale enquanto a circunstância acontecer — PV pela metade, mana zerada, uma condição marcada, um item ligado.">
+            <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.enabled" {{checked fx.conditional.enabled}}/> condicional
+          </label>
+          {{#if fx.conditional.enabled}}
+          <div class="lig-cond-row">
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.who" title="De quem é a circunstância observada.">
+              {{selectOptions ../../condWho selected=fx.conditional.who}}
+            </select>
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.kind" title="O que se observa.">
+              {{selectOptions ../../condKinds selected=fx.conditional.kind}}
+            </select>
+            {{#if (eq fx.conditional.kind "resource")}}
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.target">{{selectOptions ../../condResources selected=fx.conditional.target}}</select>
+            {{else if (eq fx.conditional.kind "attribute")}}
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.target">{{selectOptions ../../condAttributes selected=fx.conditional.target}}</select>
+            {{else if (eq fx.conditional.kind "condition")}}
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.target">{{selectOptions ../../conditionChoices selected=fx.conditional.target}}</select>
+            {{else}}
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.target" value="{{fx.conditional.target}}" placeholder="nome do item"/>
+            {{/if}}
+            {{#if (or (eq fx.conditional.kind "resource") (eq fx.conditional.kind "attribute"))}}
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.op">{{selectOptions ../../condOps selected=fx.conditional.op}}</select>
+            <input type="text" class="lig-narrow" name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.value" value="{{fx.conditional.value}}" title="Número ou fórmula com @variáveis."/>
+            <label class="lig-inline-check" title="Comparar com a porcentagem do máximo em vez do valor cru.">
+              <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.conditional.percent" {{checked fx.conditional.percent}}/> %
+            </label>
+            {{/if}}
+          </div>
           {{/if}}
           <label title="Polaridade do efeito: benéfico ou prejudicial. É o que uma dissipação lê para saber se pode anulá-lo.">Polaridade
             <select name="system.actions.{{i}}.appliesEffects.{{fi}}.fxPolarity">
@@ -735,6 +768,40 @@
         {{/unless}}
       </div>
       {{/each}}
+    </div>
+
+    {{!-- TRANSFORMAÇÃO: em que a ação transforma o alvo --}}
+    <div class="lig-summon-section">
+      <div class="lig-subtitle">Transformação (virar outra criatura)</div>
+      {{#if act.transforms.length}}
+      <div class="lig-item-row lig-summon-geral">
+        <label title="Quantas rodadas a forma dura. 0 = até ser desfeita à mão, apagando o efeito na ficha nova.">Rodadas
+          <input type="text" name="system.actions.{{i}}.transformRounds" value="{{act.transformRounds}}"/>
+        </label>
+        <label class="lig-inline-check" title="A forma nova entra com os PV atuais do alvo, em vez da vida cheia da criatura.">
+          <input type="checkbox" name="system.actions.{{i}}.transformKeepHp" {{checked act.transformKeepHp}}/> manter os PV
+        </label>
+      </div>
+      {{/if}}
+      {{#each act.transforms as |tf ti|}}
+      <div class="lig-summon-row {{#unless tf.enabled}}off{{/unless}}">
+        <div class="lig-summon-head">
+          <span class="lig-summon-name" title="{{tf.actorUuid}}">🎭 {{#if tf.actorName}}{{tf.actorName}}{{else}}(ficha removida){{/if}}</span>
+          <label class="lig-inline-check" title="No cardápio: desmarcada, esta forma não pode ser escolhida.">
+            <input type="checkbox" name="system.actions.{{i}}.transforms.{{ti}}.enabled" {{checked tf.enabled}}/>
+          </label>
+          <button type="button" class="lig-mini-btn danger" data-action="removeTransform" data-action-index="{{i}}" data-index="{{ti}}" title="Remover esta forma">✕</button>
+        </div>
+        <input type="hidden" name="system.actions.{{i}}.transforms.{{ti}}.actorUuid" value="{{tf.actorUuid}}"/>
+        <input type="hidden" name="system.actions.{{i}}.transforms.{{ti}}.actorName" value="{{tf.actorName}}"/>
+      </div>
+      {{/each}}
+      <div class="lig-transform-drop" data-action-index="{{i}}">
+        Arraste aqui as fichas em que esta ação pode transformar o alvo
+      </div>
+      {{#if act.transforms.length}}
+      <p class="lig-hint">Ao executar, você escolhe numa caixa <strong>em qual</strong> das formas o alvo vira — todos os atingidos viram a mesma. A ficha nova é uma cópia (na pasta <em>Transformados</em>) e nasce com o efeito <strong>Transformado em…</strong> dentro: <strong>apagar esse efeito</strong> devolve a ficha e o token de antes, e a cópia some. A duração em rodadas faz isso sozinha quando chega a zero.</p>
+      {{/if}}
     </div>
 
     {{!-- CONJURAÇÃO: criaturas que a ação invoca --}}

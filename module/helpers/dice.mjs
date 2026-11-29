@@ -36,6 +36,7 @@ import { conditionModifiers, attributeConditionDice, actorHasCondition, coverDef
 import { playActionAnimation } from "./integrations.mjs";
 import { executeActionMovement } from "./movement.mjs";
 import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
+import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
 import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
@@ -841,7 +842,7 @@ export async function applyConditionsToActor(actor, ids = []) {
  * personagem (self/area/aura com includeSelf). `acertou` indica se a defesa
  * falhou (ou se não houve defesa, em self/auto).
  */
-async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null }) {
+async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null }) {
   let dmgText = "";
 
   const hasExtra = Array.isArray(extraDamageRolls) && extraDamageRolls.length > 0;
@@ -1082,8 +1083,12 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
   }
 
   // Aplica EFEITOS (buffs/debuffs/condições) ao alvo quando acerta.
+  // Com a escolha feita na ativação, só os marcados entram.
   let fxText = "";
-  const fxList = action.appliesEffects || [];
+  const fxTodos = action.appliesEffects || [];
+  const fxList = Array.isArray(fxEscolhidos)
+    ? fxTodos.filter((_, i) => fxEscolhidos.includes(i))
+    : fxTodos;
   if (acertou && fxList.length) {
     if (canAffectActor(tActor)) {
       const cur = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
@@ -1125,6 +1130,9 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         const fxVal = resolveEffectValue(ae.fxValue, caster);
         if (!isCondition && (fxVal !== 0 || ae.fxAll)) {
           const eff = { type: ae.fxType || "bonus", target: ae.fxTarget || "all", value: fxVal, enabled: true };
+          // CONDICIONAL: viaja junto, e passa a ser conferido na ficha do
+          // alvo a cada vez que os modificadores são recalculados.
+          if (ae.conditional?.enabled) eff.conditional = foundry.utils.deepClone(ae.conditional);
           // Para dano/RD/vulnerabilidade, o "alvo" é o tipo de dano.
           if (ae.fxType === "damage" || ae.fxType === "rd" || ae.fxType === "vuln") {
             eff.damageType = ae.fxTarget || "";
@@ -1254,7 +1262,18 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
     }
   }
 
-  return dmgText + healText + remText + fxText;
+  // TRANSFORMAÇÃO: o alvo atingido vira a criatura escolhida. A ficha e o
+  // token trocam, e o caminho de volta fica guardado no efeito que nasce na
+  // forma nova — apagá-lo desfaz tudo.
+  let trText = "";
+  if (acertou && formaEscolhida) {
+    const res = await transformarAlvo({ alvo: tActor, forma: formaEscolhida, action, caster });
+    trText = res.ok
+      ? `<div class="lig-atk-fx">Transformado em <strong>${res.nome}</strong></div>`
+      : `<div class="lig-atk-fx muted">Não transformou: ${res.erro}.</div>`;
+  }
+
+  return dmgText + healText + remText + fxText + trText;
 }
 
 /* ======================================================================== */
@@ -1349,6 +1368,25 @@ export function applyVariableCost(item, action, gasto, actor) {
   copia.range = somarNumero(action.range, vc.rangeBonus);
   copia.rollBonus = somarNumero(action.rollBonus, vc.rollBonus);
   return copia;
+}
+
+/**
+ * Uma linha curta descrevendo o que um efeito de ação faz, para a caixa de
+ * escolha — "+2 em Ataque", "Cego por 3 rodadas", "Cura 1d6".
+ */
+export function resumoDoEfeitoAplicado(ae) {
+  if (!ae) return "";
+  const partes = [];
+  if (ae.fxType === "condition") {
+    partes.push(CONFIG.LIGEIA?.conditions?.[ae.fxTarget]?.label || ae.fxTarget || "condição");
+  } else if (ae.fxType === "restore") {
+    partes.push(`recupera ${ae.fxValue} ${{ hp: "PV", mp: "PM", heroic: "PH" }[ae.fxTarget] || ae.fxTarget || ""}`);
+  } else if (ae.fxValue && String(ae.fxValue) !== "0") {
+    const sinal = String(ae.fxValue).startsWith("-") ? "" : "+";
+    partes.push(`${sinal}${ae.fxValue}${ae.fxTarget && ae.fxTarget !== "all" ? ` em ${ae.fxTarget}` : ""}`);
+  }
+  if (ae.durationMode === "rounds" && ae.durationRounds) partes.push(`${ae.durationRounds} rodadas`);
+  return partes.join(" · ");
 }
 
 /**
@@ -1885,9 +1923,14 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   // ECONOMIA DE AÇÕES (quando ligada): a ação pode consumir uma das ações da
   // rodada. Aqui só se CONFERE — sem a ação, nada acontece e nenhum recurso
   // é gasto. A cobrança vem depois da caixa de rolagem, porque é lá que a
-  // pessoa pode trocar a ação deste uso. Disparo por turno de emanação não
-  // cobra: a ação foi paga quando a área nasceu.
-  const economiaLigada = actionEconomyOn() && frozenAttackTotal == null;
+  // pessoa pode trocar a ação deste uso.
+  //
+  // DISPARO AUTOMÁTICO NÃO COBRA. Uma área ou aura que reage a quem entra
+  // nela ou inicia o turno dentro não gasta ação nenhuma: a ação foi paga
+  // para erguer a área, e é paga de novo só para sustentá-la no turno de
+  // quem a criou. O efeito em si é um gatilho — dispara sozinho quando o
+  // alvo cumpre a condição, e ninguém está agindo ali.
+  const economiaLigada = actionEconomyOn() && !action.autoTrigger && frozenAttackTotal == null;
   let custoDaAcao = economiaLigada ? (action.actionCost || "none") : "none";
   let actionText = "";
   if (custoDaAcao !== "none" && !hasAction(actor, custoDaAcao) && actionEconomyStrict()) {
@@ -1927,6 +1970,13 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   // Gasta os custos da ação (PM/PV/PH) do executor, somando o que foi
   // canalizado na caixa de custo escolhido.
   const costText = await spendActionCosts(actor, action, gastoVar);
+
+  // Marca que uma ação DESTE item foi usada: é o que a condição
+  // "usou uma ação do item X" procura. A marca é limpa no fim da cena.
+  if (item?.isOwner && !action.autoTrigger) {
+    try { await item.setFlag("ligeia-rpg", "lastUsed", Date.now()); }
+    catch (e) { /* a marca é um conforto, não pode derrubar a ação */ }
+  }
 
   // Executa a macro vinculada à ação (se houver e estiver ativa).
   await executeActionMacro({ actor, item, action, overrideTargets });
@@ -2245,6 +2295,31 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
 
   // ---- Resolve cada alvo afetado ----
   const hits = []; // { actor, acertou, isSelf } — usado pelo efeito de movimento
+  // TRANSFORMAÇÃO: a forma é escolhida UMA vez, antes dos alvos — todos os
+  // atingidos viram a mesma criatura.
+  let formaEscolhida = null;
+  if (cardapioDeTransformacao(action).length) {
+    formaEscolhida = await escolherTransformacao(action, { perguntar: !!actor?.isOwner });
+    if (!formaEscolhida) return; // desistiu
+  }
+
+  // QUAIS EFEITOS entram desta vez. Com "todos" ligado (o normal) vão
+  // todos; desligado, a pessoa escolhe UMA vez, antes de resolver os alvos
+  // — a escolha é da ação, não de cada alvo.
+  let fxEscolhidos = null; // null = todos
+  if (action.applyAllEffects === false && (action.appliesEffects || []).length) {
+    const { pedirEfeitosParaAplicar } = await import("../apps/roll-dialog.mjs");
+    const opcoes = (action.appliesEffects || []).map((ae, i) => ({
+      i,
+      label: ae.label || "Efeito",
+      classe: fxClassLabel({ polarity: ae.fxPolarity, nature: ae.fxNature }),
+      resumo: resumoDoEfeitoAplicado(ae),
+    }));
+    const escolha = await pedirEfeitosParaAplicar(opcoes);
+    if (escolha === null) return; // desistiu: a ação não acontece
+    fxEscolhidos = escolha;
+  }
+
   // Efeitos que uma dissipação com escolha alcançou, de TODOS os alvos.
   // Viram uma caixa só depois que todos forem resolvidos.
   const removeOut = [];
@@ -2389,7 +2464,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
 
       // O desfecho por alvo alimenta as condições das ações em cadeia.
       const outcome = { dealtDamage: false, healed: false, drainBase: 0, drainScaling: 0 };
-      const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut });
+      const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut, fxEscolhidos, formaEscolhida });
       hits.push({ actor: tActor, acertou, isSelf, ...outcome });
       lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><strong>${tActor.name}</strong>${defInfo}</div>${detail}</div>`);
     }
