@@ -191,6 +191,56 @@ uma aura em volta de quem o carrega: o valor do efeito é o raio, e o texto ao
 lado nomeia a ação que a aura dispara a cada turno (vazio = só o círculo). A
 aura nasce quando o efeito fica ativo e some quando ele sai.
 
+### Três bolsos de XP
+O personagem gasta de três lugares, cada um com a sua regra:
+
+| bolso | de onde vem | fora das listas | lista de progressão |
+|---|---|---|---|
+| **XP normal** | o XP total da ficha + o que as complicações dão | dobro | normal |
+| **XP de criação** | 60, fixos, **fora** do XP total | dobro | **dobro** |
+| **XP da raça** | o que a raça carrega (humanos, elfos…) | **normal** | normal |
+
+Os 60 da criação de personagem não entram no XP total: são um bolso à parte,
+que se gasta como XP normal. O da raça **nunca** custa o dobro, mesmo fora de
+todas as listas — e, esgotado, o custo volta ao normal, porque a compra
+seguinte sai de outro bolso. Os dois multiplicadores não se multiplicam: uma
+habilidade de progressão e fora da lista, paga na criação, custa o dobro, não
+o quádruplo.
+
+**Duas listas na vocação.** A de sempre, e a **Lista de Progressão**. A de
+progressão dá acesso como a outra — o que está nela nunca é "fora da lista" —
+mas custa o dobro quando pago com o XP de criação. A mesma habilidade,
+comprada mais tarde com XP normal, custa o preço de sempre.
+
+**A compra é o arraste.** Ao arrastar uma habilidade para a ficha, uma caixa
+pergunta com qual XP pagar, mostrando o custo em cada bolso e o que sobra
+depois. Só aparecem os bolsos que ainda têm com que pagar: se um acabou, ele
+não entra na lista; se sobra um só, não há caixa nenhuma — a compra é feita e
+um aviso diz de onde saiu. O bolso fica gravado na habilidade, e o seletor na
+linha dela deixa trocar depois, recalculando o custo pela regra do bolso novo.
+O painel de XP mostra os três lado a lado; o da raça só aparece quando a raça
+carrega algum.
+
+### Tipos de criatura
+Toda ficha diz **o que ela é**: Aberração, Besta, Construto, Dragão,
+Extraplanar, Fada, Fera, Inseto, Gigante, Humanoide, Morto-Vivo ou Planta.
+Personagens e NPCs nascem **humanoides**; o campo fica na linha de
+identidade e muda para o que for.
+
+Com isso, um efeito pode mirar um tipo como já mira uma palavra arcana ou
+uma tipagem de arma — **"Criatura — Morto-Vivo"** (ou "Criatura (qualquer
+tipo)") aparece nos mesmos seletores de alvo, nos três lugares de efeito:
+efeito do item, efeito que a ação aplica e efeito ativo na ficha.
+Penalidade é o mesmo campo com valor negativo: −1 contra fadas se escreve
+com valor −1.
+
+O **dano** conta criatura por criatura — "+2 contra mortos-vivos" rende os
++2 em cada morto-vivo atingido e nada nos outros. A **rolagem** é uma só
+para o ataque inteiro, então o bônus vale quando **todo o outro lado é do
+mesmo tipo**: três mortos-vivos recebem, dois mortos-vivos e um humano não.
+O alvo "qualquer tipo" soma junto do específico e vale sempre que houver
+alguém do outro lado. O cartão da rolagem diz contra quem o bônus valeu.
+
 ### Durações
 Onde houver duração, há a mesma lista: **rodadas**, **até o fim da cena**,
 **horas**, **dias**, **semanas**, **meses**, **anos** e **permanente** — mais

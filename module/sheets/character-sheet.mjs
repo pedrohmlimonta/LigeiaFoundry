@@ -3,14 +3,16 @@
  */
 import { rollLigeia, postRollToChat, rollItemAction, resolveAttr, rerollFor, critFor, spendItemCosts, applyDamageToActor, applyHealingToActor, actorRollData } from "../helpers/dice.mjs";
 import { rollSingleEndEffect } from "../helpers/turn-effects.mjs";
-import { promptRollConfig, shouldPromptRoll, currentTargetActors } from "../apps/roll-dialog.mjs";
+import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp } from "../apps/roll-dialog.mjs";
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
-import { computeXpSpent, computeXpGained } from "../helpers/xp.mjs";
+import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabel,
+         XP_SOURCES } from "../helpers/xp.mjs";
 import { performRest, performMedicalCare, DEATH_HP } from "../helpers/wounds.mjs";
 import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PREFIX, tipagensComoAlvos,
          activationLevelChoices, activationLevelOf, LEVELED_TYPES,
          chainTargetKeys, actionShowsInSheet, defesasComoAlvos, resistenciasComoAlvos,
+         tiposDeCriaturaComoAlvos,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
@@ -290,6 +292,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       if (opcoes.length > 1) context.activationLevels[item.id] = opcoes;
     }
 
+    // TIPOS DE CRIATURA para o seletor da linha de identidade.
+    context.creatureTypes = CONFIG.LIGEIA?.creatureTypes || {};
+
     // Condições: monta a lista completa (do CONFIG) marcando as ativas no ator.
     const activeConds = sys.conditions || [];
     const condDefs = CONFIG.LIGEIA?.conditions || {};
@@ -333,6 +338,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       }, {}),
       // Tipagem de arma: vale só para as armas que carregam a tipagem.
       ...tipagensComoAlvos(),
+      // Tipo de criatura: vale CONTRA quem é daquele tipo.
+      ...tiposDeCriaturaComoAlvos(),
     };
     const statTargets = { hp: "PV máximo", mp: "PM máximo", heroic: "Pontos Heroicos máx.", deslocamento: "Deslocamento" };
     const setTargets = {
@@ -390,8 +397,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         case "emanation": return { [EMANATION_TARGET_PREFIX]: "Aura (digite a ação que ela dispara)" };
         case "stat": return statTargets;
         case "set": return setTargets;
-        // Dano por tipo OU por tipagem de arma (ver item-sheets.mjs).
-        case "damage": return { ...dmgTargets, ...tipagensComoAlvos() };
+        // Dano por tipo, por tipagem de arma OU contra um tipo de criatura
+        // (ver item-sheets.mjs).
+        case "damage": return { ...dmgTargets, ...tipagensComoAlvos(), ...tiposDeCriaturaComoAlvos() };
         case "rd": case "vuln": return dmgTargets;
         case "condition": return condTargets;
         case "size": return sizeTargets;
@@ -534,6 +542,16 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.xpSpent = xp.spent;
     context.xpGained = gain.gained;
     context.xpAvailable = (sys.details.xp || 0) + gain.gained - xp.spent;
+    // Os três bolsos, cada um com o seu teto: o painel mostra o que resta de
+    // criação e de raça ao lado do XP livre.
+    context.xpPools = xpPools(actor);
+    // Rótulos curtos para o seletor de bolso na linha de cada habilidade. O
+    // da raça só entra quando a raça carrega XP: sem isso ele não existe.
+    context.xpSourceShort = { "": xpSourceLabel(""), creation: xpSourceLabel("creation") };
+    // ... e também quando alguma compra já saiu dele: tirar a raça da ficha
+    // não deve esconder de onde a habilidade veio.
+    const usouRaca = xp.perSkill.some((s) => s.source === "race");
+    if (context.xpPools.race.max > 0 || usouRaca) context.xpSourceShort.race = xpSourceLabel("race");
     // Mapa id → custo, para anotar cada habilidade no template
     context.skillCosts = {};
     for (const s of xp.perSkill) context.skillCosts[s.id] = s;
@@ -599,6 +617,19 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         sel.addEventListener("mousedown", (ev) => ev.stopPropagation());
         sel.addEventListener("dragstart", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
       }
+      // ----- Seletor do BOLSO DE XP de cada habilidade -----
+      // O bolso é escolhido na compra, mas errar não deve custar apagar e
+      // arrastar de novo: aqui se troca depois, e o custo se recalcula.
+      for (const sel of root.querySelectorAll("select.lig-xpsource")) {
+        sel.addEventListener("change", async (ev) => {
+          const id = ev.currentTarget.closest("[data-item-id]")?.dataset.itemId;
+          const item = this.document.items.get(id);
+          if (!item) return;
+          await item.update({ "system.xpSource": ev.currentTarget.value });
+        });
+        sel.addEventListener("mousedown", (ev) => ev.stopPropagation());
+        sel.addEventListener("dragstart", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+      }
     }
 
     // Cria o manipulador de DragDrop (V13 não faz isso automaticamente)
@@ -652,6 +683,36 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (item.parent === this.document) return;
 
     const toCreate = [item.toObject()];
+
+    // HABILIDADE ARRASTADA = COMPRA. Aqui se decide de qual bolso ela sai —
+    // XP normal, os 60 da criação de personagem ou o que a raça carrega.
+    // Só aparecem os bolsos que ainda têm com que pagar; com um só, compra
+    // direto, sem caixa; com nenhum, vai no XP normal e o aviso diz que
+    // ficou negativo (a ficha também mostra, como já mostrava).
+    // NPCs não gastam XP (nem têm o painel), então para eles não há escolha.
+    if (item.type === "habilidade" && this.document.type === "personagem") {
+      const opcoes = xpSourceOptions(this.document, item);
+      // De graça (habilidade-chave, custo 0): não há o que escolher.
+      const deGraca = opcoes.length > 1 && opcoes.every((o) => o.total === 0);
+      let bolso = "";
+      if (deGraca || opcoes.length === 1) {
+        bolso = opcoes[0].id;
+      } else if (opcoes.length > 1) {
+        const escolhido = await pedirFonteDeXp(item.name, opcoes);
+        if (escolhido === null) return; // desistiu: nada entra na ficha
+        bolso = escolhido;
+      } else {
+        const pools = xpPools(this.document);
+        ui.notifications?.warn(
+          `Nenhum XP dá conta de ${item.name} — a compra saiu do XP normal e ele ficou negativo.`
+          + ` (livre ${pools.normal.left}, criação ${pools.creation.left}, raça ${pools.race.left})`,
+        );
+      }
+      toCreate[0].system = { ...(toCreate[0].system || {}), xpSource: bolso };
+      if (bolso && opcoes.length === 1) {
+        ui.notifications?.info(`${item.name} paga com ${XP_SOURCES[bolso]}.`);
+      }
+    }
 
     // Se for uma DEFINIÇÃO (raça/herança/vocação/organização) que concede
     // traços, cria também esses traços como itens embutidos.

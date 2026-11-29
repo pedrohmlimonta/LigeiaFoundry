@@ -198,6 +198,59 @@ export const WORD_TARGET_PREFIX = "conjuracao:";
  */
 export const RESIST_TARGET_PREFIX = "resistir:";
 
+/* ======================================================================== */
+/*  Tipos de criatura                                                       */
+/* ======================================================================== */
+
+/**
+ * Prefixo dos alvos de efeito que valem só CONTRA um tipo de criatura:
+ * "criatura:morto_vivo" dá o bônus (ou a penalidade, com valor negativo) nas
+ * rolagens e no dano contra mortos-vivos.
+ *
+ * É o mesmo desenho das palavras arcanas e das tipagens de arma, com uma
+ * diferença: quem decide não é o item na mão de quem ataca, e sim o TIPO DE
+ * QUEM ESTÁ DO OUTRO LADO.
+ */
+export const CREATURE_TARGET_PREFIX = "criatura:";
+
+/** Alvo que vale contra QUALQUER tipo de criatura (a contraparte de "arma"). */
+export const CREATURE_ANY_TARGET = "criatura";
+
+/**
+ * O tipo de criatura de uma ficha. Sem campo gravado — ficha antiga, ou de
+ * um tipo de documento que não o tenha — vale humanoide, que é o padrão de
+ * personagens e de NPCs.
+ *
+ * @param {Actor} actor
+ * @returns {string} o id do tipo
+ */
+export function creatureTypeOf(actor) {
+  const t = String(actor?.system?.details?.creatureType || "").trim();
+  return t || "humanoide";
+}
+
+/** O rótulo de um tipo de criatura ("morto_vivo" → "Morto-Vivo"). */
+export function creatureTypeLabel(id) {
+  return CONFIG?.LIGEIA?.creatureTypes?.[id] || id || "";
+}
+
+/**
+ * Tipos de criatura como ALVOS de efeito, para os seletores das fichas.
+ *
+ * Mora aqui, e não numa ficha, porque os três lugares de efeito do sistema
+ * (efeito do item, efeito que a ação aplica e efeito ativo na ficha)
+ * precisam da mesma lista.
+ *
+ * @returns {Record<string,string>} alvo → rótulo
+ */
+export function tiposDeCriaturaComoAlvos() {
+  const out = { [CREATURE_ANY_TARGET]: "Criatura (qualquer tipo)" };
+  for (const [id, label] of Object.entries(CONFIG?.LIGEIA?.creatureTypes || {})) {
+    out[`${CREATURE_TARGET_PREFIX}${id}`] = `Criatura — ${label}`;
+  }
+  return out;
+}
+
 /**
  * Prefixo dos alvos que valem só nas ações de um ITEM da ficha:
  * "item:Espada Longa" dá o bônus em qualquer ação daquela espada.
@@ -493,6 +546,9 @@ function emptyMods() {
   // Bônus restritos a uma TIPAGEM de arma, no mesmo molde. A chave
   // WEAPON_ANY_TARGET ("arma") guarda o que vale para qualquer arma tipada.
   const weapon = {};
+  // Bônus (ou penalidades) CONTRA um tipo de criatura, no mesmo molde. A
+  // chave CREATURE_ANY_TARGET ("criatura") guarda o que vale contra todos.
+  const creature = {};
   // Bônus para RESISTIR a efeitos de uma condição: condição → modificadores.
   const resist = {};
   // Bônus nas ações de um ITEM específico: nome normalizado → modificadores.
@@ -506,7 +562,7 @@ function emptyMods() {
   // valor negativo) por rodada, e se ele libera a CORRIDA — passar do
   // deslocamento gastando só a ação de movimento.
   const actions = { standard: 0, movement: 0, simple: 0, reaction: 0, run: false };
-  return { attr, roll, stat, size, word, weapon, resist, perItem, immune, autocrit, actions };
+  return { attr, roll, stat, size, word, weapon, creature, resist, perItem, immune, autocrit, actions };
 }
 
 /**
@@ -669,6 +725,32 @@ function applyEffectToMods(mods, effect, actor) {
       case "crit": alvo.critBonus += v; break;
       case "fumble": alvo.failBonus += v; break;
       // Dano por tipagem: "+1 de dano com armas de Haste".
+      case "damage": alvo.damage += v; break;
+      default: break;
+    }
+    return;
+  }
+
+  // Alvo "criatura" (qualquer tipo) ou "criatura:<tipo>": vale CONTRA quem
+  // é daquele tipo — a rolagem de ataque quando o outro lado é todo dele, e
+  // o dano criatura por criatura. Valor negativo é penalidade: "-1 contra
+  // fadas" se escreve com valor -1, como em qualquer outro alvo.
+  if (t === CREATURE_ANY_TARGET || t.startsWith(CREATURE_TARGET_PREFIX)) {
+    const tipo = t === CREATURE_ANY_TARGET
+      ? CREATURE_ANY_TARGET : t.slice(CREATURE_TARGET_PREFIX.length);
+    if (!tipo) return;
+    const alvo = (mods.creature[tipo] ||= {
+      bonus: 0, dice: 0, rollDice: 0, reroll1: 0, reroll6: 0, critBonus: 0, failBonus: 0, damage: 0,
+    });
+    switch (effect.type) {
+      case "bonus": case "attr": alvo.bonus += v; break;
+      case "dice": alvo.dice += v; break;
+      case "rollDice": alvo.rollDice += v; break;
+      case "reroll1": alvo.reroll1 = combineReroll(alvo.reroll1, effect.rerollAll ? "all" : v); break;
+      case "reroll6": alvo.reroll6 = combineReroll(alvo.reroll6, effect.rerollAll ? "all" : v); break;
+      case "crit": alvo.critBonus += v; break;
+      case "fumble": alvo.failBonus += v; break;
+      // "+2 de dano contra mortos-vivos".
       case "damage": alvo.damage += v; break;
       default: break;
     }

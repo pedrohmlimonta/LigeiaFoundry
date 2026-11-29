@@ -153,6 +153,11 @@ Hooks.once("init", function () {
     complicationXp: { B: 20, A: 40, E: 80 },
     // Multiplicador quando a habilidade está fora das listas conhecidas
     offListMultiplier: 2,
+    // XP DE CRIAÇÃO DE PERSONAGEM: um bolso à parte, que NÃO entra no XP
+    // total da ficha. Gasta-se como XP normal (fora da lista custa o dobro),
+    // com uma diferença: as habilidades das LISTAS DE PROGRESSÃO da vocação
+    // custam o dobro quando pagas com ele. Ver helpers/xp.mjs.
+    creationXp: 60,
     // ACERTO CRÍTICO: além do que a rolagem já dá, um crítico que cause dano
     // soma o NÍVEL de quem atacou ao dano, no tipo de dano base do ataque.
     // Vale para qualquer ataque — magia, arma, desarmado. Em false, some.
@@ -230,6 +235,26 @@ Hooks.once("init", function () {
       simples: "Simples",
       uma_mao: "Uma Mão",
       versatil: "Versátil",
+    },
+
+    // TIPOS DE CRIATURA: o que a ficha é, por baixo da ficha. Serve ao que
+    // acerta um tipo em particular — "+2 de dano contra mortos-vivos", "-1D
+    // nas rolagens contra fadas" — do mesmo jeito que um efeito mira uma
+    // palavra arcana ou uma tipagem de arma. Personagens e NPCs nascem
+    // humanoides; a ficha muda para o que for.
+    creatureTypes: {
+      aberracao: "Aberração",
+      besta: "Besta",
+      construto: "Construto",
+      dragao: "Dragão",
+      extraplanar: "Extraplanar",
+      fada: "Fada",
+      fera: "Fera",
+      inseto: "Inseto",
+      gigante: "Gigante",
+      humanoide: "Humanoide",
+      morto_vivo: "Morto-Vivo",
+      planta: "Planta",
     },
 
     // Tabela de progressão (XP acumulado necessário por nível) — pág. 249

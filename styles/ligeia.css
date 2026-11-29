@@ -852,6 +852,16 @@ label.lig-bars-players {
 
 .lig-xp-cell.negative .lig-xp-value { color: #e8908a; }
 .lig-xp-cell.gain .lig-xp-value { color: #c9aef5; }
+/* Os dois bolsos à parte: criação de personagem e o que a raça carrega. */
+.lig-xp-cell.creation .lig-xp-value { color: #9fd3e8; }
+.lig-xp-cell.race .lig-xp-value { color: #e8c99f; }
+
+/* O teto do bolso, ao lado do que resta dele ("42/60"). */
+.lig-xp-of {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--lig-ink-soft);
+}
 
 .lig-xp-label {
   font-size: 0.62rem;
@@ -2112,6 +2122,25 @@ select.lig-actlevel {
 }
 
 select.lig-actlevel:hover {
+  color: var(--lig-accent, #c8a24a);
+  border-color: var(--lig-accent, #c8a24a);
+}
+
+/* Seletor do BOLSO DE XP na linha da habilidade (mesmo molde do de nível) */
+select.lig-xpsource {
+  flex: 0 0 auto;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 0.2rem !important;
+  font-size: 0.62rem !important;
+  line-height: 1.6;
+  color: var(--lig-ink-soft);
+  background: var(--lig-bg-deep);
+  border: 1px dashed var(--lig-border);
+  border-radius: 3px;
+}
+
+select.lig-xpsource:hover {
   color: var(--lig-accent, #c8a24a);
   border-color: var(--lig-accent, #c8a24a);
 }

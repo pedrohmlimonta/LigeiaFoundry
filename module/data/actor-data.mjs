@@ -242,6 +242,11 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
       details: new fields.SchemaField({
         concept: new fields.StringField({ blank: true, initial: "" }),
         race: new fields.StringField({ blank: true, initial: "" }),
+        // TIPO DE CRIATURA: humanoide por padrão, em personagem e em NPC.
+        // É por ele que um efeito mirado em "criatura:morto_vivo" sabe se
+        // vale contra esta ficha. Fichas antigas, sem o campo, entram como
+        // humanoides pelo valor inicial.
+        creatureType: new fields.StringField({ blank: true, initial: "humanoide" }),
         heritage: new fields.StringField({ blank: true, initial: "" }),
         vocation: new fields.StringField({ blank: true, initial: "" }),
         careers: new fields.StringField({ blank: true, initial: "" }),
@@ -377,6 +382,8 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
     this.wordMods = mods.word;
     // Bônus restritos a tipagens de arma (tipagem → modificadores).
     this.weaponMods = mods.weapon;
+    // Bônus (ou penalidades) contra tipos de criatura (tipo → modificadores).
+    this.creatureMods = mods.creature;
     // Bônus para resistir a efeitos de uma condição (condição → modificadores).
     this.resistMods = mods.resist;
     // Bônus nas ações de um item específico (nome normalizado → modificadores).
@@ -561,6 +568,11 @@ export class NpcData extends PersonagemData {
       details: new fields.SchemaField({
         concept: new fields.StringField({ blank: true, initial: "" }),
         race: new fields.StringField({ blank: true, initial: "" }),
+        // TIPO DE CRIATURA: humanoide por padrão, em personagem e em NPC.
+        // É por ele que um efeito mirado em "criatura:morto_vivo" sabe se
+        // vale contra esta ficha. Fichas antigas, sem o campo, entram como
+        // humanoides pelo valor inicial.
+        creatureType: new fields.StringField({ blank: true, initial: "humanoide" }),
         heritage: new fields.StringField({ blank: true, initial: "" }),
         vocation: new fields.StringField({ blank: true, initial: "" }),
         careers: new fields.StringField({ blank: true, initial: "" }),

@@ -30,6 +30,11 @@
     <label>Raça
       <input type="text" name="system.details.race" value="{{system.details.race}}"/>
     </label>
+    <label title="O que a ficha é, por baixo da ficha. Personagens e NPCs nascem humanoides. É por este campo que um efeito mirado em &quot;Criatura — Morto-Vivo&quot; sabe se vale contra ela.">Tipo de criatura
+      <select name="system.details.creatureType">
+        {{selectOptions creatureTypes selected=system.details.creatureType}}
+      </select>
+    </label>
     <label>Herança
       <input type="text" name="system.details.heritage" value="{{system.details.heritage}}"/>
     </label>
@@ -64,7 +69,7 @@
   {{!-- Painel de XP (gasto vs disponível) --}}
   <div class="lig-xp-bar">
     <div class="lig-xp-cell">
-      <span class="lig-xp-label">XP gasto em habilidades</span>
+      <span class="lig-xp-label">XP gasto (do total)</span>
       <span class="lig-xp-value">{{xpSpent}}</span>
     </div>
     <div class="lig-xp-cell gain">
@@ -75,7 +80,17 @@
       <span class="lig-xp-label">XP disponível</span>
       <span class="lig-xp-value">{{xpAvailable}}</span>
     </div>
-    <div class="lig-xp-hint">Habilidades fora das suas listas de acesso custam o dobro. Complicações concedem XP extra para gastar.</div>
+    <div class="lig-xp-cell creation">
+      <span class="lig-xp-label">XP de criação</span>
+      <span class="lig-xp-value">{{xpPools.creation.left}}<span class="lig-xp-of">/{{xpPools.creation.max}}</span></span>
+    </div>
+    {{#if xpPools.race.max}}
+    <div class="lig-xp-cell race">
+      <span class="lig-xp-label">XP da raça</span>
+      <span class="lig-xp-value">{{xpPools.race.left}}<span class="lig-xp-of">/{{xpPools.race.max}}</span></span>
+    </div>
+    {{/if}}
+    <div class="lig-xp-hint">Habilidades fora das suas listas de acesso custam o dobro. Complicações concedem XP extra para gastar. O XP de criação é um bolso à parte, fora do XP total: nele as habilidades de progressão da vocação também custam o dobro. O da raça nunca custa o dobro.</div>
   </div>
   {{/unless}}
 
@@ -472,10 +487,13 @@
           chave · 0 XP
         </span>
         {{else}}
-        <span class="lig-cost-tag {{#if cost.onList}}on-list{{else}}off-list{{/if}}"
-              title="{{#if cost.onList}}Na sua lista de acesso (custo normal){{else}}Fora das suas listas — custo dobrado{{/if}}">
-          {{cost.total}} XP{{#unless cost.onList}} ×2{{/unless}}
+        <span class="lig-cost-tag {{#if cost.multiplier}}{{#if (eq cost.multiplier 1)}}on-list{{else}}off-list{{/if}}{{/if}}"
+              title="{{#if cost.reason}}Custo dobrado: {{cost.reason}}.{{else}}Custo normal.{{/if}}">
+          {{cost.total}} XP{{#if (gt cost.multiplier 1)}} ×2{{/if}}
         </span>
+        <select class="lig-xpsource" title="Com qual XP esta habilidade foi paga. Trocar aqui recalcula o custo pela regra do bolso novo.">
+          {{selectOptions @root.xpSourceShort selected=cost.source}}
+        </select>
         {{/if}}
         {{/unless}}{{/if}}
         {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}

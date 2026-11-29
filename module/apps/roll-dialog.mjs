@@ -144,6 +144,57 @@ export async function pedirFormaDaTransformacao(cardapio) {
 }
 
 /**
+ * Pergunta COM QUAL XP a habilidade vai ser paga.
+ *
+ * Só aparece quando há mais de um bolso capaz de pagar: com um só, quem
+ * chama compra direto, sem caixa nenhuma (ver _onDrop na ficha). Os bolsos
+ * sem com que pagar nem chegam aqui.
+ *
+ * @param {string} nome  o nome da habilidade
+ * @param {Array} opcoes  retorno de xpSourceOptions
+ * @returns {Promise<string|null>} o id do bolso, ou null se cancelou
+ */
+export async function pedirFonteDeXp(nome, opcoes) {
+  if (!opcoes?.length) return null;
+  const DV2 = foundry?.applications?.api?.DialogV2;
+  if (!DV2?.wait) return opcoes[0].id;
+
+  const linhas = opcoes.map((o, n) => {
+    const dobro = o.multiplier > 1
+      ? ` <span class="lig-rd-sub">dobrado — ${o.reason}</span>` : "";
+    return `
+    <label class="lig-rd-pick">
+      <input type="radio" name="bolso" value="${o.id}" ${n === 0 ? "checked" : ""}/>
+      <span><strong>${o.label}</strong> — ${o.total} XP${dobro}
+        <span class="lig-rd-sub">restam ${o.left}, ficam ${o.leftAfter}</span>
+      </span>
+    </label>`;
+  }).join("");
+
+  const out = await DV2.wait({
+    window: { title: `${nome} — pagar com qual XP?` },
+    classes: ["ligeia", "lig-roll-dialog-window"],
+    content: `<form class="lig-roll-dialog" autocomplete="off">
+      <p class="lig-rd-hint">Só aparecem os bolsos que ainda têm com que pagar. O escolhido fica gravado na habilidade.</p>
+      ${linhas}
+    </form>`,
+    buttons: [
+      {
+        action: "ok", label: "Comprar", icon: "fas fa-book", default: true,
+        callback: (event, button) => {
+          const v = button.form?.querySelector?.('input[name="bolso"]:checked')?.value;
+          return v === undefined ? opcoes[0].id : String(v);
+        },
+      },
+      { action: "cancel", label: "Cancelar", icon: "fas fa-times", callback: () => null },
+    ],
+    rejectClose: false,
+    close: () => null,
+  }).catch(() => null);
+  return typeof out === "string" ? out : null;
+}
+
+/**
  * Pergunta QUAL criatura do cardápio a conjuração vai trazer.
  *
  * A ação conjura uma de cada vez: a lista do item é um cardápio, e aqui se

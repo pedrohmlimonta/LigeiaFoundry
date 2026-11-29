@@ -39,6 +39,15 @@ export class HabilidadeData extends foundry.abstract.TypeDataModel {
       costBasic: new fields.StringField({ blank: true, initial: "" }),
       costAdvanced: new fields.StringField({ blank: true, initial: "" }),
       costSpecial: new fields.StringField({ blank: true, initial: "" }),
+      // COM QUAL XP ESTA HABILIDADE FOI PAGA. Escolhido na hora de arrastá-la
+      // para a ficha, entre os bolsos que ainda tinham com que pagar:
+      //  - ""        XP normal (o total da ficha). É o padrão, e o que valia
+      //              antes de existirem os outros bolsos;
+      //  - creation  os 60 de criação de personagem;
+      //  - race      o XP de criação que a raça carrega.
+      // Fica gravado porque o custo é recalculado a cada abertura da ficha:
+      // sem ele, não haveria como saber de que bolso cada compra saiu.
+      xpSource: new fields.StringField({ blank: true, initial: "", choices: ["", "creation", "race"] }),
       // Pré-requisito textual (ex: "Mente 4+")
       prereq: new fields.StringField({ blank: true, initial: "" }),
       // Listas a que pertence (texto livre separado por vírgula)
@@ -290,6 +299,11 @@ export class RacaData extends foundry.abstract.TypeDataModel {
       size: new fields.StringField({ blank: true, initial: "medio" }),
       // Ajuste de deslocamento por cima do que o tamanho já concede
       moveBonus: new fields.StringField({ blank: true, initial: "0" }),
+      // XP DE CRIAÇÃO que a raça carrega consigo, por cima dos 60 de todo
+      // mundo (humanos e elfos, por exemplo). É um bolso PRÓPRIO: o que sai
+      // dele NUNCA custa o dobro, mesmo fora das listas de acesso — e, uma
+      // vez esgotado, o custo volta ao normal. Aceita fórmula.
+      creationXp: new fields.StringField({ blank: true, initial: "0" }),
     };
   }
 }
@@ -304,6 +318,11 @@ export class VocacaoData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
       ...definitionBaseFields(),
+      // LISTA DE PROGRESSÃO: o segundo tipo de lista da vocação. Dá acesso
+      // como a lista normal (nunca é "fora da lista"), mas o que vem dela
+      // custa o DOBRO quando pago com o XP de criação de personagem. Com XP
+      // normal, mais adiante, o preço é o de sempre.
+      progressionList: new fields.ArrayField(new fields.StringField({ blank: true })),
       // Bônus de PV e PM concedidos pela vocação
       // Aceitam fórmula com @variáveis, como os demais campos numéricos.
       hpBonus: new fields.StringField({ blank: true, initial: "0" }),

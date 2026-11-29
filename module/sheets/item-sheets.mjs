@@ -8,6 +8,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          LEVEL_SEQUENCE, levelMeets, activationLevelOf,
          buildPreActivationRef, parsePreActivation, resolvePreActivation,
          REMOVE_FX_MODES, chainTargetKeys, defesasComoAlvos, resistenciasComoAlvos,
+         tiposDeCriaturaComoAlvos,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
@@ -190,6 +191,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       removeMeta: LigeiaItemSheetBase._onRemoveMeta,
       addListItem: LigeiaItemSheetBase._onAddListItem,
       removeListItem: LigeiaItemSheetBase._onRemoveListItem,
+      addProgressionItem: LigeiaItemSheetBase._onAddProgressionItem,
+      removeProgressionItem: LigeiaItemSheetBase._onRemoveProgressionItem,
       removeTrait: LigeiaItemSheetBase._onRemoveTrait,
       removeKeySkill: LigeiaItemSheetBase._onRemoveKeySkill,
       addAction: LigeiaItemSheetBase._onAddAction,
@@ -248,7 +251,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       // correto e o form ainda reflete o estado antigo. Reconstruir aqui
       // sobrescreveria a operação (causava o bug de "não cria ação ao reabrir").
       if (this.#arrayOpInProgress) {
-        for (const key of ["actions", "effects", "costs", "metamagics", "skillList", "grantedTraits", "keySkills"]) {
+        for (const key of ["actions", "effects", "costs", "metamagics", "skillList",
+                           "progressionList", "grantedTraits", "keySkills"]) {
           delete sys[key];
         }
         return submitData;
@@ -664,6 +668,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         ...palavrasComoAlvos(),
         // Tipagem de arma: só as armas que carregam a tipagem recebem.
         ...tipagensComoAlvos(),
+        // Tipo de criatura: o bônus (ou a penalidade) vale CONTRA quem é
+        // daquele tipo — "+1 nas rolagens contra mortos-vivos".
+        ...tiposDeCriaturaComoAlvos(),
       },
       stat: {
         hp: "PV máximo", mp: "PM máximo", heroic: "Pontos Heroicos máx.", deslocamento: "Deslocamento",
@@ -718,7 +725,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         // Dano: por TIPO de dano (fogo, corte...) ou por TIPAGEM de arma
         // ("+1 de dano com armas de Haste"), que soma na parcela principal
         // seja qual for o tipo de dano dela.
-        case "damage": return { ...dmgChoices, ...tipagensComoAlvos() };
+        // Também contra um TIPO de criatura: "+2 de dano em mortos-vivos".
+        case "damage": return { ...dmgChoices, ...tipagensComoAlvos(), ...tiposDeCriaturaComoAlvos() };
         case "rd":
         case "vuln": return dmgChoices;
         case "condition": return condChoices;
@@ -1112,6 +1120,14 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   /* ---- Lista de habilidades (definições) ---- */
   static async _onAddListItem() {
     await this._appendToArray("system.skillList", "");
+  }
+  static async _onAddProgressionItem() {
+    await this._appendToArray("system.progressionList", "");
+  }
+  static async _onRemoveProgressionItem(event, target) {
+    const i = Number(target?.dataset?.index);
+    if (!Number.isFinite(i)) return;
+    await this._removeFromArray("system.progressionList", i);
   }
   static async _onRemoveListItem(event, target) {
     await this._removeFromArray("system.skillList", Number(target.dataset.index));
@@ -1822,6 +1838,20 @@ export class DefinicaoSheet extends LigeiaItemSheetBase {
     if (dropped.type === "habilidade") {
       // Habilidade-chave: a vocação a concede pronta e de graça.
       if (zona === "keySkills") return this._addKeySkill(dropped);
+      // Lista de PROGRESSÃO: dá acesso como a outra, mas custa o dobro
+      // quando paga com o XP de criação de personagem.
+      if (zona === "progressionList") {
+        const nome = dropped.name;
+        const lista = foundry.utils.deepClone(this.document.system.progressionList || []);
+        if (lista.some((n) => String(n).trim().toLowerCase() === nome.trim().toLowerCase())) {
+          ui.notifications?.info(`"${nome}" já está na lista de progressão.`);
+          return;
+        }
+        lista.push(nome);
+        await this.document.update({ "system.progressionList": lista });
+        ui.notifications?.info(`Habilidade "${nome}" adicionada à lista de progressão.`);
+        return;
+      }
 
       const name = dropped.name;
       const list = foundry.utils.deepClone(this.document.system.skillList || []);

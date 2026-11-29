@@ -19,6 +19,9 @@
     <label>Bônus de Deslocamento
       <input type="text" name="system.moveBonus" value="{{system.moveBonus}}"/>
     </label>
+    <label title="XP de criação que esta raça carrega, por cima dos 60 de todo mundo (humanos e elfos, por exemplo). É um bolso próprio: o que sai dele NUNCA custa o dobro, mesmo fora das listas de acesso — e, esgotado, o custo volta ao normal.">XP de criação da raça
+      <input type="text" name="system.creationXp" value="{{system.creationXp}}"/>
+    </label>
   </div>
   {{/if}}
   {{#if (eq itemType "vocacao")}}
@@ -69,6 +72,28 @@
     <div class="lig-empty">Nenhuma habilidade na lista.</div>
     {{/each}}
   </div>
+
+  {{!-- Lista de progressão: só a vocação tem --}}
+  {{#if (eq itemType "vocacao")}}
+  <div class="lig-skilllist-block">
+    <div class="lig-section-title">
+      Lista de Progressão
+      {{#if editable}}<button type="button" class="lig-mini-btn" data-action="addProgressionItem">+ habilidade</button>{{/if}}
+    </div>
+    <p class="lig-hint">O segundo tipo de lista. Dá acesso como a de cima — nunca é "fora da lista" —
+      mas o que vem dela custa <strong>o dobro quando pago com o XP de criação de personagem</strong>.
+      Comprada mais tarde com XP normal, custa o preço de sempre.</p>
+    {{#if editable}}<div class="lig-def-drop" data-drop="progressionList">⇩ Arraste uma <strong>Habilidade</strong> para cá (ou digite o nome abaixo)</div>{{/if}}
+    {{#each system.progressionList as |skill i|}}
+    <div class="lig-skilllist-row">
+      <input type="text" name="system.progressionList.{{i}}" value="{{skill}}" placeholder="Nome da habilidade"/>
+      {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="removeProgressionItem" data-index="{{i}}">✕</button>{{/if}}
+    </div>
+    {{else}}
+    <div class="lig-empty">Nenhuma habilidade de progressão.</div>
+    {{/each}}
+  </div>
+  {{/if}}
 
   {{!-- Traços concedidos automaticamente --}}
   <div class="lig-granttraits-block">

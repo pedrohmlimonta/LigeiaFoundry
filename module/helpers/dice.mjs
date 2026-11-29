@@ -38,7 +38,7 @@ import { executeActionMovement } from "./movement.mjs";
 import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel } from "./effects.mjs";
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
 import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment } from "./enchant.mjs";
@@ -395,6 +395,60 @@ export function weaponTagMods(actor, item) {
     out.reroll1 = mergeReroll(out.reroll1, m.reroll1 || 0);
     out.reroll6 = mergeReroll(out.reroll6, m.reroll6 || 0);
     if (chave !== WEAPON_ANY_TARGET) out.tipagens.push(chave);
+  }
+  if (out.reroll1 === Infinity) out.reroll1 = "all";
+  if (out.reroll6 === Infinity) out.reroll6 = "all";
+  return out;
+}
+
+/**
+ * O que os efeitos mirados em TIPOS DE CRIATURA somam contra um conjunto de
+ * alvos — "+2 de dano contra mortos-vivos", "-1D contra fadas".
+ *
+ * A regra do que vale depende do que se está somando:
+ *  - no DANO, é alvo por alvo, e aí basta o tipo daquela criatura;
+ *  - na ROLAGEM, que é uma só para o ataque inteiro, o bônus vale quando
+ *    TODO o outro lado é daquele tipo. Três mortos-vivos recebem o bônus;
+ *    dois mortos-vivos e um humano, não — o dado é um, e não há como ele
+ *    valer mais contra parte da mesa.
+ *
+ * O alvo "criatura" puro (qualquer tipo) soma sempre que há alguém do outro
+ * lado, junto do tipo específico.
+ *
+ * @param {Actor} actor  quem ataca
+ * @param {Array<Actor>} alvos
+ * @returns {{bonus:number, dice:number, rollDice:number, critBonus:number,
+ *            failBonus:number, reroll1:(number|string), reroll6:(number|string),
+ *            damage:number, tipos:string[]}}
+ */
+export function creatureTypeMods(actor, alvos) {
+  const vazio = {
+    bonus: 0, dice: 0, rollDice: 0, critBonus: 0, failBonus: 0,
+    reroll1: 0, reroll6: 0, damage: 0, tipos: [],
+  };
+  const mapa = actor?.system?.creatureMods;
+  if (!mapa) return vazio;
+  const lista = (Array.isArray(alvos) ? alvos : [alvos]).filter(Boolean);
+  if (!lista.length) return vazio;
+
+  // Os tipos presentes no outro lado. Um só tipo = todos são dele.
+  const tipos = new Set(lista.map((a) => creatureTypeOf(a)));
+  const chaves = [CREATURE_ANY_TARGET];
+  if (tipos.size === 1) chaves.push([...tipos][0]);
+
+  const out = { ...vazio, tipos: [] };
+  for (const chave of chaves) {
+    const m = mapa[chave];
+    if (!m) continue;
+    out.bonus += m.bonus || 0;
+    out.dice += m.dice || 0;
+    out.rollDice += m.rollDice || 0;
+    out.critBonus += m.critBonus || 0;
+    out.failBonus += m.failBonus || 0;
+    out.damage += m.damage || 0;
+    out.reroll1 = mergeReroll(out.reroll1, m.reroll1 || 0);
+    out.reroll6 = mergeReroll(out.reroll6, m.reroll6 || 0);
+    if (chave !== CREATURE_ANY_TARGET) out.tipos.push(chave);
   }
   if (out.reroll1 === Infinity) out.reroll1 = "all";
   if (out.reroll6 === Infinity) out.reroll6 = "all";
@@ -886,9 +940,13 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       // TIPAGEM da arma: "+1 de dano com armas de Haste". Como o
       // encantamento, só na parcela principal e só em dano de PV.
       const tagDmg = (isMain && isHp) ? (weaponTagMods(caster, item).damage || 0) : 0;
+      // TIPO DE CRIATURA do alvo: "+2 de dano contra mortos-vivos". Como as
+      // duas de cima, só na parcela principal e só em dano de PV — e aqui o
+      // tipo é o DESTA criatura, não o do conjunto.
+      const tipoDmg = (isMain && isHp) ? (creatureTypeMods(caster, [tActor]).damage || 0) : 0;
       // CRÍTICO: o nível entra como dano base, não como parcela à parte.
       const critDmg = isMain ? critLevel : 0;
-      let amount = (total + (scaling || 0) + sizeDmg + enchDmg + tagDmg + critDmg) * dealtMult;
+      let amount = (total + (scaling || 0) + sizeDmg + enchDmg + tagDmg + tipoDmg + critDmg) * dealtMult;
       amount = amount - rd;
       amount = (amount + vuln.flat) * vuln.mult;
       amount = amount * takenMult;
@@ -901,7 +959,7 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       // entra na conta pela fatia que lhe cabe do que realmente passou —
       // se metade do dano foi aparada, metade de cada parte drena.
       if (outcome && dealt > 0) {
-        const parteBase = total + sizeDmg + enchDmg + tagDmg;
+        const parteBase = total + sizeDmg + enchDmg + tagDmg + tipoDmg;
         const parteEscalada = scaling || 0;
         const antes = parteBase + parteEscalada;
         const fatia = antes > 0 ? dealt / antes : 0;
@@ -1901,6 +1959,21 @@ export function passesAreaFilter(casterActor, targetActor, filter) {
   return f === "enemies" ? side === "enemy" : side === "ally";
 }
 
+/**
+ * Os modificadores por TIPO DE CRIATURA que valem nesta rolagem.
+ *
+ * Os alvos vêm da mesma fonte que o resto da execução usa — a lista
+ * repassada (tokens dentro de uma área) ou o que está marcado no mapa —
+ * porque a rolagem acontece antes de a lista de atingidos ser montada.
+ */
+function creatureModsForRoll(actor, overrideTargets) {
+  const alvos = (Array.isArray(overrideTargets)
+    ? overrideTargets.filter(Boolean)
+    : Array.from(game.user?.targets ?? []).map((t) => t.actor).filter(Boolean)
+  ).filter((a) => a && a !== actor);
+  return creatureTypeMods(actor, alvos);
+}
+
 /** +1D no ataque quando TODOS os alvos diretos estão Surpresos. */
 function surpriseDiceFor(actor, action, overrideTargets) {
   if (!action.canRoll || (action.targetMode || "target") !== "target") return 0;
@@ -2014,10 +2087,13 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     const enchPre = enchantmentMods(item, actor, atkKey);
     const tagPre = weaponTagMods(actor, item);
     const itemPre = itemTargetMods(actor, item);
+    // O que vale contra o TIPO de quem está do outro lado.
+    const tipoPre = creatureModsForRoll(actor, overrideTargets);
     const impPre =
       atkPre.dice + resolveEffectValue(action.rollDice, actor) + atkCond.atkDice +
       rmPre.dice + wordPre.dice + wordPre.rollDice + enchPre.dice + enchPre.rollDice +
       tagPre.dice + tagPre.rollDice + itemPre.dice + itemPre.rollDice +
+      tipoPre.dice + tipoPre.rollDice +
       attributeConditionDice(actor, atkKey) +
       surpriseDiceFor(actor, action, overrideTargets);
     const cfg2 = await promptRollConfig({
@@ -2069,6 +2145,9 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     const tagM = weaponTagMods(actor, item);
     // O que um efeito mirado NESTE ITEM soma (vale em qualquer ação dele).
     const itemM = itemTargetMods(actor, item);
+    // O que vale CONTRA o tipo de criatura do outro lado — na rolagem, só
+    // quando todo o outro lado é do mesmo tipo (ver creatureTypeMods).
+    const tipoM = creatureModsForRoll(actor, overrideTargets);
     // Surdo: -1D em rolagens de Conjuração.
     const attrCondDice = attributeConditionDice(actor, atkKey);
     // Surpreso: +1D para o atacante se o(s) alvo(s) diretos estão surpresos.
@@ -2077,19 +2156,19 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       attribute: atk.value,
       improvement: dlgImprovement != null
         ? dlgImprovement
-        : atk.dice + (atk.rollDice || 0) + resolveEffectValue(action.rollDice, actor) + atkCond.atkDice + rmDice + attrCondDice + surpriseDice + wordM.dice + wordM.rollDice + enchM.dice + enchM.rollDice + tagM.dice + tagM.rollDice + itemM.dice + itemM.rollDice,
+        : atk.dice + (atk.rollDice || 0) + resolveEffectValue(action.rollDice, actor) + atkCond.atkDice + rmDice + attrCondDice + surpriseDice + wordM.dice + wordM.rollDice + enchM.dice + enchM.rollDice + tagM.dice + tagM.rollDice + itemM.dice + itemM.rollDice + tipoM.dice + tipoM.rollDice,
       // O bônus da ação aceita fórmula com @variáveis ("2+ceil(@nivel/2)"),
       // como os demais campos — Number() sozinho devolvia NaN → 0.
-      bonus: resolveEffectValue(action.rollBonus, actor) + rmBonus + dlgBonus + (atk.rollBonus || 0) + wordM.bonus + enchM.bonus + tagM.bonus + itemM.bonus,
+      bonus: resolveEffectValue(action.rollBonus, actor) + rmBonus + dlgBonus + (atk.rollBonus || 0) + wordM.bonus + enchM.bonus + tagM.bonus + itemM.bonus + tipoM.bonus,
       baseDice: dlgBaseDice,
       // Passa a CD fixa (quando houver) para marcar sucesso/falha e crítico.
       difficulty: fixedDC,
       // Rerrolagem: atributo/categorias + palavras arcanas + encantamentos
       // + tipagens da arma + efeitos mirados neste item.
-      reroll1: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll1, wordM.reroll1), enchM.reroll1), tagM.reroll1), itemM.reroll1); return v === Infinity ? "all" : v; })(),
-      reroll6: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll6, wordM.reroll6), enchM.reroll6), tagM.reroll6), itemM.reroll6); return v === Infinity ? "all" : v; })(),
-      critBonus: atkCrit.critBonus + wordM.critBonus + enchM.critBonus + tagM.critBonus + itemM.critBonus,
-      failBonus: atkCrit.failBonus + wordM.failBonus + enchM.failBonus + tagM.failBonus + itemM.failBonus,
+      reroll1: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll1, wordM.reroll1), enchM.reroll1), tagM.reroll1), itemM.reroll1), tipoM.reroll1); return v === Infinity ? "all" : v; })(),
+      reroll6: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll6, wordM.reroll6), enchM.reroll6), tagM.reroll6), itemM.reroll6), tipoM.reroll6); return v === Infinity ? "all" : v; })(),
+      critBonus: atkCrit.critBonus + wordM.critBonus + enchM.critBonus + tagM.critBonus + itemM.critBonus + tipoM.critBonus,
+      failBonus: atkCrit.failBonus + wordM.failBonus + enchM.failBonus + tagM.failBonus + itemM.failBonus + tipoM.failBonus,
       // CRÍTICO AUTOMÁTICO: um efeito pode garantir o crítico nesta rolagem,
       // sem depender dos dados.
       forceCrit: hasAutoCrit(actor, atkKey, atkCats),
@@ -2174,6 +2253,21 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     const ovFilter = areaFilterOverrideFor(actor);
     const fLabel = { allies: "só aliados", enemies: "só inimigos" }[ovFilter || action.areaFilter];
     if (fLabel) meta.push(fLabel + (ovFilter ? " (por efeito)" : ""));
+  }
+  // TIPO DE CRIATURA: um bônus que depende de quem está do outro lado não é
+  // óbvio ao ler a rolagem, então o cartão diz contra quem ele valeu.
+  if (rollsDice && !isFrozen) {
+    const tM = creatureModsForRoll(actor, overrideTargets);
+    const partes = [];
+    if (tM.bonus) partes.push(`${tM.bonus > 0 ? "+" : ""}${tM.bonus}`);
+    const dadosTipo = (tM.dice || 0) + (tM.rollDice || 0);
+    if (dadosTipo) partes.push(`${dadosTipo > 0 ? "+" : ""}${dadosTipo}D`);
+    if (partes.length) {
+      const quem = tM.tipos.length
+        ? tM.tipos.map((t) => creatureTypeLabel(t)).join(", ")
+        : "criaturas";
+      meta.push(`contra ${quem}: ${partes.join(" ")}`);
+    }
   }
   const metaText = meta.length ? `<span class="lig-act-meta">${meta.join(" · ")}</span>` : "";
 

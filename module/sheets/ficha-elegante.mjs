@@ -213,6 +213,7 @@ Hooks.once("init", () => {
   // Helpers usados pelo template — registrados defensivamente (idempotente).
   if (!Handlebars.helpers.eq) Handlebars.registerHelper("eq", (a, b) => a === b);
   if (!Handlebars.helpers.lt) Handlebars.registerHelper("lt", (a, b) => a < b);
+  if (!Handlebars.helpers.gt) Handlebars.registerHelper("gt", (a, b) => a > b);
   if (!Handlebars.helpers.or) Handlebars.registerHelper("or", (...args) => args.slice(0, -1).some(Boolean));
 
   const DSC = foundry.applications.apps.DocumentSheetConfig;
