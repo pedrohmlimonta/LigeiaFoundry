@@ -436,6 +436,69 @@ export async function untransformAsGM(pedido, timeoutMs = 20000) {
 }
 
 /** O molde dos pedidos que só vão e voltam com um ok. */
+/**
+ * CONCEDER ITENS: cria itens na ficha de outro personagem.
+ *
+ * O que viaja é a ficha e os DADOS dos itens — já montados a partir do item
+ * de origem por quem concede. O cliente do Mestre confere o tipo de cada um
+ * contra a lista do que pode ser concedido antes de criar, de modo que um
+ * pedido forjado não consiga injetar qualquer coisa numa ficha alheia.
+ *
+ * @param {Actor} alvo
+ * @param {Array<object>} dados  os itens a criar
+ * @returns {Promise<{ok:boolean, ids?:string[]}>}
+ */
+export async function createItemsAsGM(alvo, dados, timeoutMs = 15000) {
+  if (!alvo || !dados?.length) return { ok: false };
+  if (alvo.isOwner) {
+    const criados = await alvo.createEmbeddedDocuments("Item", dados);
+    return { ok: true, direct: true, ids: criados.map((i) => i.id) };
+  }
+  return relaySimples("grantItemsRequest", { actorUuid: alvo.uuid, dados }, timeoutMs);
+}
+
+/**
+ * RETIRAR ITENS CONCEDIDOS: apaga da ficha os itens que um efeito emprestou.
+ *
+ * Só apaga itens marcados como CONCEDIDOS (system.granted.enabled). É a
+ * trava que impede um pedido forjado de apagar o inventário de alguém.
+ *
+ * @param {Actor} alvo
+ * @param {string[]} ids
+ */
+export async function deleteItemsAsGM(alvo, ids, timeoutMs = 15000) {
+  if (!alvo || !ids?.length) return { ok: false };
+  if (alvo.isOwner) {
+    const podem = ids.filter((id) => alvo.items.get(id)?.system?.granted?.enabled);
+    if (podem.length) await alvo.deleteEmbeddedDocuments("Item", podem);
+    return { ok: true, direct: true, removidos: podem.length };
+  }
+  return relaySimples("ungrantItemsRequest", { actorUuid: alvo.uuid, ids }, timeoutMs);
+}
+
+/** Cria os itens concedidos, do lado do Mestre. */
+async function executarConcessao(pedido) {
+  const { GRANTABLE_TYPES } = await import("./grant.mjs");
+  const alvo = await fromUuid(pedido.actorUuid);
+  if (alvo?.documentName !== "Actor") throw new Error("ficha não encontrada");
+  const limpos = (pedido.dados || []).filter(
+    (d) => d && GRANTABLE_TYPES.includes(d.type) && d.system?.granted?.enabled,
+  );
+  if (!limpos.length) throw new Error("nada a conceder");
+  const criados = await alvo.createEmbeddedDocuments("Item", limpos);
+  return { ids: criados.map((i) => i.id) };
+}
+
+/** Retira os itens concedidos, do lado do Mestre. */
+async function executarRetirada(pedido) {
+  const alvo = await fromUuid(pedido.actorUuid);
+  if (alvo?.documentName !== "Actor") throw new Error("ficha não encontrada");
+  // Só o que foi CONCEDIDO sai por aqui.
+  const podem = (pedido.ids || []).filter((id) => alvo.items.get(id)?.system?.granted?.enabled);
+  if (podem.length) await alvo.deleteEmbeddedDocuments("Item", podem);
+  return { removidos: podem.length };
+}
+
 function relaySimples(tipo, pedido, timeoutMs) {
   const gm = mestreResponsavel();
   if (!gm) return Promise.resolve({ ok: false, noGM: true });
@@ -668,7 +731,10 @@ export function registerGmProxySocket() {
     }
 
     // --- Lado do Mestre: transformar e desfazer ---
-    for (const [tipo, fn] of [["transformRequest", executarTransformacao], ["untransformRequest", executarDesfazer]]) {
+    for (const [tipo, fn] of [["transformRequest", executarTransformacao],
+                              ["untransformRequest", executarDesfazer],
+                              ["grantItemsRequest", executarConcessao],
+                              ["ungrantItemsRequest", executarRetirada]]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       let ok = false;
@@ -685,7 +751,8 @@ export function registerGmProxySocket() {
       });
       return;
     }
-    for (const tipo of ["transformRequestResponse", "untransformRequestResponse"]) {
+    for (const tipo of ["transformRequestResponse", "untransformRequestResponse",
+                        "grantItemsRequestResponse", "ungrantItemsRequestResponse"]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       const { type, requestId, userId, ...resto } = payload;

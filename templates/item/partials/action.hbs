@@ -817,6 +817,43 @@
       {{/if}}
     </div>
 
+    {{!-- CONCESSÃO: itens que a ação põe na ficha de quem atingir --}}
+    <div class="lig-summon-section">
+      <div class="lig-subtitle">Conceder itens (pôr no alvo)</div>
+      {{#each act.grants as |gr gi|}}
+      <div class="lig-summon-row {{#unless gr.enabled}}off{{/unless}}">
+        <div class="lig-summon-head">
+          <img class="lig-item-icon" src="{{gr.img}}" alt=""/>
+          <span class="lig-summon-name" title="{{gr.itemUuid}}">{{#if gr.itemName}}{{gr.itemName}}{{else}}(item removido){{/if}}</span>
+          <span class="lig-item-tag">{{lookup ../grantableLabels gr.itemType}}</span>
+          <label class="lig-inline-check" title="Desmarcada, esta concessão não acontece.">
+            <input type="checkbox" name="system.actions.{{i}}.grants.{{gi}}.enabled" {{checked gr.enabled}}/>
+          </label>
+          <button type="button" class="lig-mini-btn danger" data-action="removeGrant" data-action-index="{{i}}" data-index="{{gi}}" title="Não conceder mais">✕</button>
+        </div>
+        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemUuid" value="{{gr.itemUuid}}"/>
+        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemName" value="{{gr.itemName}}"/>
+        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemType" value="{{gr.itemType}}"/>
+        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.img" value="{{gr.img}}"/>
+        <div class="lig-summon-fields">
+          <label class="lig-inline-check" title="Marcada, o item FICA na ficha depois que o efeito passa. Desmarcada, ele sai junto com o efeito que esta ação aplicou.">
+            <input type="checkbox" name="system.actions.{{i}}.grants.{{gi}}.permanent" {{checked gr.permanent}}/> permanente
+          </label>
+        </div>
+      </div>
+      {{/each}}
+      <div class="lig-grant-drop" data-action-index="{{i}}">
+        Arraste aqui a <strong>habilidade</strong>, o <strong>traço</strong>, o <strong>equipamento</strong> ou a <strong>magia</strong> que esta ação põe no alvo
+      </div>
+      {{#if act.grants.length}}
+      <p class="lig-hint">Quem for atingido recebe uma <strong>cópia</strong> do item. Marcado como
+        <strong>permanente</strong>, ele fica na ficha; sem isso, ele é <strong>preso ao efeito</strong>
+        que esta ação aplica e <strong>sai junto com ele</strong> — pelo ✕, pela duração acabando ou por
+        uma dissipação. Sem nenhum efeito aplicado, nasce um só para segurá-los. Habilidade concedida
+        <strong>não cobra XP</strong> de quem a recebeu.</p>
+      {{/if}}
+    </div>
+
     {{!-- CONJURAÇÃO: criaturas que a ação invoca --}}
     <div class="lig-summon-section">
       <div class="lig-subtitle">Conjuração (invocar criaturas)</div>

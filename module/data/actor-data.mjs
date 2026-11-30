@@ -82,6 +82,10 @@ function appliedEffectsField() {
         // abaixo de novo (rolagem resistida fresca), ignorando alcance. Guarda
         // quem é o atacante e qual atributo ele usa para o efeito.
         reroll: new fields.BooleanField({ initial: false }),
+        // Quem aplicou o efeito. Guardado SEMPRE, não só quando o atacante
+        // refaz a rolagem (para isso existe `reroll` acima): é por ele que a
+        // rolagem para se livrar do efeito sabe de que CRIATURA ele veio, e
+        // aplica o bônus contra aquele tipo.
         attackerUuid: new fields.StringField({ blank: true, initial: "" }),
         attackerAttr: new fields.StringField({ blank: true, initial: "" }),
         // A ação que aplicou o efeito era corpo a corpo? Define quais
@@ -127,6 +131,12 @@ function appliedEffectsField() {
       // TRANSFORMAÇÃO: o efeito que segura a forma nova. Enquanto ele
       // estiver na ficha, o personagem é a criatura; apagá-lo devolve a
       // ficha e o token de antes (ver helpers/transform.mjs).
+      // ITENS CONCEDIDOS por este efeito. Enquanto ele estiver na ficha,
+      // eles estão também; quando sai, eles saem (ver helpers/grant.mjs).
+      granted: new fields.SchemaField({
+        itemIds: new fields.ArrayField(new fields.StringField({ blank: true }), { initial: [] }),
+        labels: new fields.ArrayField(new fields.StringField({ blank: true }), { initial: [] }),
+      }),
       transform: new fields.SchemaField({
         enabled: new fields.BooleanField({ initial: false }),
         // A ficha de origem, para onde se volta.

@@ -261,14 +261,12 @@ export function xpSourceOfStep(skillItem, level) {
  * O custo de CADA DEGRAU subido até o nível adquirido.
  *
  * Subir do Básico para o Avançado, e do Avançado para o Épico, é uma compra
- * como a primeira: custa a DIFERENÇA entre os dois níveis, sai de um bolso
- * escolhido na hora e segue a regra daquele bolso. Por isso o custo de uma
- * habilidade é a soma dos degraus, e não o preço do nível de cima: quem
- * pagou o Básico na criação e a subida com XP de progresso pagou os dois
- * pelas regras de cada um.
+ * como a primeira: custa o preço CHEIO daquele nível, sai de um bolso
+ * escolhido na hora e segue a regra daquele bolso.
  *
- * Com todos os degraus no mesmo bolso, a soma dá exatamente o preço do
- * nível adquirido — que é como o sistema sempre contou.
+ * Os degraus se SOMAM, não se substituem: uma habilidade que custa 10 no
+ * Básico e 30 no Avançado custa 30 para subir, e 40 no total. O preço do
+ * nível de cima não desconta o que já foi pago pelo de baixo.
  *
  * DESCER DE NÍVEL devolve o XP pelo mesmo caminho, sem precisar de nada: um
  * degrau que deixa de ser contado leva embora o que custou, e leva de volta
@@ -295,14 +293,12 @@ export function skillStepCosts(skillItem, accessLists, keySkills = null,
   const nivel = skillItem?.system?.level || "B";
   const ate = Math.max(0, LEVEL_STEPS.indexOf(nivel));
   const passos = [];
-  let anterior = 0;
   for (let i = 0; i <= ate; i++) {
     const lv = LEVEL_STEPS[i];
     const base = baseSkillCost(skillItem, lv);
-    // A DIFERENÇA é o que se paga agora. Nunca negativa: um nível de cima
-    // mais barato que o de baixo não devolve XP.
-    const increment = Math.max(0, base - anterior);
-    anterior = base;
+    // O preço CHEIO do nível é o que se paga ao subir para ele. Nada é
+    // descontado do que já foi pago pelo nível de baixo.
+    const increment = base;
     const bolso = source === null ? xpSourceOfStep(skillItem, lv) : (source || "");
 
     // Os dois motivos de dobrar, e o bolso que os liga:
@@ -359,10 +355,18 @@ export function heritageCost(actor) {
  * `spent` é o gasto do XP NORMAL — o que o painel de XP livre desconta.
  * `porBolso` traz os três separados, porque cada um tem o seu teto.
  *
+ * `ignore` tira da conta degraus que AINDA NÃO FORAM PAGOS. Serve a um
+ * momento só, mas decisivo: quando a habilidade já subiu de nível na ficha
+ * e só agora se pergunta de qual bolso aquele degrau sai. Sem isto, o
+ * degrau novo já estaria descontado, e a pergunta seria feita sobre um
+ * bolso que parece mais vazio do que está — o que fazia uma subida
+ * perfeitamente paga parecer impossível.
+ *
  * @param {Actor} actor
+ * @param {{ignore?: {itemId:string, steps:string[]}}} opts
  * @returns {{spent:number, porBolso:Record<string,number>, perSkill:Array}}
  */
-export function computeXpSpent(actor) {
+export function computeXpSpent(actor, { ignore = null } = {}) {
   const access = collectAccessLists(actor);
   const chaves = collectKeySkills(actor);
   const progressao = collectProgressionLists(actor);
@@ -370,10 +374,19 @@ export function computeXpSpent(actor) {
   const perSkill = [];
   for (const item of actor.items) {
     if (item.type !== "habilidade") continue;
+    // CONCEDIDA por um efeito: não foi comprada, foi emprestada. Não cobra
+    // XP de quem a recebeu — nem enquanto dura, nem depois, porque ela sai
+    // da ficha junto com o efeito (ou fica, se veio como permanente).
+    if (item.system?.granted?.enabled) continue;
     const cost = skillCostFor(item, access, chaves, progressao);
+    const pular = (ignore?.itemId && ignore.itemId === item.id)
+      ? new Set(ignore.steps || []) : null;
     // Cada DEGRAU desconta do bolso que o pagou: o Básico pode ter saído da
     // criação e a subida para Avançado do XP de progresso.
-    for (const p of cost.steps) porBolso[p.source] = (porBolso[p.source] || 0) + p.total;
+    for (const p of cost.steps) {
+      if (pular?.has(p.level)) continue;
+      porBolso[p.source] = (porBolso[p.source] || 0) + p.total;
+    }
     const topo = cost.steps[cost.steps.length - 1]?.level || "B";
     perSkill.push({
       id: item.id, name: item.name, ...cost,
@@ -401,8 +414,8 @@ export function computeXpSpent(actor) {
  * @param {Actor} actor
  * @returns {{normal:object, creation:object, race:object}}
  */
-export function xpPools(actor) {
-  const gasto = computeXpSpent(actor).porBolso;
+export function xpPools(actor, { ignore = null } = {}) {
+  const gasto = computeXpSpent(actor, { ignore }).porBolso;
   const ganho = computeXpGained(actor).gained;
   const criacao = Math.max(0, Number(CONFIG.LIGEIA?.creationXp) || 0);
   const raca = raceCreationXp(actor);
@@ -444,7 +457,13 @@ export function xpSourceOptions(actor, skillItem, { steps = null } = {}) {
   const access = collectAccessLists(actor);
   const chaves = collectKeySkills(actor);
   const progressao = collectProgressionLists(actor);
-  const bolsos = xpPools(actor);
+  // Os degraus que estão sendo cotados ainda não foram pagos — mesmo que a
+  // habilidade já esteja na ficha com o nível novo (é o caso da subida, em
+  // que a pergunta vem depois da mudança). Tirá-los da conta é o que faz a
+  // pergunta ser sobre o bolso de verdade.
+  const bolsos = xpPools(actor, {
+    ignore: steps && skillItem?.id ? { itemId: skillItem.id, steps } : null,
+  });
   const out = [];
   for (const chave of ["", "creation", "race"]) {
     const bolso = chave === "" ? bolsos.normal : bolsos[chave];

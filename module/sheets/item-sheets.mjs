@@ -8,7 +8,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          LEVEL_SEQUENCE, levelMeets, activationLevelOf,
          buildPreActivationRef, parsePreActivation, resolvePreActivation,
          REMOVE_FX_MODES, chainTargetKeys, defesasComoAlvos, resistenciasComoAlvos,
-         tiposDeCriaturaComoAlvos,
+         tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
@@ -16,6 +16,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO,
          DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
+import { GRANTABLE_TYPES, GRANTABLE_LABELS } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
 import { removeEnchantment } from "../helpers/enchant.mjs";
@@ -204,6 +205,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       removeExtraDamage: LigeiaItemSheetBase._onRemoveExtraDamage,
       removeSummon: LigeiaItemSheetBase._onRemoveSummon,
       removeTransform: LigeiaItemSheetBase._onRemoveTransform,
+      removeGrant: LigeiaItemSheetBase._onRemoveGrant,
       removeMacro: LigeiaItemSheetBase._onRemoveMacro,
       toggleMacro: LigeiaItemSheetBase._onToggleMacro,
       openMacro: LigeiaItemSheetBase._onOpenMacro,
@@ -348,6 +350,14 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           // Criaturas conjuradas: a lista é montada por drag&drop, então um
           // submit parcial não a traz. Objeto indexado → array; ausente →
           // preserva o que está no documento.
+          // Itens concedidos: a lista é montada por drag&drop, como a das
+          // criaturas — um submit parcial não a traz.
+          const gr = arr[i].grants;
+          if (gr && !Array.isArray(gr) && typeof gr === "object") {
+            arr[i].grants = indexedToArray(gr);
+          } else if (gr === undefined) {
+            arr[i].grants = foundry.utils.deepClone(cur.grants || []);
+          }
           const su = arr[i].summons;
           if (su && !Array.isArray(su) && typeof su === "object") {
             arr[i].summons = indexedToArray(su);
@@ -560,6 +570,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     // dissipação usa para alcançar só uma parte deles.
     // CONDICIONAL: as listas da circunstância que liga um efeito ou um item.
     context.durationModes = DURATION_MODES;
+    // Rótulos dos tipos que podem ser concedidos, para a etiqueta da linha.
+    context.grantableLabels = GRANTABLE_LABELS;
     context.condKinds = COND_KINDS;
     context.condOps = COND_OPS;
     context.condResources = COND_RESOURCES;
@@ -917,6 +929,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
             [WEAPON_TAG_PREFIX]: ["vazio = qualquer tipagem", "Deixe vazio para valer em qualquer arma tipada, ou escreva a tipagem (Militar, Haste, Duas Mãos...)."],
             [ITEM_TARGET_PREFIX]: ["nome do item", "Nome do item na ficha. Toda ação dele recebe este efeito."],
             "efeito:": ["nome do efeito", "Casa por trecho do nome, sem acento nem maiúscula."],
+            // O campo da linhagem só aparece nos alvos de criatura, e o
+            // prefixo é "criatura:<tipo>:" — um por tipo.
+            ...Object.fromEntries(Object.keys(CONFIG.LIGEIA?.creatureTypes || {})
+              .map((t) => [`${CREATURE_TARGET_PREFIX}${t}:`, ["raça ou herança (vazio = qualquer)", "Só vale contra quem tiver esta RAÇA ou HERANÇA — um humanoide é sempre humanoide de alguma coisa. Arraste a raça ou a herança para este campo, ou escreva o nome. Vazio vale para o tipo inteiro."]])),
             [EMANATION_TARGET_PREFIX]: ["ação que a aura dispara", "Nome da ação que a aura refaz a cada turno em quem estiver dentro — \"Item — Ação\" ou só a ação. Vazio = a aura é só o círculo no mapa. O VALOR do efeito é o raio, em metros."],
           };
           const [hint, title] = dicas[pref] || ["", ""];
@@ -997,6 +1013,15 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         callbacks: { drop: this._onDropTransform.bind(this) },
       });
       ddTransform.bind(root);
+
+      // ----- Drag & drop de ITEM sobre a concessão das ações -----
+      const ddGrant = new DragDropCls({
+        dragSelector: null,
+        dropSelector: ".lig-grant-drop",
+        permissions: { drop: () => this.isEditable },
+        callbacks: { drop: this._onDropGrant.bind(this) },
+      });
+      ddGrant.bind(root);
     }
 
     // ----- Preservação de scroll -----
@@ -1150,7 +1175,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       targetMode: "target", includeSelf: false, defenseAttr: "esquiva", defenseAttr2: "",
       damage: "", damageType: "", damageResource: "hp", scalingDamage: false, extraDamage: [],
       skipRollDialog: true,
-      appliesEffects: [], summons: [], transforms: [], range: 0, area: 0, costMp: 0, costHp: 0, costHeroic: 0,
+      appliesEffects: [], summons: [], transforms: [], grants: [], range: 0, area: 0, costMp: 0, costHp: 0, costHeroic: 0,
       persistArea: false, persistRounds: 1, persistAffectsSelf: false,
       persistRerollAttack: false, persistTrigger: "both",
       animFile: "", animPlacement: "target", animScale: 1, animEnabled: true, animAttach: false,
@@ -1389,6 +1414,60 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     actions[ai].transforms = lista;
     await this._replaceActions(actions);
     ui.notifications?.info(`Esta ação pode transformar em ${ficha.name}.`);
+  }
+
+  /**
+   * Recebe um ITEM arrastado para a concessão de uma ação: a habilidade, o
+   * traço, o equipamento ou a magia que ela põe na ficha de quem atingir.
+   */
+  async _onDropGrant(event) {
+    let data;
+    try { data = JSON.parse(event.dataTransfer.getData("text/plain")); }
+    catch (e) { return; }
+    if (data?.type !== "Item") {
+      ui.notifications?.warn("Arraste uma habilidade, um traço, um equipamento ou uma magia.");
+      return;
+    }
+    const zone = event.target?.closest?.(".lig-grant-drop");
+    const ai = Number(zone?.dataset?.actionIndex);
+    if (!Number.isInteger(ai)) return;
+
+    let item;
+    try { item = await Item.implementation.fromDropData(data); }
+    catch (e) { item = null; }
+    if (!item) {
+      ui.notifications?.warn("Não foi possível ler o item arrastado.");
+      return;
+    }
+    if (!GRANTABLE_TYPES.includes(item.type)) {
+      ui.notifications?.warn(`"${item.name}" é do tipo "${item.type}" e não pode ser concedido.`);
+      return;
+    }
+
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    if (!actions[ai]) return;
+    const lista = Array.isArray(actions[ai].grants) ? actions[ai].grants : [];
+    if (lista.some((g) => g?.itemUuid === item.uuid)) {
+      ui.notifications?.info(`${item.name} já é concedido por esta ação.`);
+      return;
+    }
+    lista.push({
+      itemUuid: item.uuid, itemName: item.name, itemType: item.type,
+      img: item.img || "", enabled: true, permanent: false,
+    });
+    actions[ai].grants = lista;
+    await this._replaceActions(actions);
+    ui.notifications?.info(`Esta ação concede ${item.name}.`);
+  }
+
+  static async _onRemoveGrant(event, target) {
+    const ai = Number(target.dataset.actionIndex);
+    const gi = Number(target.dataset.index);
+    if (!Number.isInteger(ai) || !Number.isInteger(gi)) return;
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    if (!actions[ai]?.grants) return;
+    actions[ai].grants.splice(gi, 1);
+    await this._replaceActions(actions);
   }
 
   /* ---- Macro vinculada à ação ---- */

@@ -151,6 +151,14 @@ export function activatableFields() {
     // NÍVEL ESCOLHIDO PARA ESTA ATIVAÇÃO (B/A/E). Vazio = usa o adquirido.
     // Nunca passa do adquirido; ver activationLevelOf em helpers/effects.mjs.
     activeLevel: new fields.StringField({ blank: true, initial: "" }),
+    // CONCEDIDO: este item foi posto na ficha por um efeito, não comprado.
+    // Uma habilidade concedida não cobra XP de quem a recebeu, e some junto
+    // do efeito que a trouxe — a menos que tenha vindo como permanente.
+    granted: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      source: new fields.StringField({ blank: true, initial: "" }),
+      permanent: new fields.BooleanField({ initial: false }),
+    }),
     // TRAVA DE ENCANTAMENTO: marcada, o item não aparece na lista de escolha
     // de "encantar um item". Desmarcada por padrão — todo item encantável
     // entra na lista até alguém decidir o contrário.
@@ -701,6 +709,24 @@ export function actionEntryField() {
     // Duração da transformação: modo e quantidade (0 rodadas, cena ou
     // permanente = até ser desfeita à mão, apagando o efeito na ficha nova).
     transformDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+    // ITENS CONCEDIDOS: habilidades, traços, equipamentos ou magias que esta
+    // ação PÕE na ficha de quem ela atinge. Arrastados para a ação, como as
+    // criaturas da conjuração e as formas da transformação.
+    //
+    // Cada um é permanente — fica na ficha — ou LIGADO AO EFEITO: entra com
+    // o efeito e sai com ele, por qualquer caminho que o tire.
+    grants: new fields.ArrayField(
+      new fields.SchemaField({
+        enabled: new fields.BooleanField({ initial: true }),
+        itemUuid: new fields.StringField({ blank: true, initial: "" }),
+        itemName: new fields.StringField({ blank: true, initial: "" }),
+        itemType: new fields.StringField({ blank: true, initial: "" }),
+        img: new fields.StringField({ blank: true, initial: "" }),
+        // Marcado, o item fica na ficha depois que o efeito passa.
+        permanent: new fields.BooleanField({ initial: false }),
+      }),
+      { initial: [] },
+    ),
     transformRounds: new fields.StringField({ blank: true, initial: "0" }),
     // Leva os PV atuais para a forma nova, em vez de entrar com a vida
     // cheia da criatura.

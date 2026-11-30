@@ -37,8 +37,9 @@ import { playActionAnimation } from "./integrations.mjs";
 import { executeActionMovement } from "./movement.mjs";
 import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
+import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET } from "./effects.mjs";
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, splitCreatureTarget } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
 import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment } from "./enchant.mjs";
@@ -431,13 +432,12 @@ export function creatureTypeMods(actor, alvos) {
   const lista = (Array.isArray(alvos) ? alvos : [alvos]).filter(Boolean);
   if (!lista.length) return vazio;
 
-  // Os tipos presentes no outro lado. Um só tipo = todos são dele.
-  const tipos = new Set(lista.map((a) => creatureTypeOf(a)));
-  const chaves = [CREATURE_ANY_TARGET];
-  if (tipos.size === 1) chaves.push([...tipos][0]);
-
+  // Cada balde vale quando TODO o outro lado casa com a chave dele — o
+  // tipo e, se a chave exigir, a raça ou a herança. O balde "criatura"
+  // (qualquer tipo) vale sempre que houver alguém do outro lado.
   const out = { ...vazio, tipos: [] };
-  for (const chave of chaves) {
+  for (const chave of Object.keys(mapa)) {
+    if (chave !== CREATURE_ANY_TARGET && !lista.every((a) => creatureMatchesKey(a, chave))) continue;
     const m = mapa[chave];
     if (!m) continue;
     out.bonus += m.bonus || 0;
@@ -897,6 +897,9 @@ export async function applyConditionsToActor(actor, ids = []) {
  * falhou (ou se não houve defesa, em self/auto).
  */
 async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null }) {
+  // Os efeitos que esta ação acabou de aplicar neste alvo, pelo fxId. Os
+  // itens concedidos se penduram no último deles.
+  const fxIdsNovos = [];
   let dmgText = "";
 
   const hasExtra = Array.isArray(extraDamageRolls) && extraDamageRolls.length > 0;
@@ -1150,6 +1153,9 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
   if (acertou && fxList.length) {
     if (canAffectActor(tActor)) {
       const cur = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
+      // Os efeitos que ESTA ação acabou de pôr neste alvo. É a eles que os
+      // itens concedidos se penduram — e não a um que já estava lá.
+      fxIdsNovos.length = 0;
       const encantados = [];
       const conds = foundry.utils.deepClone(tActor.system?.conditions || []);
       const condsBefore = conds.length;
@@ -1233,6 +1239,8 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         // mês/ano contam no relógio do mundo, cena e permanente não contam.
         const dur = durationFrom(ae.durationMode, resolveEffectValue(ae.durationRounds, caster));
         const condLabel = CONFIG.LIGEIA?.conditions?.[condId]?.label || condId;
+        const fxIdNovo = foundry.utils.randomID();
+        fxIdsNovos.push(fxIdNovo);
         cur.push({
           label: ae.label || (isCondition ? condLabel : "Efeito"),
           icon: isCondition ? (CONFIG.LIGEIA?.conditions?.[condId]?.icon || "icons/svg/aura.svg") : "icons/svg/aura.svg",
@@ -1256,7 +1264,10 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
             // Modo "refazer a cada rodada": guarda o atacante e o atributo do
             // ataque para re-rolar a CD por rodada (rolagem resistida fresca).
             reroll: !!ae.resistReroll,
-            attackerUuid: ae.resistReroll ? (caster?.uuid || "") : "",
+            // Guardado SEMPRE, não só no modo "refazer": é por ele que a
+            // rolagem para se livrar do efeito sabe de que CRIATURA ele
+            // veio, e aplica o bônus contra aquele tipo.
+            attackerUuid: caster?.uuid || "",
             attackerAttr: ae.resistReroll ? (action.rollAttr || "forca") : "",
             attackerMelee: !!action.isMelee,
           },
@@ -1266,7 +1277,7 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           // Sobrevida VINCULADA (barreira): o efeito e a sobrevida vivem e
           // morrem juntos (ciclo de vida em helpers/barrier.mjs).
           tempHp: resolveEffectValue(ae.grantTempHp, caster),
-          fxId: foundry.utils.randomID(),
+          fxId: fxIdNovo,
           // Efeito visual persistente enquanto durar (herdado da ação).
           fxFile: ae.fxFile || "",
           fxScale: ae.fxScale || "1",
@@ -1331,6 +1342,51 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
   // TRANSFORMAÇÃO: o alvo atingido vira a criatura escolhida. A ficha e o
   // token trocam, e o caminho de volta fica guardado no efeito que nasce na
   // forma nova — apagá-lo desfaz tudo.
+  // ITENS CONCEDIDOS: a ação põe habilidades, traços, equipamentos ou
+  // magias na ficha de quem atingiu. Os permanentes ficam; os demais ficam
+  // presos ao efeito que acabou de nascer — e saem com ele.
+  let grText = "";
+  const cardapioGr = acertou ? cardapioDeConcessao(action) : [];
+  if (cardapioGr.length) {
+    const { criados, avisos } = await concederItens(tActor, cardapioGr, {
+      source: caster?.name || item?.name || "",
+    });
+    if (criados.length) {
+      const presos = criados.filter((c) => !c.permanent).map((c) => c.id);
+      const nomesPresos = criados.filter((c) => !c.permanent).map((c) => c.name);
+      // Pendura os não-permanentes no efeito que esta ação aplicou. Sem
+      // efeito nenhum, nasce um para segurá-los: é preciso haver o que
+      // apagar para o empréstimo acabar.
+      if (presos.length) {
+        const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
+        const doisUltimos = lista.filter((ae) => ae.fxId && fxIdsNovos.includes(ae.fxId));
+        const dono = doisUltimos[doisUltimos.length - 1];
+        if (dono) {
+          dono.granted = { itemIds: presos, labels: nomesPresos };
+        } else {
+          lista.push({
+            fxId: foundry.utils.randomID(),
+            label: `Concedido: ${nomesPresos.join(", ")}`,
+            source: caster?.name || item?.name || "",
+            disabled: false,
+            effects: [],
+            duration: { rounds: "0", remaining: 0, mode: "scene", until: null },
+            granted: { itemIds: presos, labels: nomesPresos },
+          });
+        }
+        await updateActorAsGM(tActor, { "system.appliedEffects": lista });
+      }
+      const perm = criados.filter((c) => c.permanent).map((c) => c.name);
+      const partes = [];
+      if (nomesPresos.length) partes.push(`<strong>${nomesPresos.join(", ")}</strong> enquanto o efeito durar`);
+      if (perm.length) partes.push(`<strong>${perm.join(", ")}</strong> para ficar`);
+      grText = `<div class="lig-atk-fx">Recebeu ${partes.join(" · ")}</div>`;
+    }
+    if (avisos.length) {
+      grText += `<div class="lig-atk-fx muted">Não concedeu: ${avisos.join("; ")}.</div>`;
+    }
+  }
+
   let trText = "";
   if (acertou && formaEscolhida) {
     const res = await transformarAlvo({ alvo: tActor, forma: formaEscolhida, action, caster });
@@ -1339,7 +1395,7 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       : `<div class="lig-atk-fx muted">Não transformou: ${res.erro}.</div>`;
   }
 
-  return dmgText + healText + remText + fxText + trText;
+  return dmgText + healText + remText + fxText + grText + trText;
 }
 
 /* ======================================================================== */
@@ -2491,9 +2547,13 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         // quando o atacante tem a percepção correspondente.
         const cover = coverDefenseDice(tActor, actor);
         const defCatMods = categoryMods(tActor, defCats);
+        // TIPO DE CRIATURA de QUEM ATACA: o bônus contra mortos-vivos vale
+        // tanto para acertá-los quanto para se defender deles. Aqui o alvo
+        // é quem rola, e o tipo que importa é o do atacante.
+        const defTipoM = creatureTypeMods(tActor, [actor]);
         const defImpBase =
           def.dice + defCond.defDice + cover.dice +
-          defCatMods.dice + defAttrCondDice;
+          defCatMods.dice + defAttrCondDice + defTipoM.dice + defTipoM.rollDice;
         // ---- Caixa de rolagem da DEFESA ----
         // Abre para quem CONTROLA o alvo (jogador dono; Mestre se for NPC),
         // a menos que esse personagem esteja com "sem caixa" marcado. Não
@@ -2520,12 +2580,12 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
           attribute: def.base,
           improvement: defImp,
           baseDice: defBaseDice,
-          bonus: def.penalty + (def.rollBonus || 0) + defDlgBonus + defCatMods.bonus,
+          bonus: def.penalty + (def.rollBonus || 0) + defDlgBonus + defCatMods.bonus + defTipoM.bonus,
           difficulty: atkTotal,
-          reroll1: defRr.reroll1,
-          reroll6: defRr.reroll6,
-          critBonus: defCrit.critBonus,
-          failBonus: defCrit.failBonus,
+          reroll1: (() => { const v = mergeReroll(defRr.reroll1, defTipoM.reroll1); return v === Infinity ? "all" : v; })(),
+          reroll6: (() => { const v = mergeReroll(defRr.reroll6, defTipoM.reroll6); return v === Infinity ? "all" : v; })(),
+          critBonus: defCrit.critBonus + defTipoM.critBonus,
+          failBonus: defCrit.failBonus + defTipoM.failBonus,
         });
         defRolls.push(defRoll.roll);
         defTotal = defRoll.total;

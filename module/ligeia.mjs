@@ -33,6 +33,7 @@ import { registerBarrierHooks } from "./helpers/barrier.mjs";
 import { applyTempHpToActor } from "./helpers/dice.mjs";
 import { activeEffectsOf, resolveEffectValue, autoActivationChanges } from "./helpers/effects.mjs";
 import { levelForXp, xpSourceOptions, XP_SOURCES, LEVEL_STEPS, LEVEL_LABELS } from "./helpers/xp.mjs";
+import { snapshotGrantLinks, syncGrantLinks } from "./helpers/grant.mjs";
 import {
   HabilidadeSheet,
   ComplicacaoSheet,
@@ -960,6 +961,8 @@ Hooks.on("preUpdateActor", function (actor, changes, options) {
   options.ligeiaSustainAntes = snapshotSustainLinks(actor);
   // TRANSFORMAÇÃO: o mesmo retrato, para saber quando a forma acabou.
   options.ligeiaTransformAntes = snapshotTransformLinks(actor);
+  // CONCESSÕES: o mesmo retrato, para saber quais itens emprestados voltam.
+  options.ligeiaGrantAntes = snapshotGrantLinks(actor);
   options.ligeiaFxAntes = (actor.system?.appliedEffects || []).map((ae) => ({
     fxId: ae.fxId,
     fxFile: ae.fxFile,
@@ -989,6 +992,12 @@ Hooks.on("updateActor", async function (actor, changes, options, userId) {
     const voltaram = await syncTransformLinks(actor, options.ligeiaTransformAntes);
     if (voltaram.length) {
       ui.notifications?.info(`Transformação desfeita: ${voltaram.join(", ")} voltou ao normal.`);
+    }
+    // O efeito que EMPRESTAVA itens saiu: eles voltam com ele. Os
+    // concedidos como permanentes ficam, porque nunca estiveram presos.
+    const devolvidos = await syncGrantLinks(actor, options.ligeiaGrantAntes);
+    if (devolvidos.length) {
+      ui.notifications?.info(`Saiu junto com o efeito: ${devolvidos.join(", ")}.`);
     }
   }
   if (!Array.isArray(options.ligeiaFxAntes)) return;

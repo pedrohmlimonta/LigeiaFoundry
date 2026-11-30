@@ -913,6 +913,22 @@ label.lig-bars-players {
 }
 
 /* BOLSA: as quatro peças no topo dos equipamentos. */
+/* Zona de arraste dos itens concedidos (mesmo molde da conjuração). */
+.lig-grant-drop {
+  margin-top: 0.3rem;
+  padding: 0.5rem;
+  border: 1px dashed var(--lig-border);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--lig-ink-soft);
+}
+
+.lig-grant-drop:hover {
+  border-color: var(--lig-accent, #c8a24a);
+  color: var(--lig-accent, #c8a24a);
+}
+
 .lig-purse {
   display: flex;
   align-items: flex-end;

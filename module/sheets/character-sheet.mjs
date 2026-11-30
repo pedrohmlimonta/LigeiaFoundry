@@ -14,7 +14,7 @@ import { performRest, performMedicalCare, DEATH_HP } from "../helpers/wounds.mjs
 import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PREFIX, tipagensComoAlvos,
          activationLevelChoices, activationLevelOf, LEVELED_TYPES,
          chainTargetKeys, actionShowsInSheet, defesasComoAlvos, resistenciasComoAlvos,
-         tiposDeCriaturaComoAlvos,
+         tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
@@ -427,6 +427,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
             [WEAPON_TAG_PREFIX]: ["vazio = qualquer tipagem", "Vazio vale para qualquer arma tipada; escreva a tipagem para restringir."],
             [ITEM_TARGET_PREFIX]: ["nome do item", "Nome do item na ficha. Toda ação dele recebe este efeito."],
             "efeito:": ["nome do efeito", "Casa por trecho do nome, sem acento nem maiúscula."],
+            // O campo da linhagem só aparece nos alvos de criatura, e o
+            // prefixo é "criatura:<tipo>:" — um por tipo.
+            ...Object.fromEntries(Object.keys(CONFIG.LIGEIA?.creatureTypes || {})
+              .map((t) => [`${CREATURE_TARGET_PREFIX}${t}:`, ["raça ou herança (vazio = qualquer)", "Só vale contra quem tiver esta RAÇA ou HERANÇA — um humanoide é sempre humanoide de alguma coisa. Arraste a raça ou a herança para este campo, ou escreva o nome. Vazio vale para o tipo inteiro."]])),
             [EMANATION_TARGET_PREFIX]: ["ação que a aura dispara", "Nome da ação que a aura refaz a cada turno em quem estiver dentro — \"Item — Ação\" ou só a ação. Vazio = a aura é só o círculo no mapa. O VALOR do efeito é o raio, em metros."],
           };
           const [hint, title] = dicas[pref] || ["", ""];

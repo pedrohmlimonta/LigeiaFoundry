@@ -11,7 +11,7 @@
  * rolagens/remoções duplicadas em mesa com vários jogadores.
  */
 
-import { rollLigeia, resolveAttr, rerollFor, critFor, applyHealingToActor, applyDamageToActor, attackCategories, categoryMods, mergeReroll, hasAutoCrit } from "./dice.mjs";
+import { rollLigeia, resolveAttr, rerollFor, critFor, applyHealingToActor, applyDamageToActor, attackCategories, categoryMods, mergeReroll, hasAutoCrit, creatureTypeMods } from "./dice.mjs";
 import { processWoundRollAtTurnStart } from "./wounds.mjs";
 import { resolveEffectValue, resistMods, durationExpired } from "./effects.mjs";
 import { privateResource } from "./chat-privacy.mjs";
@@ -79,19 +79,28 @@ async function rollEndForEffect(actor, ae) {
   // Bônus para RESISTIR à condição que este efeito aplica: "+2 para se
   // livrar do que cega". Só vale se o efeito marca alguma condição.
   const res = resistMods(actor, ae.conditionId || "");
+  // TIPO DE CRIATURA de quem aplicou o efeito: o bônus contra mortos-vivos
+  // vale também para se livrar do que um morto-vivo lançou.
+  let quemAplicou = null;
+  if (ae.endRoll?.attackerUuid) {
+    try { quemAplicou = await fromUuid(ae.endRoll.attackerUuid); } catch (e) { quemAplicou = null; }
+    if (quemAplicou?.actor) quemAplicou = quemAplicou.actor;
+  }
+  const resTipo = creatureTypeMods(actor, quemAplicou ? [quemAplicou] : []);
   const resNote = (res.bonus || res.dice || res.rollDice)
     ? ` <span class="lig-dc-note">(resistência${res.bonus ? ` ${res.bonus > 0 ? "+" : ""}${res.bonus}` : ""}${(res.dice + res.rollDice) ? ` ${res.dice + res.rollDice > 0 ? "+" : ""}${res.dice + res.rollDice}D` : ""})</span>`
     : "";
 
   const result = await rollLigeia({
     attribute: r.value,
-    improvement: r.dice + rDados + (rm.all?.dice || 0) + res.dice + res.rollDice,
-    bonus: (rm.all?.bonus || 0) + rBonus + res.bonus,
+    improvement: r.dice + rDados + (rm.all?.dice || 0) + res.dice + res.rollDice
+      + resTipo.dice + resTipo.rollDice,
+    bonus: (rm.all?.bonus || 0) + rBonus + res.bonus + resTipo.bonus,
     difficulty: dc,
-    reroll1: mergeReroll(rr.reroll1, res.reroll1),
-    reroll6: mergeReroll(rr.reroll6, res.reroll6),
-    critBonus: cr.critBonus + res.critBonus,
-    failBonus: cr.failBonus + res.failBonus,
+    reroll1: (() => { const v = mergeReroll(mergeReroll(rr.reroll1, res.reroll1), resTipo.reroll1); return v === Infinity ? "all" : v; })(),
+    reroll6: (() => { const v = mergeReroll(mergeReroll(rr.reroll6, res.reroll6), resTipo.reroll6); return v === Infinity ? "all" : v; })(),
+    critBonus: cr.critBonus + res.critBonus + resTipo.critBonus,
+    failBonus: cr.failBonus + res.failBonus + resTipo.failBonus,
     // Um efeito pode garantir o crítico também aqui.
     forceCrit: hasAutoCrit(actor, attrKey),
   });

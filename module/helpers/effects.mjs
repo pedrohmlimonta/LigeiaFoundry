@@ -229,9 +229,20 @@ export function creatureTypeOf(actor) {
   return t || "humanoide";
 }
 
-/** O rótulo de um tipo de criatura ("morto_vivo" → "Morto-Vivo"). */
+/**
+ * O rótulo de um tipo de criatura ("morto_vivo" → "Morto-Vivo").
+ *
+ * Aceita também a chave com linhagem ("humanoide:elfo" → "Humanoide (elfo)"),
+ * que é o que o cartão da rolagem mostra.
+ */
 export function creatureTypeLabel(id) {
-  return CONFIG?.LIGEIA?.creatureTypes?.[id] || id || "";
+  const bruto = String(id || "");
+  const corte = bruto.indexOf(":");
+  if (corte < 0) return CONFIG?.LIGEIA?.creatureTypes?.[bruto] || bruto;
+  const tipo = bruto.slice(0, corte);
+  const linhagem = bruto.slice(corte + 1).replace(/_/g, " ");
+  const nome = CONFIG?.LIGEIA?.creatureTypes?.[tipo] || tipo;
+  return linhagem ? `${nome} (${linhagem})` : nome;
 }
 
 /**
@@ -246,9 +257,77 @@ export function creatureTypeLabel(id) {
 export function tiposDeCriaturaComoAlvos() {
   const out = { [CREATURE_ANY_TARGET]: "Criatura (qualquer tipo)" };
   for (const [id, label] of Object.entries(CONFIG?.LIGEIA?.creatureTypes || {})) {
-    out[`${CREATURE_TARGET_PREFIX}${id}`] = `Criatura — ${label}`;
+    // Com os dois-pontos no fim: o alvo aceita um ARGUMENTO ao lado — a
+    // raça ou a herança — e o campo de texto aparece por causa dele
+    // (ver targetArgPrefix). Vazio vale para o tipo inteiro.
+    out[`${CREATURE_TARGET_PREFIX}${id}:`] = `Criatura — ${label}`;
   }
   return out;
+}
+
+/**
+ * Um alvo "criatura:…" desmontado: o tipo e, se houver, a raça ou herança
+ * exigida. Aceita as duas grafias — "criatura:humanoide" das primeiras
+ * versões e "criatura:humanoide:" de hoje, que são a mesma coisa.
+ *
+ * @param {string} alvo
+ * @returns {{tipo:string, exige:string}}
+ */
+export function splitCreatureTarget(alvo) {
+  const t = String(alvo || "");
+  if (t === CREATURE_ANY_TARGET) return { tipo: CREATURE_ANY_TARGET, exige: "" };
+  if (!t.startsWith(CREATURE_TARGET_PREFIX)) return { tipo: "", exige: "" };
+  const resto = t.slice(CREATURE_TARGET_PREFIX.length);
+  const corte = resto.indexOf(":");
+  if (corte < 0) return { tipo: resto, exige: "" };
+  return { tipo: resto.slice(0, corte), exige: resto.slice(corte + 1).trim() };
+}
+
+/** A chave do balde de modificadores: "humanoide" ou "humanoide:elfo". */
+export function creatureModKey(alvo) {
+  const { tipo, exige } = splitCreatureTarget(alvo);
+  if (!tipo) return "";
+  return exige ? `${tipo}:${normalizeKey(exige)}` : tipo;
+}
+
+/**
+ * Esta ficha é desta raça ou desta herança?
+ *
+ * Um humanoide é sempre humanoide de ALGUMA coisa, e um efeito pode mirar
+ * essa coisa: "contra elfos", "contra celestiais". A comparação é por nome
+ * normalizado, e vale tanto para a raça quanto para a herança — celestial
+ * costuma ser herança, élfico costuma ser raça, e o efeito não precisa
+ * saber qual dos dois.
+ *
+ * @param {Actor} actor
+ * @param {string} nome  o nome procurado (já normalizado ou não)
+ * @returns {boolean}
+ */
+export function hasLineage(actor, nome) {
+  const procurado = normalizeKey(nome);
+  if (!procurado) return true; // sem exigência, qualquer linhagem serve
+  for (const item of actor?.items || []) {
+    if (item.type !== "raca" && item.type !== "heranca") continue;
+    if (normalizeKey(item.name) === procurado) return true;
+  }
+  return false;
+}
+
+/**
+ * Esta ficha casa com a chave de um balde de criatura?
+ *
+ * @param {Actor} actor
+ * @param {string} chave  "criatura" (qualquer), "humanoide" ou "humanoide:elfo"
+ * @returns {boolean}
+ */
+export function creatureMatchesKey(actor, chave) {
+  if (!chave) return false;
+  if (chave === CREATURE_ANY_TARGET) return true;
+  const corte = String(chave).indexOf(":");
+  const tipo = corte < 0 ? chave : chave.slice(0, corte);
+  const exige = corte < 0 ? "" : chave.slice(corte + 1);
+  if (creatureTypeOf(actor) !== tipo) return false;
+  return hasLineage(actor, exige);
 }
 
 /**
@@ -736,8 +815,9 @@ function applyEffectToMods(mods, effect, actor) {
   // o dano criatura por criatura. Valor negativo é penalidade: "-1 contra
   // fadas" se escreve com valor -1, como em qualquer outro alvo.
   if (t === CREATURE_ANY_TARGET || t.startsWith(CREATURE_TARGET_PREFIX)) {
-    const tipo = t === CREATURE_ANY_TARGET
-      ? CREATURE_ANY_TARGET : t.slice(CREATURE_TARGET_PREFIX.length);
+    // A chave guarda o tipo e, quando houver, a raça ou herança exigida:
+    // "morto_vivo" ou "humanoide:elfo".
+    const tipo = t === CREATURE_ANY_TARGET ? CREATURE_ANY_TARGET : creatureModKey(t);
     if (!tipo) return;
     const alvo = (mods.creature[tipo] ||= {
       bonus: 0, dice: 0, rollDice: 0, reroll1: 0, reroll6: 0, critBonus: 0, failBonus: 0, damage: 0,
@@ -1003,6 +1083,14 @@ export const TARGET_ARG_PREFIXES = [ITEM_TARGET_PREFIX, WEAPON_TAG_PREFIX, "efei
 /** O alvo pede um texto para completar? Devolve o prefixo, ou "". */
 export function targetArgPrefix(alvo) {
   const t = String(alvo || "");
+  // CRIATURA: o tipo já vem escolhido no seletor, e o argumento — a raça ou
+  // a herança — vem depois dele: "criatura:humanoide:elfo". O prefixo é,
+  // portanto, "criatura:<tipo>:". O alvo "criatura" puro (qualquer tipo)
+  // não pede argumento nenhum.
+  if (t !== CREATURE_ANY_TARGET && t.startsWith(CREATURE_TARGET_PREFIX)) {
+    const { tipo } = splitCreatureTarget(t);
+    return tipo ? `${CREATURE_TARGET_PREFIX}${tipo}:` : "";
+  }
   // O mais longo primeiro, para "item:" não engolir um prefixo maior.
   const achado = [...new Set(TARGET_ARG_PREFIXES)]
     .sort((a, b) => b.length - a.length)

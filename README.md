@@ -148,6 +148,19 @@ foi solto, a ação faltou) ou quando ela **morre**; morrendo uma de três, as
 outras duas continuam e o vínculo encolhe. Desmarcando "ficha própria", o
 token é avulso e nenhuma ficha é criada.
 
+### Conceder itens
+Uma ação pode **pôr itens na ficha de quem atinge**: habilidades, traços,
+equipamentos ou magias, arrastados para a ação como as criaturas da
+conjuração e as formas da transformação. Quem for atingido recebe uma
+**cópia**.
+
+Cada item é de um de dois tipos. **Permanente** entra na ficha e fica.
+Sem isso, ele é **preso ao efeito** que a ação aplica e **sai junto com
+ele** — pelo ✕, pela duração acabando, por uma dissipação. Se a ação não
+aplica efeito nenhum, nasce um só para segurá-los, de modo que sempre haja o
+que apagar para o empréstimo acabar. Uma habilidade concedida **não cobra
+XP** de quem a recebeu: ela não foi comprada, foi emprestada.
+
 ### Transformação
 Arraste para a ação as fichas em que ela pode transformar o alvo — é um
 cardápio, como o da conjuração. Ao executar, você escolhe numa caixa **em
@@ -254,13 +267,12 @@ mas custa o dobro quando pago com o XP de criação. A mesma habilidade,
 comprada mais tarde com XP normal, custa o preço de sempre.
 
 **Subir de nível é uma compra.** Do Básico para o Avançado, e do Avançado
-para o Épico: custa a **diferença** entre os dois níveis, e essa diferença
-sai de um bolso escolhido na hora, pela mesma caixa do arraste. Cada degrau
-guarda o seu bolso, então o Básico pago na criação e a subida paga com XP de
-progresso seguem cada um a sua regra — o que importa nas habilidades de
-progressão, que dobram na criação e não dobram depois. Com todos os degraus
-no mesmo bolso, a soma dá exatamente o preço do nível adquirido, que é como
-o sistema sempre contou.
+para o Épico: custa o preço **cheio** daquele nível, e sai de um bolso
+escolhido na hora, pela mesma caixa do arraste. Os níveis **somam**: uma
+habilidade que custa 10 no Básico e 30 no Avançado custa 30 para subir, e 40
+no total. Cada degrau guarda o seu bolso, então o Básico pago na criação e a
+subida paga com XP de progresso seguem cada um a sua regra — o que importa
+nas habilidades de progressão, que dobram na criação e não dobram depois.
 
 **Descer de nível devolve.** Voltar do Épico para o Avançado, ou do Avançado
 para o Básico, devolve **exatamente** o que aquele degrau custou, **ao mesmo
@@ -296,6 +308,16 @@ tipo)") aparece nos mesmos seletores de alvo, nos três lugares de efeito:
 efeito do item, efeito que a ação aplica e efeito ativo na ficha.
 Penalidade é o mesmo campo com valor negativo: −1 contra fadas se escreve
 com valor −1.
+
+O bônus vale nos dois sentidos: para **acertar** aquele tipo e para **se
+defender** dele. Esquivar, bloquear ou resistir a um efeito de um
+morto-vivo recebe o mesmo "+2 contra mortos-vivos" que atacá-lo recebe.
+
+**Humanoide de quê.** Todo alvo de criatura aceita, ao lado, uma **raça ou
+herança**: "Criatura — Humanoide" com *elfo* escrito ao lado só vale contra
+humanoides élficos, e *celestial* funciona igual, venha de raça ou de
+herança. Vazio vale para o tipo inteiro, e os dois somam — um efeito contra
+humanoides e outro contra elfos rendem os dois contra um elfo.
 
 O **dano** conta criatura por criatura — "+2 contra mortos-vivos" rende os
 +2 em cada morto-vivo atingido e nada nos outros. A **rolagem** é uma só
