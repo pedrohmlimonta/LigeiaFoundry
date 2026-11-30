@@ -1352,34 +1352,73 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       source: caster?.name || item?.name || "",
     });
     if (criados.length) {
-      const presos = criados.filter((c) => !c.permanent).map((c) => c.id);
-      const nomesPresos = criados.filter((c) => !c.permanent).map((c) => c.name);
-      // Pendura os não-permanentes no efeito que esta ação aplicou. Sem
-      // efeito nenhum, nasce um para segurá-los: é preciso haver o que
-      // apagar para o empréstimo acabar.
-      if (presos.length) {
-        const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
-        const doisUltimos = lista.filter((ae) => ae.fxId && fxIdsNovos.includes(ae.fxId));
-        const dono = doisUltimos[doisUltimos.length - 1];
-        if (dono) {
-          dono.granted = { itemIds: presos, labels: nomesPresos };
-        } else {
-          lista.push({
-            fxId: foundry.utils.randomID(),
-            label: `Concedido: ${nomesPresos.join(", ")}`,
-            source: caster?.name || item?.name || "",
-            disabled: false,
-            effects: [],
-            duration: { rounds: "0", remaining: 0, mode: "scene", until: null },
-            granted: { itemIds: presos, labels: nomesPresos },
-          });
-        }
-        await updateActorAsGM(tActor, { "system.appliedEffects": lista });
-      }
-      const perm = criados.filter((c) => c.permanent).map((c) => c.name);
+      const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
+      let mexeu = false;
       const partes = [];
-      if (nomesPresos.length) partes.push(`<strong>${nomesPresos.join(", ")}</strong> enquanto o efeito durar`);
-      if (perm.length) partes.push(`<strong>${perm.join(", ")}</strong> para ficar`);
+
+      // CADA ITEM DURA O QUE FOI ESCOLHIDO PARA ELE. São três caminhos:
+      //  - permanente: fica na ficha, sem nada a segurá-lo;
+      //  - "enquanto o efeito durar": pendura-se no efeito que esta ação
+      //    acabou de aplicar (ou num efeito novo, se ela não aplica nenhum);
+      //  - uma duração própria: ganha um efeito só dele, com aquela
+      //    duração, que a contagem por rodada e o relógio do mundo expiram
+      //    como qualquer outro — e aí o item sai junto.
+      const novoVinculo = (ids, nomes, prazo, rotulo) => {
+        lista.push({
+          fxId: foundry.utils.randomID(),
+          label: rotulo,
+          source: caster?.name || item?.name || "",
+          disabled: false,
+          // Um efeito-marcador: não modifica nada, só diz o que é e segura
+          // os itens. É o que faz a ficha mostrar "Item aplicado".
+          effects: [{ type: "granted", target: "all", value: 0, enabled: true }],
+          duration: {
+            rounds: String(prazo.rounds), remaining: prazo.rounds,
+            mode: prazo.mode, until: prazo.until,
+          },
+          granted: { itemIds: ids, labels: nomes },
+        });
+        mexeu = true;
+      };
+
+      const permanentes = criados.filter((c) => c.modo === "permanent");
+      const noEfeito = criados.filter((c) => c.modo === "effect");
+      const porPrazo = criados.filter((c) => c.modo !== "permanent" && c.modo !== "effect");
+
+      if (noEfeito.length) {
+        const ids = noEfeito.map((c) => c.id);
+        const nomes = noEfeito.map((c) => c.name);
+        const meus = lista.filter((ae) => ae.fxId && fxIdsNovos.includes(ae.fxId));
+        const dono = meus[meus.length - 1];
+        if (dono) {
+          dono.granted = { itemIds: ids, labels: nomes };
+          mexeu = true;
+        } else {
+          novoVinculo(ids, nomes, { rounds: 0, mode: "scene", until: null },
+            `Item aplicado: ${nomes.join(", ")}`);
+        }
+        partes.push(`<strong>${nomes.join(", ")}</strong> enquanto o efeito durar`);
+      }
+
+      // Itens com a MESMA duração entram num vínculo só.
+      const grupos = new Map();
+      for (const c of porPrazo) {
+        const chave = `${c.modo}|${c.quantidade}`;
+        if (!grupos.has(chave)) grupos.set(chave, []);
+        grupos.get(chave).push(c);
+      }
+      for (const [, itens] of grupos) {
+        const prazo = durationFrom(itens[0].modo, resolveEffectValue(itens[0].quantidade, caster));
+        const nomes = itens.map((c) => c.name);
+        novoVinculo(itens.map((c) => c.id), nomes, prazo,
+          `Item aplicado: ${nomes.join(", ")}`);
+        partes.push(`<strong>${nomes.join(", ")}</strong> por ${durationLabel(itens[0].modo, resolveEffectValue(itens[0].quantidade, caster))}`);
+      }
+
+      if (mexeu) await updateActorAsGM(tActor, { "system.appliedEffects": lista });
+      if (permanentes.length) {
+        partes.push(`<strong>${permanentes.map((c) => c.name).join(", ")}</strong> para ficar`);
+      }
       grText = `<div class="lig-atk-fx">Recebeu ${partes.join(" · ")}</div>`;
     }
     if (avisos.length) {

@@ -29,6 +29,35 @@ export function cardapioDeConcessao(action) {
     .filter((g) => g && g.enabled !== false && g.itemUuid);
 }
 
+/**
+ * As durações que uma concessão aceita: "ligado ao efeito" mais todas as
+ * de sempre. É a lista do seletor de cada item na ficha da ação.
+ */
+export const GRANT_DURATION_MODES = {
+  effect: "Enquanto o efeito durar",
+  rounds: "Em rodadas",
+  scene: "Até o fim da cena",
+  hour: "Horas",
+  day: "Dias",
+  week: "Semanas",
+  month: "Meses",
+  year: "Anos",
+  permanent: "Permanente",
+};
+
+/**
+ * Como esta entrada dura. Trata o campo antigo, de quando a escolha era só
+ * "fica" ou "sai com o efeito".
+ *
+ * @param {object} g  uma entrada de action.grants
+ * @returns {string} a chave de GRANT_DURATION_MODES
+ */
+export function grantDurationModeOf(g) {
+  const modo = String(g?.durationMode || "").trim();
+  if (modo && modo in GRANT_DURATION_MODES) return modo;
+  return g?.permanent ? "permanent" : "effect";
+}
+
 /** Tipos de item que podem ser concedidos. */
 export const GRANTABLE_TYPES = ["habilidade", "traco", "equipamento", "magia"];
 
@@ -72,13 +101,19 @@ export async function concederItens(alvo, entradas, { source = "" } = {}) {
     // MARCA DE NASCENÇA: este item foi concedido, não comprado. É o que
     // impede uma habilidade emprestada de cobrar XP de quem a recebeu, e o
     // que permite reconhecê-la depois.
+    const modo = grantDurationModeOf(g);
     dados.system.granted = {
       enabled: true,
       source: source || "",
-      permanent: !!g.permanent,
+      permanent: modo === "permanent",
     };
     paraCriar.push(dados);
-    marcas.push({ name: origem.name, permanent: !!g.permanent });
+    marcas.push({
+      name: origem.name,
+      modo,
+      quantidade: g.durationRounds ?? "0",
+      permanent: modo === "permanent",
+    });
   }
   if (!paraCriar.length) return { criados, avisos };
 
@@ -90,7 +125,7 @@ export async function concederItens(alvo, entradas, { source = "" } = {}) {
   }
   (res.ids || []).forEach((id, i) => {
     if (!id) return;
-    criados.push({ id, name: marcas[i]?.name || "item", permanent: !!marcas[i]?.permanent });
+    criados.push({ id, ...(marcas[i] || { name: "item", modo: "effect", permanent: false }) });
   });
   return { criados, avisos };
 }

@@ -722,7 +722,17 @@ export function actionEntryField() {
         itemName: new fields.StringField({ blank: true, initial: "" }),
         itemType: new fields.StringField({ blank: true, initial: "" }),
         img: new fields.StringField({ blank: true, initial: "" }),
-        // Marcado, o item fica na ficha depois que o efeito passa.
+        // QUANTO O ITEM FICA. "effect" prende-o ao efeito que esta ação
+        // aplica — ele sai quando o efeito sair, por qualquer caminho. Os
+        // demais são as durações de sempre, e o item ganha um efeito só
+        // dele para contá-la. "permanent" é para ficar.
+        durationMode: new fields.StringField({
+          initial: "effect",
+          choices: ["effect", "rounds", "scene", "hour", "day", "week", "month", "year", "permanent"],
+        }),
+        durationRounds: new fields.StringField({ blank: true, initial: "0" }),
+        // LEGADO: antes a escolha era só "fica" ou "sai com o efeito". Vira
+        // o modo acima na migração; ver migrateGrantDuration.
         permanent: new fields.BooleanField({ initial: false }),
       }),
       { initial: [] },

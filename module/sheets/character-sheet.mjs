@@ -406,6 +406,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         case "condition": return condTargets;
         case "size": return sizeTargets;
         case "restore": return { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" };
+        // "Item aplicado" não tem alvo: o efeito só segura os itens que
+        // a ação pôs na ficha, e quem os lista é o próprio efeito.
+        case "granted": return { all: "—" };
         default: return rollTargets;
       }
     };

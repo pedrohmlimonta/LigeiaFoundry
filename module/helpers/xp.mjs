@@ -374,10 +374,20 @@ export function computeXpSpent(actor, { ignore = null } = {}) {
   const perSkill = [];
   for (const item of actor.items) {
     if (item.type !== "habilidade") continue;
-    // CONCEDIDA por um efeito: não foi comprada, foi emprestada. Não cobra
-    // XP de quem a recebeu — nem enquanto dura, nem depois, porque ela sai
-    // da ficha junto com o efeito (ou fica, se veio como permanente).
-    if (item.system?.granted?.enabled) continue;
+    // CONCEDIDA por um efeito: não foi comprada, foi emprestada, e não
+    // cobra XP de quem a recebeu. Mesmo assim ENTRA na lista, com custo
+    // zero: é por esta lista que a ficha desenha a linha da habilidade, e
+    // uma habilidade sem entrada aqui simplesmente sumiria da ficha.
+    if (item.system?.granted?.enabled) {
+      perSkill.push({
+        id: item.id, name: item.name, base: 0, total: 0, multiplier: 0,
+        onList: true, isKey: false, isProgression: false, isGranted: true,
+        source: "", sourceLabel: "", sourceField: "xpSource", steps: [],
+        stepsLabel: "", reason: "concedida por um efeito",
+        grantSource: item.system?.granted?.source || "",
+      });
+      continue;
+    }
     const cost = skillCostFor(item, access, chaves, progressao);
     const pular = (ignore?.itemId && ignore.itemId === item.id)
       ? new Set(ignore.steps || []) : null;

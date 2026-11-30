@@ -16,7 +16,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO,
          DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
-import { GRANTABLE_TYPES, GRANTABLE_LABELS } from "../helpers/grant.mjs";
+import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
 import { removeEnchantment } from "../helpers/enchant.mjs";
@@ -358,6 +358,17 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           } else if (gr === undefined) {
             arr[i].grants = foundry.utils.deepClone(cur.grants || []);
           }
+          // O campo da conta some nos modos que não pedem número — sem
+          // preservar, voltar para "rodadas" mostraria 0 no lugar do que
+          // estava configurado.
+          if (Array.isArray(arr[i].grants)) {
+            const antigos = cur.grants || [];
+            arr[i].grants.forEach((g, j) => {
+              if (!g) return;
+              if (g.durationMode === undefined) g.durationMode = antigos[j]?.durationMode || "effect";
+              if (g.durationRounds === undefined) g.durationRounds = antigos[j]?.durationRounds ?? "0";
+            });
+          }
           const su = arr[i].summons;
           if (su && !Array.isArray(su) && typeof su === "object") {
             arr[i].summons = indexedToArray(su);
@@ -557,6 +568,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       condition: "Condição (marca enquanto durar)",
       size: "Tamanho (muda a categoria)",
       restore: "Recuperar recurso (ao aplicar)",
+      // Marcador do efeito que SEGURA itens concedidos. Não modifica nada:
+      // existe para a ficha dizer o que aquele efeito é, em vez de mostrar
+      // o primeiro tipo da lista como se fosse um bônus de rolagem.
+      granted: "Item aplicado",
       info: "Condição / Texto",
     };
     // ECONOMIA DE AÇÕES: os seletores de custo de ação só aparecem com a
@@ -572,6 +587,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     context.durationModes = DURATION_MODES;
     // Rótulos dos tipos que podem ser concedidos, para a etiqueta da linha.
     context.grantableLabels = GRANTABLE_LABELS;
+    // "Enquanto o efeito durar" mais as durações de sempre.
+    context.grantDurationModes = GRANT_DURATION_MODES;
     context.condKinds = COND_KINDS;
     context.condOps = COND_OPS;
     context.condResources = COND_RESOURCES;
@@ -744,6 +761,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         case "condition": return condChoices;
         case "size": return sizeTargets;
         case "restore": return { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" };
+        // "Item aplicado" não tem alvo: o efeito só segura os itens que
+        // a ação pôs na ficha, e quem os lista é o próprio efeito.
+        case "granted": return { all: "—" };
         default: return TARGETS.roll;
       }
     };

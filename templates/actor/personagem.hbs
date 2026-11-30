@@ -272,6 +272,7 @@
                 <option value="condition" {{#if (eq ae.fx0Type "condition")}}selected{{/if}}>Condição</option>
                 <option value="size" {{#if (eq ae.fx0Type "size")}}selected{{/if}}>Tamanho</option>
             <option value="restore" {{#if (eq ae.fx0Type "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
+            <option value="granted" {{#if (eq ae.fx0Type "granted")}}selected{{/if}}>Item aplicado</option>
           </select>
         </label>
         <label>{{#if (eq ae.fx0Type "condition")}}Condição{{else}}{{#if (eq ae.fx0Type "size")}}Categoria{{else}}{{#if (eq ae.fx0Type "restore")}}Recurso{{else}}Alvo{{/if}}{{/if}}{{/if}}
@@ -484,7 +485,11 @@
         </select>
         {{/with}}
         {{#if cost}}{{#unless @root.isNpc}}
-        {{#if cost.isKey}}
+        {{#if cost.isGranted}}
+        <span class="lig-cost-tag granted" title="Concedida por um efeito{{#if cost.grantSource}} ({{cost.grantSource}}){{/if}}: foi emprestada, não comprada — não custa XP, e sai da ficha quando o efeito que a trouxe acabar (salvo se veio como permanente).">
+          concedida · 0 XP
+        </span>
+        {{else}}{{#if cost.isKey}}
         <span class="lig-cost-tag is-key" title="Habilidade-chave de uma vocação do personagem: vem junto com ela e não custa XP.">
           chave · 0 XP
         </span>
@@ -496,7 +501,7 @@
         <select class="lig-xpsource" data-field="{{cost.sourceField}}" title="Com qual XP o degrau {{cost.topStepLabel}} foi pago. Trocar aqui recalcula o custo pela regra do bolso novo; os degraus de baixo ficam como estão.">
           {{selectOptions @root.xpSourceShort selected=cost.source}}
         </select>
-        {{/if}}
+        {{/if}}{{/if}}
         {{/unless}}{{/if}}
         {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
         {{#if (eq item.system.mode "active")}}

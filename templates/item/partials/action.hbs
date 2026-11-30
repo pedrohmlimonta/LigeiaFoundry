@@ -836,9 +836,16 @@
         <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemType" value="{{gr.itemType}}"/>
         <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.img" value="{{gr.img}}"/>
         <div class="lig-summon-fields">
-          <label class="lig-inline-check" title="Marcada, o item FICA na ficha depois que o efeito passa. Desmarcada, ele sai junto com o efeito que esta ação aplicou.">
-            <input type="checkbox" name="system.actions.{{i}}.grants.{{gi}}.permanent" {{checked gr.permanent}}/> permanente
+          <label title="Quanto este item fica na ficha de quem recebeu.">Duração
+            <select name="system.actions.{{i}}.grants.{{gi}}.durationMode">
+              {{selectOptions ../../grantDurationModes selected=gr.durationMode}}
+            </select>
           </label>
+          {{#unless (or (or (eq gr.durationMode "effect") (eq gr.durationMode "scene")) (eq gr.durationMode "permanent"))}}
+          <label title="A quantidade da duração: 3 com o modo 'dia' são três dias. Aceita fórmula com @variáveis.">Quanto
+            <input type="text" name="system.actions.{{i}}.grants.{{gi}}.durationRounds" value="{{gr.durationRounds}}"/>
+          </label>
+          {{/unless}}
         </div>
       </div>
       {{/each}}
@@ -846,10 +853,12 @@
         Arraste aqui a <strong>habilidade</strong>, o <strong>traço</strong>, o <strong>equipamento</strong> ou a <strong>magia</strong> que esta ação põe no alvo
       </div>
       {{#if act.grants.length}}
-      <p class="lig-hint">Quem for atingido recebe uma <strong>cópia</strong> do item. Marcado como
-        <strong>permanente</strong>, ele fica na ficha; sem isso, ele é <strong>preso ao efeito</strong>
-        que esta ação aplica e <strong>sai junto com ele</strong> — pelo ✕, pela duração acabando ou por
-        uma dissipação. Sem nenhum efeito aplicado, nasce um só para segurá-los. Habilidade concedida
+      <p class="lig-hint">Quem for atingido recebe uma <strong>cópia</strong> do item, que aparece na
+        ficha dele como qualquer outro. Cada um dura o que você escolher:
+        <strong>permanente</strong> fica; <strong>enquanto o efeito durar</strong> prende-o ao efeito
+        que esta ação aplica; e as demais durações dão ao item um <strong>efeito só dele</strong>
+        (&quot;Item aplicado&quot;), que a contagem por rodada e o relógio do mundo encerram. Em todos
+        os casos menos o permanente, apagar o efeito tira o item junto. Habilidade concedida
         <strong>não cobra XP</strong> de quem a recebeu.</p>
       {{/if}}
     </div>

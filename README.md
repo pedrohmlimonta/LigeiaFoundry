@@ -154,12 +154,22 @@ equipamentos ou magias, arrastados para a ação como as criaturas da
 conjuração e as formas da transformação. Quem for atingido recebe uma
 **cópia**.
 
-Cada item é de um de dois tipos. **Permanente** entra na ficha e fica.
-Sem isso, ele é **preso ao efeito** que a ação aplica e **sai junto com
-ele** — pelo ✕, pela duração acabando, por uma dissipação. Se a ação não
-aplica efeito nenhum, nasce um só para segurá-los, de modo que sempre haja o
-que apagar para o empréstimo acabar. Uma habilidade concedida **não cobra
-XP** de quem a recebeu: ela não foi comprada, foi emprestada.
+**Cada item tem a sua duração**, escolhida na ação:
+
+- **permanente** — entra na ficha e fica;
+- **enquanto o efeito durar** — fica preso ao efeito que a ação aplica e sai
+  junto com ele, por qualquer caminho (o ✕, a duração acabando, uma
+  dissipação). Se a ação não aplica efeito nenhum, nasce um só para
+  segurá-lo;
+- **qualquer uma das durações de sempre** — rodadas, cena, horas, dias,
+  semanas, meses, anos. O item ganha um **efeito só dele** na ficha, chamado
+  *Item aplicado*, que a contagem por rodada e o relógio do mundo encerram —
+  e aí o item sai junto. Itens com a mesma duração dividem um efeito só.
+
+O item **aparece na ficha de quem recebeu** como qualquer outro, ao lado do
+efeito que o segura. Uma habilidade concedida fica marcada como *concedida ·
+0 XP*: ela **não cobra XP** de quem a recebeu, porque não foi comprada, foi
+emprestada.
 
 ### Transformação
 Arraste para a ação as fichas em que ela pode transformar o alvo — é um
