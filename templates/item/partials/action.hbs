@@ -593,6 +593,7 @@
               <option value="condition" {{#if (eq fx.fxType "condition")}}selected{{/if}}>Condição</option>
               <option value="size" {{#if (eq fx.fxType "size")}}selected{{/if}}>Tamanho</option>
               <option value="restore" {{#if (eq fx.fxType "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
+              <option value="granted" {{#if (eq fx.fxType "granted")}}selected{{/if}}>Aplicar item</option>
             </select>
           </label>
           <label>{{#if (eq fx.fxType "condition")}}Condição{{else}}{{#if (eq fx.fxType "size")}}Categoria{{else}}{{#if (eq fx.fxType "restore")}}Recurso{{else}}Alvo{{/if}}{{/if}}{{/if}}
@@ -678,7 +679,8 @@
           {{/if}}
         </div>
 
-        {{!-- ITENS QUE ESTE EFEITO TRAZ --}}
+        {{!-- ITENS QUE ESTE EFEITO TRAZ: só no tipo "Aplicar item" --}}
+        {{#if (eq fx.fxType "granted")}}
         <div class="lig-fx-grants">
           {{#each fx.grants as |gr gi|}}
           <div class="lig-grant-row {{#unless gr.enabled}}off{{/unless}}">
@@ -709,6 +711,7 @@
             quem a recebeu.</p>
           {{/if}}
         </div>
+        {{/if}}
 
         <div class="lig-item-row">
           <label class="lig-inline-check">

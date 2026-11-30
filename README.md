@@ -149,9 +149,9 @@ outras duas continuam e o vínculo encolhe. Desmarcando "ficha própria", o
 token é avulso e nenhuma ficha é criada.
 
 ### Conceder itens
-Um **efeito aplicável** pode **trazer itens consigo**: habilidades, traços,
-equipamentos ou magias, arrastados para dentro do próprio efeito, na ficha
-da ação. Quem for atingido recebe uma **cópia** de cada um, já pronta para
+Um efeito do tipo **Aplicar item** traz itens consigo: habilidades, traços,
+equipamentos ou magias. Escolha esse tipo no efeito e a zona de arraste
+aparece dentro dele, na ficha da ação. Quem for atingido recebe uma **cópia** de cada um, já pronta para
 usar — uma habilidade de modo ativo chega ligada, porque quem a ligou foi o
 efeito que a trouxe.
 

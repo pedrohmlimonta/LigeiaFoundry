@@ -1196,13 +1196,20 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           continue;
         }
         const isCondition = ae.fxType === "condition";
+        // "Aplicar item" não modifica nada: o efeito existe para TRAZER os
+        // itens e para ser o que se apaga quando o empréstimo acaba. O
+        // marcador é o que faz a ficha dizer "Aplicar item" em vez de
+        // mostrar o primeiro tipo da lista como se fosse um bônus.
+        const isGrantFx = ae.fxType === "granted";
         const condId = isCondition ? (ae.fxTarget || "") : "";
         // Tipos que viram modificador no array effects
         let effects = [];
         // Valor do efeito: número ou fórmula resolvida com as @variáveis do
         // CONJURADOR no momento de aplicar (fica gravado já como número).
         const fxVal = resolveEffectValue(ae.fxValue, caster);
-        if (!isCondition && (fxVal !== 0 || ae.fxAll)) {
+        if (isGrantFx) {
+          effects = [{ type: "granted", target: "all", value: 0, enabled: true }];
+        } else if (!isCondition && (fxVal !== 0 || ae.fxAll)) {
           const eff = { type: ae.fxType || "bonus", target: ae.fxTarget || "all", value: fxVal, enabled: true };
           // CONDICIONAL: viaja junto, e passa a ser conferido na ficha do
           // alvo a cada vez que os modificadores são recalculados.
@@ -1396,7 +1403,7 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
         lista.push({
           fxId: foundry.utils.randomID(),
-          label: `Item aplicado: ${presos.map((c) => c.name).join(", ")}`,
+          label: `Aplicar item: ${presos.map((c) => c.name).join(", ")}`,
           source: caster?.name || item?.name || "",
           disabled: false,
           effects: [{ type: "granted", target: "all", value: 0, enabled: true }],

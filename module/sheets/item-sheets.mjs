@@ -580,7 +580,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       // Marcador do efeito que SEGURA itens concedidos. Não modifica nada:
       // existe para a ficha dizer o que aquele efeito é, em vez de mostrar
       // o primeiro tipo da lista como se fosse um bônus de rolagem.
-      granted: "Item aplicado",
+      granted: "Aplicar item",
       info: "Condição / Texto",
     };
     // ECONOMIA DE AÇÕES: os seletores de custo de ação só aparecem com a
