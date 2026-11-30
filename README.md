@@ -149,22 +149,24 @@ outras duas continuam e o vínculo encolhe. Desmarcando "ficha própria", o
 token é avulso e nenhuma ficha é criada.
 
 ### Conceder itens
-Uma ação pode **pôr itens na ficha de quem atinge**: habilidades, traços,
-equipamentos ou magias, arrastados para a ação como as criaturas da
-conjuração e as formas da transformação. Quem for atingido recebe uma
-**cópia**.
+Um **efeito aplicável** pode **trazer itens consigo**: habilidades, traços,
+equipamentos ou magias, arrastados para dentro do próprio efeito, na ficha
+da ação. Quem for atingido recebe uma **cópia** de cada um, já pronta para
+usar — uma habilidade de modo ativo chega ligada, porque quem a ligou foi o
+efeito que a trouxe.
 
-**Cada item tem a sua duração**, escolhida na ação:
+Enquanto o efeito estiver na ficha, o personagem pode usar esses itens.
+Quando o efeito sair — pelo ✕, pela duração acabando, por uma dissipação —,
+eles saem junto.
 
-- **permanente** — entra na ficha e fica;
-- **enquanto o efeito durar** — fica preso ao efeito que a ação aplica e sai
-  junto com ele, por qualquer caminho (o ✕, a duração acabando, uma
-  dissipação). Se a ação não aplica efeito nenhum, nasce um só para
-  segurá-lo;
-- **qualquer uma das durações de sempre** — rodadas, cena, horas, dias,
-  semanas, meses, anos. O item ganha um **efeito só dele** na ficha, chamado
-  *Item aplicado*, que a contagem por rodada e o relógio do mundo encerram —
-  e aí o item sai junto. Itens com a mesma duração dividem um efeito só.
+**A duração é a do efeito** — a mesma lista de sempre (rodadas, cena, horas,
+dias, semanas, meses, anos, permanente), configurada uma vez só, no efeito.
+Cada item tem apenas uma marca à parte: **permanente**, para ficar na ficha
+mesmo depois que o efeito passar.
+
+Uma ação que conceda itens **sem aplicar efeito nenhum** ganha um efeito só
+para segurá-los, chamado *Item aplicado* — é preciso haver o que apagar para
+o empréstimo acabar.
 
 O item **aparece na ficha de quem recebeu** como qualquer outro, ao lado do
 efeito que o segura. Uma habilidade concedida fica marcada como *concedida ·

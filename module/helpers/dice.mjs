@@ -897,9 +897,11 @@ export async function applyConditionsToActor(actor, ids = []) {
  * falhou (ou se não houve defesa, em self/auto).
  */
 async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null }) {
-  // Os efeitos que esta ação acabou de aplicar neste alvo, pelo fxId. Os
-  // itens concedidos se penduram no último deles.
+  // Os efeitos que esta ação acabou de aplicar neste alvo, pelo fxId.
   const fxIdsNovos = [];
+  // O que o alvo recebeu de itens — montado dentro do laço dos efeitos,
+  // porque é lá que cada efeito traz os seus.
+  let grText = "";
   let dmgText = "";
 
   const hasExtra = Array.isArray(extraDamageRolls) && extraDamageRolls.length > 0;
@@ -1147,9 +1149,17 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
   // Com a escolha feita na ativação, só os marcados entram.
   let fxText = "";
   const fxTodos = action.appliesEffects || [];
-  const fxList = Array.isArray(fxEscolhidos)
+  let fxList = Array.isArray(fxEscolhidos)
     ? fxTodos.filter((_, i) => fxEscolhidos.includes(i))
     : fxTodos;
+  // LEGADO: a concessão já morou na AÇÃO inteira, antes de morar dentro de
+  // cada efeito. O que estiver configurado lá entra no primeiro efeito que
+  // a ação aplica, para nada se perder.
+  if (action.grants?.length && fxList.length) {
+    fxList = fxList.map((ae, i) => (i === 0
+      ? { ...ae, grants: [...(ae.grants || []), ...action.grants] }
+      : ae));
+  }
   if (acertou && fxList.length) {
     if (canAffectActor(tActor)) {
       const cur = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
@@ -1241,7 +1251,39 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         const condLabel = CONFIG.LIGEIA?.conditions?.[condId]?.label || condId;
         const fxIdNovo = foundry.utils.randomID();
         fxIdsNovos.push(fxIdNovo);
+
+        // ITENS QUE ESTE EFEITO TRAZ: criados ANTES de o efeito ser
+        // gravado, para que os ids entrem na MESMA escrita. Era o que
+        // faltava: criar o efeito primeiro e tentar achá-lo depois para
+        // pendurar os itens deixava a ficha e a memória fora de passo, e o
+        // vínculo se perdia — com a habilidade ficando órfã na ficha.
+        let concedidos = { itemIds: [], labels: [] };
+        const grantsDoEfeito = cardapioDeConcessao({ grants: ae.grants })
+          // Os permanentes não se penduram: entram e ficam.
+          .filter((g) => !g.permanent);
+        const grantsPermanentes = cardapioDeConcessao({ grants: ae.grants })
+          .filter((g) => g.permanent);
+        if (grantsDoEfeito.length || grantsPermanentes.length) {
+          const { criados, avisos } = await concederItens(
+            tActor, [...grantsDoEfeito, ...grantsPermanentes],
+            { source: caster?.name || item?.name || "" },
+          );
+          const presos = criados.filter((c) => !c.permanent);
+          concedidos = {
+            itemIds: presos.map((c) => c.id),
+            labels: presos.map((c) => c.name),
+          };
+          const fica = criados.filter((c) => c.permanent).map((c) => c.name);
+          const partes = [];
+          if (presos.length) partes.push(`<strong>${concedidos.labels.join(", ")}</strong> enquanto durar`);
+          if (fica.length) partes.push(`<strong>${fica.join(", ")}</strong> para ficar`);
+          if (partes.length) grText += `<div class="lig-atk-fx">Recebeu ${partes.join(" · ")}</div>`;
+          if (avisos.length) grText += `<div class="lig-atk-fx muted">Não concedeu: ${avisos.join("; ")}.</div>`;
+        }
+
         cur.push({
+          // O que este efeito emprestou. Vai junto, na mesma gravação.
+          granted: concedidos,
           label: ae.label || (isCondition ? condLabel : "Efeito"),
           icon: isCondition ? (CONFIG.LIGEIA?.conditions?.[condId]?.icon || "icons/svg/aura.svg") : "icons/svg/aura.svg",
           effects,
@@ -1339,93 +1381,41 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
     }
   }
 
-  // TRANSFORMAÇÃO: o alvo atingido vira a criatura escolhida. A ficha e o
-  // token trocam, e o caminho de volta fica guardado no efeito que nasce na
-  // forma nova — apagá-lo desfaz tudo.
-  // ITENS CONCEDIDOS: a ação põe habilidades, traços, equipamentos ou
-  // magias na ficha de quem atingiu. Os permanentes ficam; os demais ficam
-  // presos ao efeito que acabou de nascer — e saem com ele.
-  let grText = "";
-  const cardapioGr = acertou ? cardapioDeConcessao(action) : [];
-  if (cardapioGr.length) {
-    const { criados, avisos } = await concederItens(tActor, cardapioGr, {
-      source: caster?.name || item?.name || "",
-    });
-    if (criados.length) {
-      const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
-      let mexeu = false;
-      const partes = [];
-
-      // CADA ITEM DURA O QUE FOI ESCOLHIDO PARA ELE. São três caminhos:
-      //  - permanente: fica na ficha, sem nada a segurá-lo;
-      //  - "enquanto o efeito durar": pendura-se no efeito que esta ação
-      //    acabou de aplicar (ou num efeito novo, se ela não aplica nenhum);
-      //  - uma duração própria: ganha um efeito só dele, com aquela
-      //    duração, que a contagem por rodada e o relógio do mundo expiram
-      //    como qualquer outro — e aí o item sai junto.
-      const novoVinculo = (ids, nomes, prazo, rotulo) => {
+  // A ação SEM efeito aplicado que mesmo assim concede itens: nasce um
+  // efeito só para segurá-los, porque é preciso haver o que apagar para o
+  // empréstimo acabar. Com efeitos, cada um já trouxe os seus (acima).
+  if (acertou && !fxIdsNovos.length) {
+    const soltos = cardapioDeConcessao(action);
+    if (soltos.length) {
+      const { criados, avisos } = await concederItens(tActor, soltos, {
+        source: caster?.name || item?.name || "",
+      });
+      const presos = criados.filter((c) => !c.permanent);
+      const fica = criados.filter((c) => c.permanent).map((c) => c.name);
+      if (presos.length) {
+        const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
         lista.push({
           fxId: foundry.utils.randomID(),
-          label: rotulo,
+          label: `Item aplicado: ${presos.map((c) => c.name).join(", ")}`,
           source: caster?.name || item?.name || "",
           disabled: false,
-          // Um efeito-marcador: não modifica nada, só diz o que é e segura
-          // os itens. É o que faz a ficha mostrar "Item aplicado".
           effects: [{ type: "granted", target: "all", value: 0, enabled: true }],
-          duration: {
-            rounds: String(prazo.rounds), remaining: prazo.rounds,
-            mode: prazo.mode, until: prazo.until,
-          },
-          granted: { itemIds: ids, labels: nomes },
+          duration: { rounds: "0", remaining: 0, mode: "scene", until: null },
+          granted: { itemIds: presos.map((c) => c.id), labels: presos.map((c) => c.name) },
         });
-        mexeu = true;
-      };
-
-      const permanentes = criados.filter((c) => c.modo === "permanent");
-      const noEfeito = criados.filter((c) => c.modo === "effect");
-      const porPrazo = criados.filter((c) => c.modo !== "permanent" && c.modo !== "effect");
-
-      if (noEfeito.length) {
-        const ids = noEfeito.map((c) => c.id);
-        const nomes = noEfeito.map((c) => c.name);
-        const meus = lista.filter((ae) => ae.fxId && fxIdsNovos.includes(ae.fxId));
-        const dono = meus[meus.length - 1];
-        if (dono) {
-          dono.granted = { itemIds: ids, labels: nomes };
-          mexeu = true;
-        } else {
-          novoVinculo(ids, nomes, { rounds: 0, mode: "scene", until: null },
-            `Item aplicado: ${nomes.join(", ")}`);
-        }
-        partes.push(`<strong>${nomes.join(", ")}</strong> enquanto o efeito durar`);
+        await updateActorAsGM(tActor, { "system.appliedEffects": lista });
       }
-
-      // Itens com a MESMA duração entram num vínculo só.
-      const grupos = new Map();
-      for (const c of porPrazo) {
-        const chave = `${c.modo}|${c.quantidade}`;
-        if (!grupos.has(chave)) grupos.set(chave, []);
-        grupos.get(chave).push(c);
-      }
-      for (const [, itens] of grupos) {
-        const prazo = durationFrom(itens[0].modo, resolveEffectValue(itens[0].quantidade, caster));
-        const nomes = itens.map((c) => c.name);
-        novoVinculo(itens.map((c) => c.id), nomes, prazo,
-          `Item aplicado: ${nomes.join(", ")}`);
-        partes.push(`<strong>${nomes.join(", ")}</strong> por ${durationLabel(itens[0].modo, resolveEffectValue(itens[0].quantidade, caster))}`);
-      }
-
-      if (mexeu) await updateActorAsGM(tActor, { "system.appliedEffects": lista });
-      if (permanentes.length) {
-        partes.push(`<strong>${permanentes.map((c) => c.name).join(", ")}</strong> para ficar`);
-      }
-      grText = `<div class="lig-atk-fx">Recebeu ${partes.join(" · ")}</div>`;
-    }
-    if (avisos.length) {
-      grText += `<div class="lig-atk-fx muted">Não concedeu: ${avisos.join("; ")}.</div>`;
+      const partes = [];
+      if (presos.length) partes.push(`<strong>${presos.map((c) => c.name).join(", ")}</strong> enquanto durar`);
+      if (fica.length) partes.push(`<strong>${fica.join(", ")}</strong> para ficar`);
+      if (partes.length) grText += `<div class="lig-atk-fx">Recebeu ${partes.join(" · ")}</div>`;
+      if (avisos.length) grText += `<div class="lig-atk-fx muted">Não concedeu: ${avisos.join("; ")}.</div>`;
     }
   }
 
+  // TRANSFORMAÇÃO: o alvo atingido vira a criatura escolhida. A ficha e o
+  // token trocam, e o caminho de volta fica guardado no efeito que nasce na
+  // forma nova — apagá-lo desfaz tudo.
   let trText = "";
   if (acertou && formaEscolhida) {
     const res = await transformarAlvo({ alvo: tActor, forma: formaEscolhida, action, caster });

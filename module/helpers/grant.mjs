@@ -107,6 +107,10 @@ export async function concederItens(alvo, entradas, { source = "" } = {}) {
       source: source || "",
       permanent: modo === "permanent",
     };
+    // A habilidade emprestada chega PRONTA PARA USAR. Uma de modo "ativo"
+    // nasceria desligada, e aí o efeito dela não valeria enquanto ninguém
+    // a ligasse — mas quem a ligou foi o efeito que a trouxe.
+    if (dados.system.mode === "active") dados.system.active = true;
     paraCriar.push(dados);
     marcas.push({
       name: origem.name,

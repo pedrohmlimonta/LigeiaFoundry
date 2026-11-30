@@ -206,6 +206,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       removeSummon: LigeiaItemSheetBase._onRemoveSummon,
       removeTransform: LigeiaItemSheetBase._onRemoveTransform,
       removeGrant: LigeiaItemSheetBase._onRemoveGrant,
+      removeFxGrant: LigeiaItemSheetBase._onRemoveFxGrant,
       removeMacro: LigeiaItemSheetBase._onRemoveMacro,
       toggleMacro: LigeiaItemSheetBase._onToggleMacro,
       openMacro: LigeiaItemSheetBase._onOpenMacro,
@@ -428,6 +429,14 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
               // A sustentação do efeito só tem seletor com a economia de
               // ações ligada: sem ela, preserva o que está gravado.
               if (novo.fxSustain === undefined) novo.fxSustain = velho.fxSustain || "none";
+              // Os itens que o efeito traz são montados por drag&drop: um
+              // submit parcial não os traz, e sem isto sumiriam.
+              const g = novo.grants;
+              if (g && !Array.isArray(g) && typeof g === "object") {
+                novo.grants = indexedToArray(g);
+              } else if (g === undefined) {
+                novo.grants = foundry.utils.deepClone(velho.grants || []);
+              }
               // O bloco da circunstância só é desenhado com o condicional
               // ligado: sem preservar, desligar a caixa apagaria o que foi
               // configurado, e religá-la começaria do zero.
@@ -1451,6 +1460,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     const zone = event.target?.closest?.(".lig-grant-drop");
     const ai = Number(zone?.dataset?.actionIndex);
     if (!Number.isInteger(ai)) return;
+    // A zona dentro de um EFEITO carrega o índice dele; a da ação inteira,
+    // não. É o que decide onde o item vai parar.
+    const fiBruto = zone?.dataset?.fxIndex;
+    const fi = fiBruto === undefined || fiBruto === "" ? null : Number(fiBruto);
 
     let item;
     try { item = await Item.implementation.fromDropData(data); }
@@ -1466,18 +1479,34 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
 
     const actions = foundry.utils.deepClone(this.document.system.actions || []);
     if (!actions[ai]) return;
-    const lista = Array.isArray(actions[ai].grants) ? actions[ai].grants : [];
+    const dono = Number.isInteger(fi) ? actions[ai].appliesEffects?.[fi] : actions[ai];
+    if (!dono) return;
+    const lista = Array.isArray(dono.grants) ? dono.grants : [];
     if (lista.some((g) => g?.itemUuid === item.uuid)) {
-      ui.notifications?.info(`${item.name} já é concedido por esta ação.`);
+      ui.notifications?.info(`${item.name} já é concedido aqui.`);
       return;
     }
     lista.push({
       itemUuid: item.uuid, itemName: item.name, itemType: item.type,
       img: item.img || "", enabled: true, permanent: false,
     });
-    actions[ai].grants = lista;
+    dono.grants = lista;
     await this._replaceActions(actions);
-    ui.notifications?.info(`Esta ação concede ${item.name}.`);
+    ui.notifications?.info(Number.isInteger(fi)
+      ? `"${dono.label || "Efeito"}" passa a trazer ${item.name}.`
+      : `Esta ação concede ${item.name}.`);
+  }
+
+  static async _onRemoveFxGrant(event, target) {
+    const ai = Number(target.dataset.actionIndex);
+    const fi = Number(target.dataset.fxIndex);
+    const gi = Number(target.dataset.index);
+    if (![ai, fi, gi].every(Number.isInteger)) return;
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    const fx = actions[ai]?.appliesEffects?.[fi];
+    if (!fx?.grants) return;
+    fx.grants.splice(gi, 1);
+    await this._replaceActions(actions);
   }
 
   static async _onRemoveGrant(event, target) {

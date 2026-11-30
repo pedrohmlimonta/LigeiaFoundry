@@ -677,6 +677,39 @@
           </label>
           {{/if}}
         </div>
+
+        {{!-- ITENS QUE ESTE EFEITO TRAZ --}}
+        <div class="lig-fx-grants">
+          {{#each fx.grants as |gr gi|}}
+          <div class="lig-grant-row {{#unless gr.enabled}}off{{/unless}}">
+            <img class="lig-item-icon" src="{{gr.img}}" alt=""/>
+            <span class="lig-item-title" title="{{gr.itemUuid}}">{{#if gr.itemName}}{{gr.itemName}}{{else}}(item removido){{/if}}</span>
+            <span class="lig-item-tag">{{lookup @root.grantableLabels gr.itemType}}</span>
+            <label class="lig-inline-check" title="Desmarcada, este item não é concedido.">
+              <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.enabled" {{checked gr.enabled}}/>
+            </label>
+            <label class="lig-inline-check" title="Marcado, o item FICA na ficha mesmo depois que o efeito passar. Sem isso, ele sai junto com o efeito.">
+              <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.permanent" {{checked gr.permanent}}/> permanente
+            </label>
+            <button type="button" class="lig-mini-btn danger" data-action="removeFxGrant" data-action-index="{{i}}" data-fx-index="{{fi}}" data-index="{{gi}}" title="Não conceder mais">✕</button>
+            <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.itemUuid" value="{{gr.itemUuid}}"/>
+            <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.itemName" value="{{gr.itemName}}"/>
+            <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.itemType" value="{{gr.itemType}}"/>
+            <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.img" value="{{gr.img}}"/>
+          </div>
+          {{/each}}
+          <div class="lig-grant-drop" data-action-index="{{i}}" data-fx-index="{{fi}}">
+            Arraste aqui a <strong>habilidade</strong>, o <strong>traço</strong>, o <strong>equipamento</strong> ou a <strong>magia</strong> que este efeito põe no alvo
+          </div>
+          {{#if fx.grants.length}}
+          <p class="lig-hint">Enquanto este efeito estiver na ficha do alvo, ele pode usar estes itens.
+            Quando o efeito sair — pelo ✕, pela duração acabando, por uma dissipação —, eles saem
+            junto. A duração é a <strong>deste efeito</strong>; marque <strong>permanente</strong> no
+            item que deve ficar mesmo depois. Habilidade concedida <strong>não cobra XP</strong> de
+            quem a recebeu.</p>
+          {{/if}}
+        </div>
+
         <div class="lig-item-row">
           <label class="lig-inline-check">
             <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.resist" {{checked fx.resist}}/>
@@ -814,52 +847,6 @@
       </div>
       {{#if act.transforms.length}}
       <p class="lig-hint">Ao executar, você escolhe numa caixa <strong>em qual</strong> das formas o alvo vira — todos os atingidos viram a mesma. A ficha nova é uma cópia (na pasta <em>Transformados</em>) e nasce com o efeito <strong>Transformado em…</strong> dentro: <strong>apagar esse efeito</strong> devolve a ficha e o token de antes, e a cópia some. A duração em rodadas faz isso sozinha quando chega a zero.</p>
-      {{/if}}
-    </div>
-
-    {{!-- CONCESSÃO: itens que a ação põe na ficha de quem atingir --}}
-    <div class="lig-summon-section">
-      <div class="lig-subtitle">Conceder itens (pôr no alvo)</div>
-      {{#each act.grants as |gr gi|}}
-      <div class="lig-summon-row {{#unless gr.enabled}}off{{/unless}}">
-        <div class="lig-summon-head">
-          <img class="lig-item-icon" src="{{gr.img}}" alt=""/>
-          <span class="lig-summon-name" title="{{gr.itemUuid}}">{{#if gr.itemName}}{{gr.itemName}}{{else}}(item removido){{/if}}</span>
-          <span class="lig-item-tag">{{lookup ../grantableLabels gr.itemType}}</span>
-          <label class="lig-inline-check" title="Desmarcada, esta concessão não acontece.">
-            <input type="checkbox" name="system.actions.{{i}}.grants.{{gi}}.enabled" {{checked gr.enabled}}/>
-          </label>
-          <button type="button" class="lig-mini-btn danger" data-action="removeGrant" data-action-index="{{i}}" data-index="{{gi}}" title="Não conceder mais">✕</button>
-        </div>
-        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemUuid" value="{{gr.itemUuid}}"/>
-        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemName" value="{{gr.itemName}}"/>
-        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.itemType" value="{{gr.itemType}}"/>
-        <input type="hidden" name="system.actions.{{i}}.grants.{{gi}}.img" value="{{gr.img}}"/>
-        <div class="lig-summon-fields">
-          <label title="Quanto este item fica na ficha de quem recebeu.">Duração
-            <select name="system.actions.{{i}}.grants.{{gi}}.durationMode">
-              {{selectOptions ../../grantDurationModes selected=gr.durationMode}}
-            </select>
-          </label>
-          {{#unless (or (or (eq gr.durationMode "effect") (eq gr.durationMode "scene")) (eq gr.durationMode "permanent"))}}
-          <label title="A quantidade da duração: 3 com o modo 'dia' são três dias. Aceita fórmula com @variáveis.">Quanto
-            <input type="text" name="system.actions.{{i}}.grants.{{gi}}.durationRounds" value="{{gr.durationRounds}}"/>
-          </label>
-          {{/unless}}
-        </div>
-      </div>
-      {{/each}}
-      <div class="lig-grant-drop" data-action-index="{{i}}">
-        Arraste aqui a <strong>habilidade</strong>, o <strong>traço</strong>, o <strong>equipamento</strong> ou a <strong>magia</strong> que esta ação põe no alvo
-      </div>
-      {{#if act.grants.length}}
-      <p class="lig-hint">Quem for atingido recebe uma <strong>cópia</strong> do item, que aparece na
-        ficha dele como qualquer outro. Cada um dura o que você escolher:
-        <strong>permanente</strong> fica; <strong>enquanto o efeito durar</strong> prende-o ao efeito
-        que esta ação aplica; e as demais durações dão ao item um <strong>efeito só dele</strong>
-        (&quot;Item aplicado&quot;), que a contagem por rodada e o relógio do mundo encerram. Em todos
-        os casos menos o permanente, apagar o efeito tira o item junto. Habilidade concedida
-        <strong>não cobra XP</strong> de quem a recebeu.</p>
       {{/if}}
     </div>
 

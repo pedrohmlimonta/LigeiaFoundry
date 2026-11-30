@@ -510,8 +510,26 @@ export function actionEntryField() {
         // Tipo do modificador (mesma lista dos efeitos de itens + condição)
         fxType: new fields.StringField({
           initial: "bonus",
-          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "condition", "size"],
+          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "condition", "size", "granted"],
         }),
+        // ITENS QUE ESTE EFEITO TRAZ: habilidades, traços, equipamentos ou
+        // magias arrastados para dentro dele. Enquanto o efeito estiver na
+        // ficha do alvo, eles estão também; quando ele sai, eles saem.
+        //
+        // A duração é a DO EFEITO — não há uma segunda a configurar. Só o
+        // "permanente" escapa: aquele item fica mesmo depois que o efeito
+        // passa.
+        grants: new fields.ArrayField(
+          new fields.SchemaField({
+            enabled: new fields.BooleanField({ initial: true }),
+            itemUuid: new fields.StringField({ blank: true, initial: "" }),
+            itemName: new fields.StringField({ blank: true, initial: "" }),
+            itemType: new fields.StringField({ blank: true, initial: "" }),
+            img: new fields.StringField({ blank: true, initial: "" }),
+            permanent: new fields.BooleanField({ initial: false }),
+          }),
+          { initial: [] },
+        ),
         // Alvo do modificador — depende do tipo (atributo, recurso, tipo de
         // dano ou id de condição). Sempre escolhido por select.
         fxTarget: new fields.StringField({ blank: true, initial: "all" }),
