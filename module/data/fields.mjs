@@ -18,7 +18,11 @@ export function effectField() {
       type: new fields.StringField({
         required: true,
         initial: "bonus",
-        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info"],
+        // "granted" é o MARCADOR do efeito que traz itens: não modifica
+        // nada, só diz o que aquele efeito é. Sem ele nesta lista o
+        // DataModel recusava a gravação inteira, e o efeito nunca chegava à
+        // ficha do alvo — a habilidade entrava e ficava órfã.
+        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info", "granted"],
       }),
       // CLASSIFICAÇÃO (dois eixos de polos opostos, ver helpers/effects.mjs):
       // é o que a dissipação lê para saber o que pode anular.
