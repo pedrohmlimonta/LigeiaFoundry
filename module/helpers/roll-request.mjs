@@ -154,6 +154,16 @@ async function atender(tipo, opts) {
     // reação a gastar — cobrar antes deixaria a reação paga mesmo quando a
     // ação não chega a acontecer, e cobraria duas vezes quando acontece.
     if (!hasReactionLeft(actor)) return { ok: false, paid: false };
+    // DEFESA QUE FALHOU: a reação foi declarada e é gasta, mas a ação não
+    // roda — nada de efeito. Sem este caminho, declarar a reação sairia de
+    // graça toda vez que ela falhasse.
+    if (opts?.spendOnly) {
+      const { spendActions } = await import("./actions.mjs");
+      const pago = await spendActions(actor, "reaction", {
+        motivo: `Reação de defesa (falhou): ${achado.action.label || achado.item.name}`,
+      });
+      return { ok: false, spentOnly: true, paid: !!pago?.ok };
+    }
     const { rollItemAction } = await import("./dice.mjs");
     const congelado = opts?.frozenTotal;
     // A trava impede a corrente: se esta reação contra-atacar alguém que

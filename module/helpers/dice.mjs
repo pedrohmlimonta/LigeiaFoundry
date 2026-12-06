@@ -1231,6 +1231,8 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
             eff.lightAlpha = String(ae.fxLightAlpha ?? "0.5");
             eff.lightSpeed = String(ae.fxLightSpeed ?? "5");
             eff.lightIntensity = String(ae.fxLightIntensity ?? "5");
+            eff.lightDark = !!ae.fxLightDark;
+            eff.lightPriority = String(ae.fxLightPriority ?? "0");
           }
           // CONDICIONAL: viaja junto, e passa a ser conferido na ficha do
           // alvo a cada vez que os modificadores são recalculados.
@@ -2877,25 +2879,35 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         });
         defRolls.push(defRoll.roll);
         defTotal = defRoll.total;
-        // A REAÇÃO ACONTECE AGORA, antes de o ataque se concluir: uma
-        // redução de dano precisa estar de pé quando o dano for calculado, e
-        // um teleporte precisa ter tirado o personagem dali antes do acerto
-        // valer. Com "a mesma rolagem dispara os efeitos", o total da defesa
-        // vai congelado como total da ação — é ele que passa na CD dos alvos
-        // da reação e decide o que acontece.
+        // Supera a defesa E (se houver) a dificuldade fixa (CD efetiva do alvo).
+        const beatDefense = defRoll.total < atkTotal;
+
+        // A REAÇÃO DE DEFESA SÓ ACONTECE SE A DEFESA TIVER VENCIDO. Ela é a
+        // própria rolagem de defesa: falhar nela é falhar na reação, e quem
+        // falha não teleporta, não apara, não reduz dano nenhum. A reação é
+        // gasta de todo jeito — foi declarada e usada —, mas os efeitos não
+        // saem. (A reação ATIVÁVEL é outra coisa: não é rolagem de defesa,
+        // acontece antes dela e não depende deste resultado.)
+        //
+        // Acontece aqui, com o desfecho já conhecido e ainda ANTES de o
+        // ataque se concluir: uma redução de dano precisa estar de pé quando
+        // o dano for calculado, e um teleporte precisa ter tirado o
+        // personagem dali antes de o acerto valer.
         if (reacao) {
+          const venceu = !beatDefense;
           const r = await requestDefenseReactionRun(tActor, {
             itemId: reacao.itemId, index: reacao.index,
-            frozenTotal: reacao.triggers ? defRoll.total : null,
+            frozenTotal: venceu && reacao.triggers ? defRoll.total : null,
+            spendOnly: !venceu,
           });
-          if (r?.ok) {
+          if (!venceu) {
+            reacaoNota = ` <span class="lig-def-reaction ko">[reação ${reacao.label}: a defesa falhou, sem efeito]</span>`;
+          } else if (r?.ok) {
             reacaoNota = ` <span class="lig-def-reaction">[reação: ${reacao.label}]</span>`;
           } else {
             reacaoNota = ` <span class="lig-def-reaction ko">[reação ${reacao.label}: não foi possível usar]</span>`;
           }
         }
-        // Supera a defesa E (se houver) a dificuldade fixa (CD efetiva do alvo).
-        const beatDefense = defRoll.total < atkTotal;
         const tgtDC = effectiveDCFor(tActor);
         const passedTgtDC = tgtDC == null ? true : atkTotal >= tgtDC;
         acertou = beatDefense && passedTgtDC;

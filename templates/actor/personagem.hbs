@@ -317,6 +317,12 @@
         <label title="Intensidade da animação: 1 a 10.">int
           <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightIntensity" value="{{ae.fx0.lightIntensity}}" placeholder="5"/>
         </label>
+        <label class="lig-inline-check" title="Marcada, a fonte vira ESCURIDÃO: em vez de iluminar, apaga a luz e bloqueia a visão de quem está dentro, e as bordas dela barram a vista como paredes. A animação muda para a lista de escuridão.">
+          <input type="checkbox" name="system.appliedEffects.{{ae.index}}.effects.0.lightDark" {{checked ae.fx0.lightDark}}/> escuridão
+        </label>
+        <label title="Prioridade (0+). Resolve a sobreposição entre luz e escuridão: ganha a maior; no empate, ganha a escuridão.">prior
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightPriority" value="{{ae.fx0.lightPriority}}" placeholder="0"/>
+        </label>
         {{/if}}
         {{#if ae.fx0IsAdjacency}}
         <label title="A cada quantas criaturas adjacentes o valor conta uma vez. Com 2 e valor +1, dois ao redor dão +1 e quatro dão +2; com 1 e valor +2, cada um dá +2. Sobras não contam.">a cada

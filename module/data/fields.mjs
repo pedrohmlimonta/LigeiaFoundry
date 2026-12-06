@@ -83,6 +83,12 @@ export function effectField() {
       lightAlpha: new fields.StringField({ required: false, blank: true, initial: "0.5" }),
       lightSpeed: new fields.StringField({ required: false, blank: true, initial: "5" }),
       lightIntensity: new fields.StringField({ required: false, blank: true, initial: "5" }),
+      // ESCURIDÃO: a mesma fonte, ao contrário. Em vez de iluminar, apaga —
+      // bloqueia luz e visão, e as bordas dela barram a vista como paredes.
+      // A prioridade resolve a briga quando luz e escuridão se sobrepõem:
+      // ganha a maior, e no empate ganha a escuridão.
+      lightDark: new fields.BooleanField({ initial: false }),
+      lightPriority: new fields.StringField({ required: false, blank: true, initial: "0" }),
       label: new fields.StringField({ required: false, blank: true, initial: "" }),
       enabled: new fields.BooleanField({ initial: true }),
       // ENCANTAR: em vez de valer para o personagem, este efeito é gravado
@@ -567,6 +573,8 @@ export function actionEntryField() {
         fxLightAlpha: new fields.StringField({ blank: true, initial: "0.5" }),
         fxLightSpeed: new fields.StringField({ blank: true, initial: "5" }),
         fxLightIntensity: new fields.StringField({ blank: true, initial: "5" }),
+        fxLightDark: new fields.BooleanField({ initial: false }),
+        fxLightPriority: new fields.StringField({ blank: true, initial: "0" }),
         // Marcada, a luz NÃO vai para o alvo: fica acesa no lugar onde a área
         // caiu, pelo tempo que a área durar (ver helpers/vision.mjs).
         fxLightArea: new fields.BooleanField({ initial: false }),

@@ -392,7 +392,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         Object.entries(sizeDefs).sort((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0)).map(([id, d]) => [id, d.label || id]),
       ),
     };
-    const targetsFor = (type) => {
+    // `fx` deixa a lista depender da linha: ver o mesmo ponto na ficha do item.
+    const targetsFor = (type, fx = null) => {
       switch (type) {
         // Os três de adjacência miram as mesmas rolagens que um bônus comum.
         case "adjAlliesFoe": case "adjAlliesSelf": case "adjEnemiesSelf":
@@ -416,7 +417,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         // Modo de visão e animação de luz saem do que o mundo registrou.
         case "vision": return visionModeChoices();
         case "visionBlock": return visionModeChoices({ keep: false });
-        case "light": return lightAnimChoices();
+        case "light": return lightAnimChoices({ dark: !!fx?.lightDark });
         // "Item aplicado" não tem alvo: o efeito só segura os itens que
         // a ação pôs na ficha, e quem os lista é o próprio efeito.
         case "granted": return { all: "—" };
@@ -432,7 +433,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         index: idx,
         fx0: e0,
         fx0Type: type0,
-        fx0TargetChoices: targetsFor(type0),
+        fx0TargetChoices: targetsFor(type0, e0),
         fx0IsLight: type0 === "light",
         // Alvos com argumento digitado (tipagem de arma, item, circunstância).
         ...(() => {

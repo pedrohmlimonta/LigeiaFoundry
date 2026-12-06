@@ -138,13 +138,35 @@ export function visionModeLabel(id) {
   return visionModeChoices({ keep: false })[id] || id;
 }
 
+/** Nomes em português das animações de escuridão de fábrica. */
+const ANIM_ESCURO_PTBR = {
+  magicalGloom: "Penumbra mágica",
+  roiling: "Massa revolta",
+  hole: "Buraco negro",
+};
+
 /**
- * Animações de luz que o mundo oferece.
+ * Animações que o mundo oferece. As de ESCURIDÃO vivem noutro registro: uma
+ * animação de luz posta numa fonte negativa é simplesmente ignorada.
+ *
+ * @param {object} [opts]
+ * @param {boolean} [opts.dark] lista as de escuridão em vez das de luz
  * @returns {Record<string,string>} id → rótulo ("none" = sem animação)
  */
-export function lightAnimChoices() {
+export function lightAnimChoices({ dark = false } = {}) {
   const out = { none: "Sem animação" };
-  const anims = globalThis.CONFIG?.Canvas?.lightAnimations || {};
+  const anims = dark
+    ? (globalThis.CONFIG?.Canvas?.darknessAnimations || {})
+    : (globalThis.CONFIG?.Canvas?.lightAnimations || {});
+  if (dark) {
+    const ids = Object.keys(anims);
+    if (!ids.length) {
+      for (const [id, l] of Object.entries(ANIM_ESCURO_PTBR)) out[id] = l;
+      return out;
+    }
+    for (const id of ids) out[id] = ANIM_ESCURO_PTBR[id] || rotulo(anims[id]?.label, id);
+    return out;
+  }
   const ids = Object.keys(anims);
   if (!ids.length) {
     for (const [id, l] of Object.entries(ANIM_PTBR)) out[id] = l;
@@ -185,6 +207,8 @@ export function lightSpecOf(e, actor) {
     anim: anim === "none" ? "" : anim,
     speed: Math.max(0, Math.min(10, Math.round(num(e?.lightSpeed, 5)))),
     intensity: Math.max(1, Math.min(10, Math.round(num(e?.lightIntensity, 5)))),
+    dark: !!e?.lightDark,
+    priority: Math.max(0, Math.round(num(e?.lightPriority, 0))),
   };
 }
 
@@ -274,6 +298,8 @@ function baseOf(tokenDoc) {
       dim: Number(l.dim) || 0,
       color: l.color || "",
       alpha: l.alpha ?? 0.5,
+      negative: !!l.negative,
+      priority: Number(l.priority) || 0,
       animation: {
         type: l.animation?.type || "",
         speed: l.animation?.speed ?? 5,
@@ -366,6 +392,8 @@ export function visionUpdateFor(actor, tokenDoc) {
     alvo.light.dim = l.dim;
     alvo.light.color = l.color || null;
     alvo.light.alpha = l.alpha;
+    alvo.light.negative = l.dark;
+    alvo.light.priority = l.priority;
     alvo.light.animation = { type: l.anim || null, speed: l.speed, intensity: l.intensity };
   }
 
@@ -386,6 +414,8 @@ export function visionUpdateFor(actor, tokenDoc) {
   if ((Number(tl.dim) || 0) !== (Number(al.dim) || 0)) changes["light.dim"] = Number(al.dim) || 0;
   if ((tl.color || null) !== (al.color || null)) changes["light.color"] = al.color || null;
   if ((tl.alpha ?? 0.5) !== (al.alpha ?? 0.5)) changes["light.alpha"] = al.alpha ?? 0.5;
+  if (!!tl.negative !== !!al.negative) changes["light.negative"] = !!al.negative;
+  if ((Number(tl.priority) || 0) !== (Number(al.priority) || 0)) changes["light.priority"] = Number(al.priority) || 0;
   const ta = tl.animation || {};
   const aa = al.animation || {};
   if ((ta.type || null) !== (aa.type || null)) changes["light.animation.type"] = aa.type || null;
@@ -471,6 +501,11 @@ export function areaLightData(spec, x, y, templateId) {
       color: spec?.color || null,
       alpha: spec?.alpha ?? 0.5,
       angle: 360,
+      // Fonte NEGATIVA: apaga em vez de acender. A prioridade decide a
+      // sobreposição com uma luz comum — ganha a maior, empate vai para a
+      // escuridão.
+      negative: !!spec?.dark,
+      priority: Math.max(0, Number(spec?.priority) || 0),
       animation: {
         type: spec?.anim || null,
         speed: spec?.speed ?? 5,
@@ -513,6 +548,8 @@ export async function acenderLuzDeArea(actor, action, templateId) {
       lightAlpha: fx.fxLightAlpha,
       lightSpeed: fx.fxLightSpeed,
       lightIntensity: fx.fxLightIntensity,
+      lightDark: fx.fxLightDark,
+      lightPriority: fx.fxLightPriority,
     }, actor);
     return areaLightData(spec, tpl.x, tpl.y, templateId);
   }).filter((d) => d.config.bright > 0 || d.config.dim > 0);

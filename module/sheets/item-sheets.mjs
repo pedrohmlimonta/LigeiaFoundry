@@ -450,6 +450,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
                 novo.fxLightSpeed = velho.fxLightSpeed ?? "5";
                 novo.fxLightIntensity = velho.fxLightIntensity ?? "5";
                 novo.fxLightArea = velho.fxLightArea ?? false;
+                novo.fxLightDark = velho.fxLightDark ?? false;
+                novo.fxLightPriority = velho.fxLightPriority ?? "0";
               }
               // Os itens que o efeito traz são montados por drag&drop: um
               // submit parcial não os traz, e sem isto sumiriam.
@@ -776,7 +778,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
 
     const dmgChoices = { all: "Qualquer", ...(CONFIG.LIGEIA?.damageTypes || {}) };
     // Alvos por tipo de efeito (para o select contextual de appliesEffects)
-    const targetsForType = (type) => {
+    // `fx` (quando vem) deixa a lista depender da própria linha: a animação
+    // de uma fonte de ESCURIDÃO sai de outro registro do Foundry, e uma
+    // animação de luz posta numa fonte negativa é ignorada.
+    const targetsForType = (type, fx = null) => {
       switch (type) {
         case "bonus":
         // Os três de adjacência miram as mesmas rolagens que um bônus
@@ -813,7 +818,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         case "areaFilter": return TARGETS.areaFilter;
         case "vision": return TARGETS.vision;
         case "visionBlock": return TARGETS.visionBlock;
-        case "light": return TARGETS.lightAnim;
+        case "light": return lightAnimChoices({ dark: !!fx?.fxLightDark });
         // "Item aplicado" não tem alvo: o efeito só segura os itens que
         // a ação pôs na ficha, e quem os lista é o próprio efeito.
         case "granted": return { all: "—" };
@@ -945,7 +950,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       }),
       appliesEffects: (a.appliesEffects || []).map((fx) => ({
         ...fx,
-        targetChoices: targetsForType(fx.fxType),
+        targetChoices: targetsForType(fx.fxType, fx),
       })),
     }));
 
@@ -991,7 +996,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     // indicando se o alvo é aplicável (para o template mostrar select ou "—").
     context.effects = (item.system.effects || []).map((e) => {
       const setKey = typeToTargetSet[e.type] || "none";
-      const choices = TARGETS[setKey];
+      const choices = e.type === "light"
+        ? lightAnimChoices({ dark: !!e.lightDark })
+        : TARGETS[setKey];
       // Se o alvo atual não existe no conjunto deste tipo, usa o primeiro
       // válido (evita um select mostrando valor fora das opções).
       let target = e.target;

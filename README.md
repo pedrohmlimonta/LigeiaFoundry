@@ -303,6 +303,13 @@ Dois campos aparecem com a caixa de **defesa** marcada:
   defesa é também o total *desta* ação: é ele que passa (ou não) na CD dos
   alvos dela e decide se os efeitos acontecem.
 
+**Falhar na defesa é falhar na reação.** A reação de defesa *é* a rolagem de
+defesa: perdendo-a, nada do que ela faria acontece — não teleporta, não apara,
+não reduz dano nenhum. A reação é gasta de todo jeito, porque foi declarada e
+usada; o cartão diz que a defesa falhou e que não saiu efeito. Isso vale só
+para a reação **de defesa**: a **ativável** não é rolagem de defesa, acontece
+antes dela e não depende desse resultado.
+
 **A rolagem de defesa sempre acontece.** Numa reação de teleporte o
 personagem se afasta do alcance, mas o ataque continua sendo resolvido contra
 um número: a reação muda *com o que* se rola e *o que mais* acontece, não
@@ -355,9 +362,19 @@ que enxerga só em preto e branco — uma complicação que *impede a visão
 básica* e *dá a monocromática*: ele nunca mais volta à visão comum, nem ao
 perder os outros efeitos.
 
+**Escuridão.** A caixa *escuridão* inverte a fonte: em vez de iluminar, ela
+apaga — bloqueia a luz e a visão de quem está dentro, e as bordas dela barram
+a vista como paredes. Vale tanto na luz pessoal quanto na de área, e a lista
+de animações passa a ser a de escuridão (uma animação de luz numa fonte
+negativa é simplesmente ignorada pelo Foundry). A **prioridade** resolve a
+sobreposição entre uma luz e uma escuridão: ganha a maior, e no empate ganha
+a escuridão.
+
 **Luz na área.** Um efeito de luz com *acender na área* marcada não vai para
 quem foi atingido: acende no chão, onde a área caiu, e fica lá pelo tempo que
-a área durar. Quando a área some — por tempo, por dissipação ou pela mão do
+a área durar. Uma área que só ilumina não faz mais nada: quem começa o turno
+em cima dela não dispara ação nenhuma, porque a luz foi acesa quando a área
+nasceu e não é algo que aconteça a quem passa por ali. Quando a área some — por tempo, por dissipação ou pela mão do
 Mestre — a luz some junto. Jogador não tem permissão para criar luz de cena,
 então o pedido passa pelo Mestre; se nenhum estiver conectado na hora em que
 a área acaba, a luz é recolhida na próxima vez que um Mestre abrir a cena.

@@ -58,6 +58,12 @@
     <label class="lig-inline-mini" title="Intensidade da animação: 1 a 10.">int
       <input type="text" name="system.effects.{{i}}.lightIntensity" value="{{eff.lightIntensity}}" class="lig-narrow"/>
     </label>
+    <label class="lig-inline-check" title="Marcada, a fonte vira ESCURIDÃO: em vez de iluminar, apaga a luz e bloqueia a visão de quem está dentro, e as bordas dela barram a vista como paredes. A animação muda para a lista de escuridão.">
+      <input type="checkbox" name="system.effects.{{i}}.lightDark" {{checked eff.lightDark}}/> escuridão
+    </label>
+    <label class="lig-inline-mini" title="Prioridade (0+). Resolve a sobreposição entre luz e escuridão: ganha a maior; no empate, ganha a escuridão.">prior
+      <input type="text" name="system.effects.{{i}}.lightPriority" value="{{eff.lightPriority}}" class="lig-narrow"/>
+    </label>
     {{/if}}
     {{#if eff.isReroll}}
     <label class="lig-inline-check" title="Rerrolar TODOS os dados que caírem nesse valor">

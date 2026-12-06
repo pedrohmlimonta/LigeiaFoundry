@@ -659,6 +659,13 @@
           <label title="Intensidade da animação: 1 a 10.">Intens. anim.
             <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightIntensity" value="{{fx.fxLightIntensity}}" placeholder="5"/>
           </label>
+          <label class="lig-inline-check" title="Marcada, a fonte vira ESCURIDÃO: em vez de iluminar, apaga a luz e bloqueia a visão de quem está dentro, e as bordas dela barram a vista como paredes. A animação muda para a lista de escuridão.">
+            <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightDark" {{checked fx.fxLightDark}}/>
+            Escuridão (apaga em vez de acender)
+          </label>
+          <label title="Prioridade (0+). Resolve a sobreposição entre luz e escuridão: ganha a maior; no empate, ganha a escuridão.">Prioridade
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightPriority" value="{{fx.fxLightPriority}}" placeholder="0"/>
+          </label>
           <label class="lig-inline-check" title="Marcada, a luz NÃO vai para o alvo: fica acesa no chão onde a área cair, pelo tempo que a área durar. Só vale em ações de área, aura, cone ou linha.">
             <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightArea" {{checked fx.fxLightArea}}/>
             Acender na área (fica no lugar)

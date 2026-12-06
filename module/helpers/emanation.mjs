@@ -111,6 +111,29 @@ async function resolveEmanationAction(ema) {
 }
 
 /**
+ * A área tem algo a FAZER com quem começa o turno dentro dela?
+ *
+ * Uma área só de luz não tem: a luz foi acesa quando ela nasceu e fica no
+ * chão iluminando, não é algo que aconteça a quem passa por cima. Sem esta
+ * conta, quem começasse o turno em cima da tocha disparava a ação e recebia
+ * um cartão vazio no chat.
+ *
+ * @param {object} a  a ação já preparada para o disparo do turno
+ */
+export function emanationHasTurnContent(a) {
+  if (!a) return false;
+  if ((a.appliesEffects || []).length) return true;
+  if (String(a.damage || "").trim()) return true;
+  if (String(a.heal || "").trim()) return true;
+  if ((a.extraDamage || []).some((d) => String(d?.formula || "").trim())) return true;
+  if (a.drain?.enabled) return true;
+  // Invocar, transformar e dissipar são TIPOS de efeito, não campos da ação:
+  // já entraram na conta de appliesEffects lá em cima.
+  if (a.movement?.enabled) return true;
+  return false;
+}
+
+/**
  * Dispara a rolagem/efeito de uma emanação contra UM ator-alvo (o que iniciou
  * o turno dentro da área). Reaproveita rollItemAction com override de alvo.
  */
@@ -133,6 +156,13 @@ async function triggerEmanationOn(ema, targetActor) {
   turnAction.actionCost = "none";
   turnAction.variableCost = { ...(turnAction.variableCost || {}), enabled: false };
   turnAction.macroUuid = ""; turnAction.macroEnabled = false;
+  // LUZ DE ÁREA: acesa uma vez, quando a área nasceu. Não tem o que fazer a
+  // quem está dentro, e sem tirá-la daqui a área só de luz disparava todo
+  // turno para cuspir um cartão sem nada.
+  turnAction.appliesEffects = (turnAction.appliesEffects || []).filter(
+    (fx) => !(fx?.fxType === "light" && fx?.fxLightArea),
+  );
+  if (!emanationHasTurnContent(turnAction)) return;
   // A área já existe; ao disparar por turno NÃO recriamos template.
   turnAction.targetMode = "target";
   turnAction.persistArea = false;
