@@ -2287,7 +2287,13 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   // para erguer a área, e é paga de novo só para sustentá-la no turno de
   // quem a criou. O efeito em si é um gatilho — dispara sozinho quando o
   // alvo cumpre a condição, e ninguém está agindo ali.
-  const economiaLigada = actionEconomyOn() && !action.autoTrigger && frozenAttackTotal == null;
+  // Uma REAÇÃO DE DEFESA cobra mesmo com o total congelado. O congelamento
+  // existe para ações em cadeia, que não pagam nada: aqui ele só diz que a
+  // rolagem veio pronta (é a rolagem de defesa), e o gasto continua sendo
+  // desta ação — e dela só uma vez, por isso quem a dispara não cobra nada.
+  const ehReacaoDefesa = !!action.isDefense && !action.autoTrigger;
+  const economiaLigada = actionEconomyOn() && !action.autoTrigger
+    && (frozenAttackTotal == null || ehReacaoDefesa);
   let custoDaAcao = economiaLigada ? (action.actionCost || "none") : "none";
   let actionText = "";
   if (custoDaAcao !== "none" && !hasAction(actor, custoDaAcao) && actionEconomyStrict()) {

@@ -311,7 +311,9 @@ efeito de teleporte. A mesma Conjuração defende do ataque e leva o
 personagem embora.
 
 A reação roda na máquina de quem reagiu — é a ficha dele que paga e o cartão
-sai no nome dele. Se a reação contra-atacar alguém que também tem reação, a
+sai no nome dele. A reação é cobrada **uma vez só**, no mesmo ponto em que
+qualquer ação paga o seu custo: dentro da própria ação, depois de ela poder
+acontecer. Se a reação contra-atacar alguém que também tem reação, a
 corrente para aí: ninguém reage em cima da própria reação.
 
 ### Visão e luz do token

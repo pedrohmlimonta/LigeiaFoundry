@@ -145,17 +145,15 @@ async function atender(tipo, opts) {
   }
 
   if (tipo === "defenseReactionRun") {
-    const { findDefenseReaction, marcarReagindo, liberarReagindo } = await import("./defense-reaction.mjs");
+    const { findDefenseReaction, marcarReagindo, liberarReagindo, hasReactionLeft }
+      = await import("./defense-reaction.mjs");
     const achado = findDefenseReaction(actor, opts);
     if (!achado) return { ok: false };
-    // A reação é PAGA aqui, e não pela economia de dentro da ação: com um
-    // total congelado a execução não cobra nada, e mesmo sem congelar o
-    // gasto é desta reação ao ataque, não de um uso espontâneo.
-    const { spendActions } = await import("./actions.mjs");
-    const pago = await spendActions(actor, "reaction", {
-      motivo: `Reação de defesa: ${achado.action.label || achado.item.name}`,
-    });
-    if (!pago?.ok) return { ok: false, paid: false };
+    // O GASTO É DA AÇÃO, e acontece uma vez só, lá dentro, no mesmo ponto em
+    // que qualquer outra ação paga o seu custo. Aqui só se confere se há
+    // reação a gastar — cobrar antes deixaria a reação paga mesmo quando a
+    // ação não chega a acontecer, e cobraria duas vezes quando acontece.
+    if (!hasReactionLeft(actor)) return { ok: false, paid: false };
     const { rollItemAction } = await import("./dice.mjs");
     const congelado = opts?.frozenTotal;
     // A trava impede a corrente: se esta reação contra-atacar alguém que
@@ -169,7 +167,7 @@ async function atender(tipo, opts) {
     } finally {
       liberarReagindo(actor.id);
     }
-    return { ok: true, paid: true, label: achado.action.label || achado.item.name };
+    return { ok: true, label: achado.action.label || achado.item.name };
   }
   return null;
 }
