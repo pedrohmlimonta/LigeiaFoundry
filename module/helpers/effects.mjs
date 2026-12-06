@@ -374,6 +374,41 @@ export function creatureMatchesKey(actor, chave) {
 export const ITEM_TARGET_PREFIX = "item:";
 
 /**
+ * Separador entre o item e a AÇÃO dele na chave dos modificadores por item.
+ * "espada longa" vale em todas as ações; "espada longa@@golpe pesado" só
+ * naquela.
+ */
+export const ITEM_ACTION_SEP = "@@";
+
+/**
+ * O texto parece um CÓDIGO de documento do Foundry, e não um nome?
+ *
+ * São duas formas: o id curto que o botão "Copiar id" dá (16 caracteres
+ * alfanuméricos) e o caminho completo de "Copiar UUID"
+ * (Actor.RVYdEOCb3Y5SoUsy.Item.p78bWPk7eoIYgqd1).
+ */
+export function looksLikeDocId(s) {
+  const t = String(s || "").trim();
+  if (!t) return false;
+  if (/^[A-Za-z0-9]{16}$/.test(t)) return true;
+  return /^[A-Za-z]+\.[A-Za-z0-9]{16}(\.[A-Za-z]+\.[A-Za-z0-9]{16})*$/.test(t);
+}
+
+/**
+ * A chave de um item no balde de modificadores.
+ *
+ * Por NOME, a chave é o nome normalizado — assim a espada continua
+ * reconhecida depois de copiada para outra ficha, onde o id é outro. Por
+ * CÓDIGO, a chave guarda o texto exato: id é sensível a maiúsculas e não
+ * pode passar pelo normalizador.
+ */
+export function itemTargetKey(arg) {
+  const t = String(arg || "").trim();
+  if (!t) return "";
+  return looksLikeDocId(t) ? `#id:${t}` : normalizeKey(t);
+}
+
+/**
  * Palavras arcanas VÁLIDAS de uma magia: as preenchidas, até o limite do
  * círculo (Menor 1, Intermediária 2, Maior 3). Baixar o círculo deixa de
  * contar as palavras excedentes, em vez de manter um bônus invisível.
@@ -808,10 +843,13 @@ function applyEffectToMods(mods, effect, actor) {
     return;
   }
 
-  // Alvo "item:<nome>": vale em qualquer ação daquele item da ficha.
+  // Alvo "item:<nome ou código>": vale nas ações daquele item da ficha —
+  // em todas, ou só numa delas quando o campo "ação" estiver preenchido.
   if (t.startsWith(ITEM_TARGET_PREFIX)) {
-    const nome = normalizeKey(t.slice(ITEM_TARGET_PREFIX.length));
-    if (!nome) return;
+    const base = itemTargetKey(t.slice(ITEM_TARGET_PREFIX.length));
+    if (!base) return;
+    const soAcao = normalizeKey(effect.targetAction || "");
+    const nome = soAcao ? `${base}${ITEM_ACTION_SEP}${soAcao}` : base;
     const alvo = (mods.perItem[nome] ||= {
       bonus: 0, dice: 0, rollDice: 0, reroll1: 0, reroll6: 0, critBonus: 0, failBonus: 0, damage: 0,
     });

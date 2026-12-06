@@ -40,7 +40,7 @@ import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from 
 import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
 import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, splitCreatureTarget,
-         ADJACENCY_SHORT, ADJACENCY_TYPES } from "./effects.mjs";
+         ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
 import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment } from "./enchant.mjs";
@@ -336,20 +336,55 @@ export function arcaneWordMods(actor, item, attrKey) {
  *            failBonus:number, reroll1:(number|string), reroll6:(number|string),
  *            damage:number}}
  */
-export function itemTargetMods(actor, item) {
+export function itemTargetMods(actor, item, action = null) {
   const vazio = {
     bonus: 0, dice: 0, rollDice: 0, critBonus: 0, failBonus: 0,
     reroll1: 0, reroll6: 0, damage: 0,
   };
   const mapa = actor?.system?.itemMods;
-  if (!mapa || !item?.name) return vazio;
-  const m = mapa[normalizeKey(item.name)];
-  if (!m) return vazio;
-  return {
-    bonus: m.bonus || 0, dice: m.dice || 0, rollDice: m.rollDice || 0,
-    critBonus: m.critBonus || 0, failBonus: m.failBonus || 0,
-    reroll1: m.reroll1 || 0, reroll6: m.reroll6 || 0, damage: m.damage || 0,
-  };
+  if (!mapa || !item) return vazio;
+
+  // Três maneiras de o efeito ter apontado para este item: pelo nome, pelo
+  // UUID inteiro e pelo id curto. O id também é aceito dentro de um UUID
+  // (Actor.xxx.Item.yyy), que é o que o "Copiar UUID" do Foundry entrega.
+  // Conjunto, não lista: a mesma chave encontrada por dois caminhos seria
+  // somada duas vezes, e o bônus sairia dobrado.
+  const chaves = new Set();
+  if (item.name) chaves.add(normalizeKey(item.name));
+  if (item.uuid) chaves.add(`#id:${item.uuid}`);
+  if (item.id) chaves.add(`#id:${item.id}`);
+  // Um UUID apontando para este item a partir de OUTRA ficha: o caminho
+  // difere, o id do item no fim dele não.
+  for (const k of Object.keys(mapa)) {
+    if (!k.startsWith("#id:")) continue;
+    const base = k.split(ITEM_ACTION_SEP)[0];
+    if (chaves.has(base)) continue;
+    if (item.id && base.slice(4).split(".").pop() === item.id) chaves.add(base);
+  }
+
+  // E duas larguras: a do item inteiro e a de UMA ação dele.
+  const rotuloAcao = normalizeKey(action?.label || "");
+  const baldes = [];
+  for (const base of chaves) {
+    if (mapa[base]) baldes.push(mapa[base]);
+    if (rotuloAcao && mapa[`${base}${ITEM_ACTION_SEP}${rotuloAcao}`]) {
+      baldes.push(mapa[`${base}${ITEM_ACTION_SEP}${rotuloAcao}`]);
+    }
+  }
+  if (!baldes.length) return vazio;
+
+  const out = { ...vazio };
+  for (const m of baldes) {
+    out.bonus += m.bonus || 0;
+    out.dice += m.dice || 0;
+    out.rollDice += m.rollDice || 0;
+    out.critBonus += m.critBonus || 0;
+    out.failBonus += m.failBonus || 0;
+    out.damage += m.damage || 0;
+    out.reroll1 = mergeReroll(out.reroll1, m.reroll1 || 0);
+    out.reroll6 = mergeReroll(out.reroll6, m.reroll6 || 0);
+  }
+  return out;
 }
 
 /**
@@ -2372,7 +2407,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     const wordPre = arcaneWordMods(actor, item, atkKey);
     const enchPre = enchantmentMods(item, actor, atkKey);
     const tagPre = weaponTagMods(actor, item);
-    const itemPre = itemTargetMods(actor, item);
+    const itemPre = itemTargetMods(actor, item, action);
     // O que vale contra o TIPO de quem está do outro lado.
     const tipoPre = creatureModsForRoll(actor, overrideTargets);
     const impPre =
@@ -2438,7 +2473,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     // O que as TIPAGENS desta arma somam (Militar, Haste, Duas Mãos...).
     const tagM = weaponTagMods(actor, item);
     // O que um efeito mirado NESTE ITEM soma (vale em qualquer ação dele).
-    const itemM = itemTargetMods(actor, item);
+    const itemM = itemTargetMods(actor, item, action);
     // O que vale CONTRA o tipo de criatura do outro lado — na rolagem, só
     // quando todo o outro lado é do mesmo tipo (ver creatureTypeMods).
     const tipoM = creatureModsForRoll(actor, overrideTargets);

@@ -87,6 +87,9 @@ export function effectField() {
       // bloqueia luz e visão, e as bordas dela barram a vista como paredes.
       // A prioridade resolve a briga quando luz e escuridão se sobrepõem:
       // ganha a maior, e no empate ganha a escuridão.
+      // Alvo "item:": restringe o efeito a UMA ação daquele item, pelo nome
+      // dela. Em branco, vale em todas as ações do item.
+      targetAction: new fields.StringField({ required: false, blank: true, initial: "" }),
       lightDark: new fields.BooleanField({ initial: false }),
       lightPriority: new fields.StringField({ required: false, blank: true, initial: "0" }),
       label: new fields.StringField({ required: false, blank: true, initial: "" }),
@@ -573,6 +576,7 @@ export function actionEntryField() {
         fxLightAlpha: new fields.StringField({ blank: true, initial: "0.5" }),
         fxLightSpeed: new fields.StringField({ blank: true, initial: "5" }),
         fxLightIntensity: new fields.StringField({ blank: true, initial: "5" }),
+        fxTargetAction: new fields.StringField({ blank: true, initial: "" }),
         fxLightDark: new fields.BooleanField({ initial: false }),
         fxLightPriority: new fields.StringField({ blank: true, initial: "0" }),
         // Marcada, a luz NÃO vai para o alvo: fica acesa no lugar onde a área

@@ -27,6 +27,11 @@
            class="lig-target-arg" list="lig-tipagens"
            placeholder="{{eff.targetArgHint}}" title="{{eff.targetArgTitle}}"/>
     {{/if}}
+    {{#if eff.isItemTarget}}
+    <label class="lig-inline-mini" title="Limita o efeito a UMA ação do item, pelo nome dela. Em branco, vale em todas as ações dele.">ação
+      <input type="text" name="system.effects.{{i}}.targetAction" value="{{eff.targetAction}}" placeholder="todas"/>
+    </label>
+    {{/if}}
     {{else}}
     <select name="system.effects.{{i}}.target" disabled>
       <option value="all" selected>—</option>

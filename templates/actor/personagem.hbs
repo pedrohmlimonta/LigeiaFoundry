@@ -301,6 +301,11 @@
         <label>{{#if ae.fx0IsReroll}}Qtd. dados{{else}}{{#if (eq ae.fx0Type "light")}}Raio total (m){{else}}{{#if (eq ae.fx0Type "vision")}}Alcance (m){{else}}Valor{{/if}}{{/if}}{{/if}}
           <input type="text"  value="{{ae.fx0.value}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.appliedEffects.{{ae.index}}.effects.0.value"/>
         </label>
+        {{#if ae.fx0IsItemTarget}}
+        <label class="lig-inline-mini" title="Limita o efeito a UMA ação do item, pelo nome dela. Em branco, vale em todas as ações dele.">ação
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.targetAction" value="{{ae.fx0.targetAction}}" placeholder="todas"/>
+        </label>
+        {{/if}}
         {{#if ae.fx0IsLight}}
         <label title="Raio de luz MÉDIA, em metros. Em branco acompanha o raio total.">médio
           <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightDim" value="{{ae.fx0.lightDim}}" placeholder="= total"/>

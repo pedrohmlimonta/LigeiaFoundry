@@ -630,9 +630,19 @@
           </label>
           <label>{{#if (eq fx.fxType "condition")}}Condição{{else}}{{#if (eq fx.fxType "size")}}Categoria{{else}}{{#if (eq fx.fxType "restore")}}Recurso{{else}}{{#if (eq fx.fxType "light")}}Animação{{else}}{{#if (eq fx.fxType "vision")}}Modo{{else}}{{#if (eq fx.fxType "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
             <select name="system.actions.{{i}}.appliesEffects.{{fi}}.fxTarget">
-              {{selectOptions fx.targetChoices selected=fx.fxTarget}}
+              {{selectOptions fx.targetChoices selected=fx.fxTargetSel}}
             </select>
           </label>
+          {{#if fx.fxTargetArgPrefix}}
+          <label title="Nome do item na ficha — ou o código dele, que o botão &quot;Copiar UUID&quot; do Foundry dá (Actor.RVYd….Item.p78b…). O nome sobrevive a cópias entre fichas; o código aponta para um item só.">Qual
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxTargetArg" value="{{fx.fxTargetArg}}" placeholder="nome ou código"/>
+          </label>
+          {{/if}}
+          {{#if fx.fxIsItemTarget}}
+          <label title="Limita o efeito a UMA ação do item, pelo nome dela. Em branco, vale em todas as ações dele.">Só na ação
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxTargetAction" value="{{fx.fxTargetAction}}" placeholder="todas"/>
+          </label>
+          {{/if}}
           {{#unless (eq fx.fxType "condition")}}
           <label>{{#if (or (eq fx.fxType "reroll1") (eq fx.fxType "reroll6"))}}Qtd. dados{{else}}{{#if (eq fx.fxType "light")}}Raio total (m){{else}}{{#if (eq fx.fxType "vision")}}Alcance (m){{else}}Valor{{/if}}{{/if}}{{/if}}
             <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxValue" value="{{fx.fxValue}}" placeholder="ex.: 2 ou floor(@nivel/2)" title="Número ou fórmula com as SUAS @variáveis, resolvida na hora de aplicar (sem dados como 1d6)"/>

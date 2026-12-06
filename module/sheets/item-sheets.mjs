@@ -270,6 +270,12 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         for (const e of arr) mergeTargetArg(e, campo);
       };
       juntarAlvos(sys.effects, "target");
+      // O mesmo para os efeitos aplicáveis de cada ação.
+      {
+        const acoes = Array.isArray(sys.actions) ? sys.actions
+          : (sys.actions && typeof sys.actions === "object" ? Object.values(sys.actions) : []);
+        for (const ac of acoes) juntarAlvos(ac?.appliesEffects, "fxTarget");
+      }
       // O bloco da circunstância só é desenhado com o condicional ligado:
       // sem preservar, desligar a caixa apagaria o que foi configurado.
       const efeitosAtuais = this.document.system?.effects || [];
@@ -452,6 +458,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
                 novo.fxLightArea = velho.fxLightArea ?? false;
                 novo.fxLightDark = velho.fxLightDark ?? false;
                 novo.fxLightPriority = velho.fxLightPriority ?? "0";
+              }
+              // O recorte por ação só é desenhado quando o alvo é um item.
+              if (novo.fxTargetAction === undefined) {
+                novo.fxTargetAction = velho.fxTargetAction ?? "";
               }
               // Os itens que o efeito traz são montados por drag&drop: um
               // submit parcial não os traz, e sem isto sumiriam.
@@ -948,10 +958,23 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
             : "",
         };
       }),
-      appliesEffects: (a.appliesEffects || []).map((fx) => ({
-        ...fx,
-        targetChoices: targetsForType(fx.fxType, fx),
-      })),
+      appliesEffects: (a.appliesEffects || []).map((fx) => {
+        // Alvo com argumento ("item:Espada Longa"): o seletor fica com o
+        // prefixo e o texto vai num campo ao lado — o mesmo arranjo dos
+        // efeitos do item. Sem isto dava para escolher "Item desta ficha" na
+        // ação e não havia onde dizer QUAL item.
+        const { prefixo, arg } = splitTargetArg(fx.fxTarget);
+        const ehArmaQualquer = fx.fxTarget === WEAPON_ANY_TARGET;
+        const pref = prefixo || (ehArmaQualquer ? WEAPON_TAG_PREFIX : "");
+        return {
+          ...fx,
+          targetChoices: targetsForType(fx.fxType, fx),
+          fxTargetSel: pref || fx.fxTarget,
+          fxTargetArgPrefix: pref,
+          fxTargetArg: arg,
+          fxIsItemTarget: String(fx.fxTarget || "").startsWith(ITEM_TARGET_PREFIX),
+        };
+      }),
     }));
 
 
@@ -1021,7 +1044,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           const pref = prefixo || (ehArmaQualquer ? WEAPON_TAG_PREFIX : "");
           const dicas = {
             [WEAPON_TAG_PREFIX]: ["vazio = qualquer tipagem", "Deixe vazio para valer em qualquer arma tipada, ou escreva a tipagem (Militar, Haste, Duas Mãos...)."],
-            [ITEM_TARGET_PREFIX]: ["nome do item", "Nome do item na ficha. Toda ação dele recebe este efeito."],
+            [ITEM_TARGET_PREFIX]: ["nome ou código do item", "Nome do item na ficha — ou o código dele, que o botão \"Copiar UUID\" do Foundry dá (Actor.RVYdEOCb3Y5SoUsy.Item.p78bWPk7eoIYgqd1) e o \"Copiar id\" também serve. O nome sobrevive a cópias entre fichas; o código aponta para um item só. Sem preencher a ação ao lado, toda ação dele recebe o efeito."],
             "efeito:": ["nome do efeito", "Casa por trecho do nome, sem acento nem maiúscula."],
             // O campo da linhagem só aparece nos alvos de criatura, e o
             // prefixo é "criatura:<tipo>:" — um por tipo.
@@ -1047,6 +1070,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         // Os de adjacência ganham o campo "a cada quantos".
         isAdjacency: ADJACENCY_TYPES.has(e.type),
         isLight: e.type === "light",
+        // Alvo de item abre o campo que limita o efeito a UMA ação dele.
+        isItemTarget: String(e.target || "").startsWith(ITEM_TARGET_PREFIX),
       };
     });
 

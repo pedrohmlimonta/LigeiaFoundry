@@ -435,6 +435,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         fx0Type: type0,
         fx0TargetChoices: targetsFor(type0, e0),
         fx0IsLight: type0 === "light",
+        fx0IsItemTarget: String(e0.target || "").startsWith("item:"),
         // Alvos com argumento digitado (tipagem de arma, item, circunstância).
         ...(() => {
           const { prefixo, arg } = splitTargetArg(e0?.target);

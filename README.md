@@ -379,6 +379,27 @@ Mestre — a luz some junto. Jogador não tem permissão para criar luz de cena,
 então o pedido passa pelo Mestre; se nenhum estiver conectado na hora em que
 a área acaba, a luz é recolhida na próxima vez que um Mestre abrir a cena.
 
+### Bônus em um item (e numa ação dele)
+O alvo **"Item desta ficha"** dá o efeito às ações de um item. O campo ao
+lado aceita duas coisas:
+
+- o **nome** do item, que sobrevive a cópias entre fichas — a espada continua
+  reconhecida na ficha nova, onde o id é outro;
+- o **código** do documento, que o *Copiar UUID* do Foundry entrega
+  (`Actor.RVYdEOCb3Y5SoUsy.Item.p78bWPk7eoIYgqd1`) — e o *Copiar id* também
+  serve. O código aponta para um item só, mesmo que existam dois com o mesmo
+  nome na ficha. Um UUID copiado de outra ficha ainda casa, pelo id do item
+  no fim dele.
+
+O campo **"ação"** ao lado restringe o efeito a UMA ação do item, pelo nome
+dela. Em branco, vale em todas. Os dois níveis somam: um bônus no item
+inteiro mais um na ação específica valem juntos naquela ação, e só o primeiro
+nas demais.
+
+Vale para tudo que o alvo de item aceita — bônus, dados, dano, crítico,
+rerrolagem — e existe nas três telas: no efeito do item, no efeito aplicável
+de uma ação e na linha de efeito aplicado da ficha.
+
 ### Emanações
 Uma ação de área ou aura pode deixar a área no mapa e reaplicar-se a quem
 iniciar o turno dentro dela. Além disso, um **efeito do tipo Emanação** cria
