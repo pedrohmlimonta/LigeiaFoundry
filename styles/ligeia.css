@@ -2370,3 +2370,59 @@ select.lig-xpsource:hover {
 
 /* Nível somado ao dano por acerto crítico */
 .lig-crit-dmg { color: #e8c76a; font-size: 0.85em; }
+
+/* ===================================================================== */
+/*  Reação de defesa                                                     */
+/* ===================================================================== */
+
+/* A caixa que pergunta ao alvo se ele quer gastar a reação. */
+.lig-def-dialog .lig-def-hint {
+  margin: 0 0 .6rem;
+  line-height: 1.4;
+}
+.lig-def-dialog .lig-def-options {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+}
+.lig-def-dialog .lig-def-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "radio nome" ".     nota";
+  align-items: baseline;
+  column-gap: .5rem;
+  padding: .4rem .5rem;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.lig-def-dialog .lig-def-option:hover {
+  border-color: rgba(232, 199, 106, .5);
+  background: rgba(232, 199, 106, .06);
+}
+.lig-def-dialog .lig-def-option input { grid-area: radio; }
+.lig-def-dialog .lig-def-name { grid-area: nome; font-weight: 600; }
+.lig-def-dialog .lig-def-from {
+  grid-area: nome;
+  justify-self: end;
+  opacity: .65;
+  font-size: .85em;
+}
+.lig-def-dialog .lig-def-note {
+  grid-area: nota;
+  opacity: .75;
+  font-size: .85em;
+  font-style: italic;
+}
+.lig-def-dialog .lig-def-foot {
+  margin: .6rem 0 0;
+  opacity: .7;
+  font-size: .85em;
+}
+
+/* A marca da reação usada, na linha de defesa do cartão. */
+.lig-def-reaction { color: #8fd4ff; font-size: .9em; }
+.lig-def-reaction.ko { color: #e08a8a; }
+
+/* A linha de configuração da reação, no editor de ações. */
+.lig-def-row { align-items: end; }

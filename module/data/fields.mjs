@@ -670,6 +670,18 @@ export function actionEntryField() {
     // Esta ação é CORPO A CORPO: o alcance mínimo passa a ser o alcance
     // corpo a corpo da categoria de tamanho (adjacente, 2m, 3m, 5m).
     isMelee: new fields.BooleanField({ initial: false }),
+    // Esta ação é uma REAÇÃO DE DEFESA: quando o personagem vira alvo de um
+    // ataque, o sistema pergunta a ele se quer usá-la no lugar da rolagem de
+    // defesa comum. Custa obrigatoriamente uma reação.
+    //   defenseRollAttr ..... com que atributo a defesa é rolada quando esta
+    //                         reação é usada. Em branco, mantém esquiva ou
+    //                         bloqueio, como seria sem ela.
+    //   defenseRollTriggers . a MESMA rolagem também vale como a rolagem da
+    //                         ação: é ela que passa (ou não) na CD e dispara
+    //                         os efeitos da reação.
+    isDefense: new fields.BooleanField({ initial: false }),
+    defenseRollAttr: new fields.StringField({ blank: true, initial: "" }),
+    defenseRollTriggers: new fields.BooleanField({ initial: false }),
     // Alcance e raio da área em metros: número OU fórmula com @variáveis do
     // personagem (ex.: "@nivel", "3+floor(@nivel/2)"), resolvida ao usar.
     range: new fields.StringField({ blank: true, initial: "" }),

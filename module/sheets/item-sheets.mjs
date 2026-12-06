@@ -326,6 +326,12 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           // Custo de ação: o seletor só existe com a economia de ações
           // ligada, então sem ela o campo não vem no form e seria zerado.
           if (arr[i].actionCost === undefined) arr[i].actionCost = cur.actionCost || "none";
+          // REAÇÃO DE DEFESA: os dois campos só são desenhados com a caixa
+          // marcada, e o custo é imposto — uma defesa é sempre uma reação,
+          // não adianta a pessoa escolher outra coisa no seletor.
+          if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
+          if (arr[i].defenseRollTriggers === undefined) arr[i].defenseRollTriggers = false;
+          if (arr[i].isDefense) arr[i].actionCost = "reaction";
           // "Aplicar todos os efeitos" é uma caixa: desmarcada não vem no
           // formulário, e sem isto ela voltaria sozinha para marcada.
           if (arr[i].applyAllEffects === undefined) arr[i].applyAllEffects = false;

@@ -51,7 +51,8 @@ import { promptRollConfig, shouldPromptRoll, pedirAlvoPorClique } from "../apps/
 // template.mjs importa daqui (passesAreaFilter), então trazê-lo no topo
 // fecharia um ciclo de módulos. Ele é carregado sob demanda, só quando uma
 // ação em cadeia precisa reposicionar uma área — ver pedirAlvoDaCadeia.
-import { requestRollConfig } from "./roll-request.mjs";
+import { requestRollConfig, requestDefenseReaction, requestDefenseReactionRun } from "./roll-request.mjs";
+import { defenseReactionsOf } from "./defense-reaction.mjs";
 
 /**
  * Executa uma rolagem do Ligeia e devolve um objeto Roll do Foundry
@@ -2752,6 +2753,36 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
           keys = filtered.length ? filtered : ["esquiva"]; // só tinha bloqueio → vira esquiva
         }
 
+        // ---- REAÇÃO DE DEFESA ----
+        // Antes de rolar, quem controla o alvo é perguntado se quer gastar a
+        // reação com alguma ação de defesa. A pergunta abre no cliente DELE;
+        // sem resposta a tempo, a defesa segue normal — ninguém perde a
+        // defesa por não ter visto a caixa.
+        let reacao = null;
+        if (!action.autoTrigger) {
+          const disponiveis = defenseReactionsOf(tActor);
+          if (disponiveis.length) {
+            const padraoLabel = (cfg.defenseAttrs?.[keys[0]]) || keys[0];
+            const escolha = await requestDefenseReaction(tActor, {
+              atacante: actor.name,
+              ataque: atkTotal,
+              defesaPadrao: padraoLabel,
+              reacoes: disponiveis.map((r) => ({
+                itemId: r.itemId, index: r.index, label: r.label,
+                itemName: r.itemName, rollAttr: r.rollAttr, triggers: r.triggers,
+              })),
+            });
+            if (escolha) {
+              reacao = disponiveis.find(
+                (r) => r.itemId === escolha.itemId && r.index === escolha.index,
+              ) || null;
+            }
+          }
+        }
+        // A reação pode trocar COM O QUE a defesa é rolada — conjuração no
+        // lugar de esquiva, por exemplo. Em branco, fica como estava.
+        if (reacao?.rollAttr) keys = [reacao.rollAttr];
+
         // Resolve cada candidata aplicando o modificador de Esquiva (-3 se
         // Indefeso) ao VALOR, e escolhe a de maior valor efetivo.
         const cands = keys.map((k) => {
@@ -2824,6 +2855,24 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         });
         defRolls.push(defRoll.roll);
         defTotal = defRoll.total;
+        // A REAÇÃO ACONTECE AGORA, antes de o ataque se concluir: uma
+        // redução de dano precisa estar de pé quando o dano for calculado, e
+        // um teleporte precisa ter tirado o personagem dali antes do acerto
+        // valer. Com "a mesma rolagem dispara os efeitos", o total da defesa
+        // vai congelado como total da ação — é ele que passa na CD dos alvos
+        // da reação e decide o que acontece.
+        let reacaoNota = "";
+        if (reacao) {
+          const r = await requestDefenseReactionRun(tActor, {
+            itemId: reacao.itemId, index: reacao.index,
+            frozenTotal: reacao.triggers ? defRoll.total : null,
+          });
+          if (r?.ok) {
+            reacaoNota = ` <span class="lig-def-reaction">[reação: ${reacao.label}]</span>`;
+          } else {
+            reacaoNota = ` <span class="lig-def-reaction ko">[reação ${reacao.label}: não foi possível usar]</span>`;
+          }
+        }
         // Supera a defesa E (se houver) a dificuldade fixa (CD efetiva do alvo).
         const beatDefense = defRoll.total < atkTotal;
         const tgtDC = effectiveDCFor(tActor);
@@ -2848,7 +2897,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         if (acertou) outcomeTag = '<span class="lig-outcome ok">Acertou!</span>';
         else if (!beatDefense) outcomeTag = '<span class="lig-outcome ko">Defendeu</span>';
         else outcomeTag = '<span class="lig-outcome ko">Não superou a CD</span>';
-        defInfo = ` — defesa ${defLabel}${chooseNote}: ${defRoll.total}${condNote}${dcNote} ${outcomeTag}`;
+        defInfo = ` — defesa ${defLabel}${chooseNote}: ${defRoll.total}${condNote}${reacaoNota}${dcNote} ${outcomeTag}`;
       } else if (fixedDC != null) {
         // Sem defesa, mas testa contra dificuldade fixa (CD efetiva do alvo).
         const tgtDC = effectiveDCFor(tActor);

@@ -279,6 +279,41 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
+### Reações de defesa
+Uma ação com **"Esta ação é uma defesa (reação)"** marcada não é usada por
+vontade própria: ela espera o ataque. Quando o personagem vira alvo, o
+sistema abre uma caixa **na tela de quem controla esse personagem**
+perguntando se quer gastar a reação com ela, no lugar da esquiva ou do
+bloqueio de sempre. Custa obrigatoriamente uma reação — o seletor de custo é
+imposto. Não responder a tempo, ou fechar a caixa, é defender normalmente:
+ninguém perde a defesa por não ter visto a pergunta.
+
+Dois campos aparecem com a caixa marcada:
+
+- **Rolagem da defesa** — com que atributo a defesa passa a ser rolada quando
+  a reação é usada. Em branco, continua sendo esquiva ou bloqueio.
+- **Esta rolagem também dispara os efeitos da ação** — marcada, o total da
+  defesa é também o total *desta* ação: é ele que passa (ou não) na CD dos
+  alvos dela e decide se os efeitos acontecem.
+
+**A rolagem de defesa sempre acontece.** Numa reação de teleporte o
+personagem se afasta do alcance, mas o ataque continua sendo resolvido contra
+um número: a reação muda *com o que* se rola e *o que mais* acontece, não
+*se* acontece.
+
+**Os efeitos da reação acontecem antes de o ataque se concluir** — uma
+redução de dano precisa estar de pé quando o dano for calculado, e um
+teleporte precisa ter tirado o personagem dali antes de o acerto valer.
+
+Um teleporte defensivo se monta assim: ação com *defesa* marcada, **Conjuração**
+como rolagem da defesa, *esta rolagem também dispara os efeitos* marcada e um
+efeito de teleporte. A mesma Conjuração defende do ataque e leva o
+personagem embora.
+
+A reação roda na máquina de quem reagiu — é a ficha dele que paga e o cartão
+sai no nome dele. Se a reação contra-atacar alguém que também tem reação, a
+corrente para aí: ninguém reage em cima da própria reação.
+
 ### Visão e luz do token
 Três tipos de efeito mexem no que o personagem **enxerga** e no que ele
 **ilumina**:

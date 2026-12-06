@@ -227,6 +227,27 @@
       Esta ação é corpo a corpo
     </label>
 
+    {{!-- REAÇÃO DE DEFESA: a ação espera o ataque em vez de ser usada por
+          vontade própria. Custa sempre uma reação. --}}
+    <label class="lig-inline-check" title="Marcada, esta ação vira uma REAÇÃO DE DEFESA: quando você for alvo de um ataque, o sistema pergunta se quer usá-la no lugar da defesa comum. Custa obrigatoriamente uma reação.">
+      <input type="checkbox" name="system.actions.{{i}}.isDefense" {{checked act.isDefense}}/>
+      Esta ação é uma defesa (reação)
+    </label>
+    {{#if act.isDefense}}
+    <div class="lig-item-row lig-def-row">
+      <label title="Com que atributo a defesa passa a ser rolada quando esta reação é usada. Em branco, continua sendo esquiva ou bloqueio, como seria sem ela.">Rolagem da defesa
+        <select name="system.actions.{{i}}.defenseRollAttr">
+          <option value="" {{#unless act.defenseRollAttr}}selected{{/unless}}>— manter esquiva / bloqueio</option>
+          {{selectOptions ../attackAttrs selected=act.defenseRollAttr}}
+        </select>
+      </label>
+      <label class="lig-inline-check" title="Marcada, o total dessa mesma rolagem de defesa também é o total DESTA ação: é ele que passa (ou não) na CD dos alvos dela e dispara os efeitos — teleporte, dano, o que a ação fizer. Desmarcada, a reação faz a rolagem dela à parte.">
+        <input type="checkbox" name="system.actions.{{i}}.defenseRollTriggers" {{checked act.defenseRollTriggers}}/>
+        Esta rolagem também dispara os efeitos da ação
+      </label>
+    </div>
+    {{/if}}
+
     <label class="lig-inline-check">
       <input type="checkbox" name="system.actions.{{i}}.scalingDamage" {{checked act.scalingDamage}}/>
       Dano escalonado (+1 por 2 pontos acima da defesa)
