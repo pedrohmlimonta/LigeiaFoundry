@@ -111,19 +111,22 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   as duas, não há faixa — e o movimento é **recusado**, não só pintado de
   vermelho. Com "Barrar ação sem a ação disponível" desmarcado, ele apenas
   avisa e deixa passar.
-- **Paredes barram o boneco.** Arrastar o token não atravessa parede, e o
-  sistema confere isso por conta própria — a opção *Paredes barram o token
-  ao arrastar* (ligada por padrão) garante a regra igual em qualquer mesa,
-  sem depender da configuração de movimento do Foundry. Duas coisas passam:
-  o **teletransporte**, que não percorre o caminho, e quem está
-  **Intangível**, que atravessa a matéria (há uma ação de movimento própria
-  para isso no HUD do token, que só aparece com a condição e custa
-  deslocamento como andar normal). O Mestre passa livre, para arrumar a cena.
+- **Paredes barram o boneco — inclusive o do Mestre.** O Foundry deixa o
+  Mestre arrastar sem restrição por padrão ("Unconstrained Movement"), e era
+  por aí que a parede estava sendo atravessada. O sistema confere por conta
+  própria, no gancho de movimento, e vale para **todo mundo**: paredes,
+  portas fechadas e janelas barram. O caminho inteiro é conferido, parada
+  por parada — contornar por fora não vale. A opção de mundo *Paredes barram
+  o token ao arrastar* (ligada por padrão) é o jeito de desligar a trava na
+  hora de montar o mapa. Duas coisas passam: o **teletransporte**, que não
+  percorre o caminho, e quem está **Intangível**, com a ação de movimento
+  própria no HUD do token — ela só aparece com a condição e custa
+  deslocamento como andar normal.
 - **Barreira mágica.** Na janela de qualquer parede há a marca *Barreira
-  mágica*. Por ela não passa **nem teletransporte, nem intangibilidade, nem
-  o Mestre** — é regra da ficção, não permissão de interface. Vale também
-  para o movimento das ações: um empurrão ou uma telecinese param nela, e o
-  cartão diz que pararam. Porta mágica **aberta** é passagem; fechada, não.
+  mágica*. Por ela não passa **nem teletransporte, nem intangibilidade** —
+  é regra da ficção, não permissão de interface. Vale também para o
+  movimento das ações: um empurrão ou uma telecinese param nela, e o cartão
+  diz que pararam. Porta mágica **aberta** é passagem; fechada, não.
 - **Só o arrastar do boneco é governado por isso.** O que uma AÇÃO move —
   teleporte, empurrão, puxão, deslocamento lateral, telecinese, arremesso,
   uma conjuração que reposiciona — não é barrado nem desconta deslocamento,

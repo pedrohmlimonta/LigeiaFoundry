@@ -532,9 +532,11 @@ export function registerMovementSettings() {
   game.settings.register(SYSTEM_ID, SETTING_WALLS, {
     name: "Paredes barram o token ao arrastar",
     hint:
-      "O boneco não atravessa paredes ao ser arrastado no mapa. Duas coisas passam mesmo assim: "
-      + "o teletransporte, que não percorre o caminho, e quem está Intangível. Uma parede marcada "
-      + "como BARREIRA MÁGICA (na janela da parede) barra até esses dois, e barra também o Mestre. "
+      "O boneco não atravessa paredes, portas fechadas nem janelas ao ser arrastado no mapa — "
+      + "nem o do Mestre, que o Foundry deixa passar livre por padrão. Duas coisas passam mesmo "
+      + "assim: o teletransporte, que não percorre o caminho, e quem está Intangível (há uma ação "
+      + "de movimento própria no HUD do token, que só aparece com a condição). Uma parede marcada "
+      + "como BARREIRA MÁGICA, na janela da parede, barra até esses dois. "
       + "Desmarque esta opção para arrumar a cena sem tropeçar nas paredes.",
     scope: "world",
     config: true,
@@ -666,28 +668,104 @@ export function wallBlockReason({ actor, origin, dest, teleport = false, scene =
  * Não alcança o movimento das AÇÕES: aquele já trata paredes no seu próprio
  * cálculo (ver doMove), e chega aqui marcado com `ligeiaForced`.
  */
+/** As ações de movimento que o sistema considera travessia legítima. */
+const THROUGH_ACTIONS = new Set([FORCED_NOWALLS, INTANGIBLE_ACTION, "blink", "displace"]);
+
+/**
+ * Este trecho de caminho pode acontecer? Devolve o motivo do bloqueio, ou "".
+ *
+ * Trabalha em CENTROS de token, em pixels, e é o único lugar onde a regra
+ * das paredes é decidida: os dois ganchos abaixo apenas lhe entregam os
+ * pontos.
+ */
+function trechoBloqueado({ actor, de, para, acao, scene }) {
+  const atravessa = typeof acao === "string" && THROUGH_ACTIONS.has(acao);
+  const teleporta = acao === "blink" || acao === "displace";
+  // Quem atravessa por ação própria (intangível, telecinese que ignora
+  // paredes) só é barrado pela barreira mágica.
+  if (atravessa || teleporta) {
+    return crossesMagicWall(de, para, scene)
+      ? (teleporta ? "uma barreira mágica impede o teletransporte"
+        : "há uma barreira mágica no caminho")
+      : "";
+  }
+  return wallBlockReason({ actor, origin: de, dest: para, teleport: false, scene });
+}
+
+/** Os centros do caminho de um movimento: de onde o token está até cada parada. */
+function caminhoDoMovimento(tokenDoc, movement) {
+  const gs = gridSize();
+  const meio = (p) => ({
+    x: (p?.x ?? tokenDoc.x) + ((tokenDoc.width ?? 1) * gs) / 2,
+    y: (p?.y ?? tokenDoc.y) + ((tokenDoc.height ?? 1) * gs) / 2,
+  });
+  const paradas = Array.isArray(movement?.waypoints) && movement.waypoints.length
+    ? movement.waypoints
+    : [movement?.destination].filter(Boolean);
+  return { inicio: centerOf(tokenDoc), paradas, meio };
+}
+
+/**
+ * Trava as paredes no movimento do token.
+ *
+ * Duas portas de entrada, porque o Foundry tem duas:
+ *
+ *  - `preMoveToken` é o caminho do ARRASTAR na V13. É aqui que a trava
+ *    precisa estar: por padrão o Foundry deixa o MESTRE mover sem restrição
+ *    ("Unconstrained Movement"), que é justamente como a parede estava
+ *    sendo atravessada. Este gancho vê todas as paradas do caminho, não só
+ *    o destino — contornar a parede por fora não vale.
+ *
+ *  - `preUpdateToken` apanha o que mexe na posição por fora desse caminho
+ *    (macros, módulos, código antigo).
+ *
+ * A opção de mundo "Paredes barram o token ao arrastar" desliga as duas.
+ * Qualquer erro no meio do caminho BARRA, em vez de deixar passar: uma
+ * trava que falha aberta não é trava.
+ */
 function registerWallGuard() {
+  const ligada = () => {
+    try { return game.settings.get(SYSTEM_ID, SETTING_WALLS) !== false; }
+    catch (e) { return true; }   // ainda não registrada: vale a regra
+  };
+
+  // ----- o caminho do arrastar (Foundry V13) -----
+  Hooks.on("preMoveToken", (tokenDoc, movement, operation) => {
+    if (operation?.ligeiaForced || movement?.ligeiaForced) return;
+    if (!ligada()) return;
+    const actor = tokenDoc.actor;
+    const { inicio, paradas, meio } = caminhoDoMovimento(tokenDoc, movement);
+    let de = inicio;
+    for (const parada of paradas) {
+      const para = meio(parada);
+      const acao = parada?.action ?? movement?.action;
+      const motivo = trechoBloqueado({ actor, de, para, acao, scene: tokenDoc.parent });
+      if (motivo) {
+        ui.notifications?.warn(`${tokenDoc.name}: ${motivo}.`);
+        return false;
+      }
+      de = para;
+    }
+    return undefined;
+  });
+
+  // ----- qualquer outro jeito de mudar a posição -----
   Hooks.on("preUpdateToken", (tokenDoc, changed, options) => {
     if (!("x" in changed) && !("y" in changed)) return;
     if (options?.ligeiaForced) return;      // movimento vindo de uma ação
-    if (!game.settings?.get?.(SYSTEM_ID, SETTING_WALLS)) return;
-    // O Mestre arrumando a cena passa livre, como em todo o resto do
-    // sistema — menos pela barreira mágica, que também é dele respeitar
-    // quando ele está jogando um monstro (ver abaixo).
-    const origem = centerOf(tokenDoc);
+    // Já conferido no gancho de cima: não barrar duas vezes nem avisar duas.
+    if (options?.movement) return;
+    if (!ligada()) return;
+    const gs = gridSize();
     const destino = {
-      x: (changed.x ?? tokenDoc.x) + (tokenDoc.width ?? 1) * gridSize() / 2,
-      y: (changed.y ?? tokenDoc.y) + (tokenDoc.height ?? 1) * gridSize() / 2,
+      x: (changed.x ?? tokenDoc.x) + ((tokenDoc.width ?? 1) * gs) / 2,
+      y: (changed.y ?? tokenDoc.y) + ((tokenDoc.height ?? 1) * gs) / 2,
     };
-    const actor = tokenDoc.actor;
-    const motivo = wallBlockReason({
-      actor, origin: origem, dest: destino, teleport: false, scene: tokenDoc.parent,
+    const motivo = trechoBloqueado({
+      actor: tokenDoc.actor, de: centerOf(tokenDoc), para: destino,
+      acao: options?.action, scene: tokenDoc.parent,
     });
     if (!motivo) return;
-    // Barreira mágica barra todo mundo, o Mestre incluído: é uma regra da
-    // ficção, não uma permissão de interface.
-    const magica = motivo.includes("mágica");
-    if (!magica && game.user.isGM) return;
     ui.notifications?.warn(`${tokenDoc.name}: ${motivo}.`);
     return false;
   });
