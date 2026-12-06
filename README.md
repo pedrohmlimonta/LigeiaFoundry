@@ -111,22 +111,23 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   as duas, não há faixa — e o movimento é **recusado**, não só pintado de
   vermelho. Com "Barrar ação sem a ação disponível" desmarcado, ele apenas
   avisa e deixa passar.
-- **Paredes barram o boneco — inclusive o do Mestre.** O Foundry deixa o
-  Mestre arrastar sem restrição por padrão ("Unconstrained Movement"), e era
-  por aí que a parede estava sendo atravessada. O sistema confere por conta
-  própria, no gancho de movimento, e vale para **todo mundo**: paredes,
-  portas fechadas e janelas barram. O caminho inteiro é conferido, parada
-  por parada — contornar por fora não vale. A opção de mundo *Paredes barram
-  o token ao arrastar* (ligada por padrão) é o jeito de desligar a trava na
-  hora de montar o mapa. Duas coisas passam: o **teletransporte**, que não
-  percorre o caminho, e quem está **Intangível**, com a ação de movimento
-  própria no HUD do token — ela só aparece com a condição e custa
-  deslocamento como andar normal.
+- **Paredes param o boneco — inclusive o do Mestre.** O token **encosta na
+  parede e fica**, como já acontecia com os jogadores: nada é recusado e
+  nenhum aviso aparece. Quem faz isso é o próprio Foundry; o que o sistema
+  faz é tirar a dispensa que o Mestre tem por padrão ("Unconstrained
+  Movement"), que era por onde a parede estava sendo atravessada. A opção de
+  mundo *Paredes barram o token ao arrastar* (ligada por padrão) devolve a
+  dispensa, para montar o mapa em paz. Quem está **Intangível** atravessa, e
+  tem uma ação de movimento própria no HUD do token — ela só aparece com a
+  condição e custa deslocamento como andar normal.
 - **Barreira mágica.** Na janela de qualquer parede há a marca *Barreira
-  mágica*. Por ela não passa **nem teletransporte, nem intangibilidade** —
-  é regra da ficção, não permissão de interface. Vale também para o
-  movimento das ações: um empurrão ou uma telecinese param nela, e o cartão
-  diz que pararam. Porta mágica **aberta** é passagem; fechada, não.
+  mágica*. Para quem anda ela é uma parede como outra qualquer; o que ela
+  acrescenta é barrar **quem atravessaria**: o teletransporte e a
+  intangibilidade. É o único caso em que o movimento é recusado por inteiro,
+  com um aviso dizendo o motivo — sem ele o token ficaria parado sem
+  explicação. Vale também para o movimento das ações: um empurrão ou uma
+  telecinese param nela, e o cartão diz que pararam. Porta mágica **aberta**
+  é passagem; fechada, não.
 - **Só o arrastar do boneco é governado por isso.** O que uma AÇÃO move —
   teleporte, empurrão, puxão, deslocamento lateral, telecinese, arremesso,
   uma conjuração que reposiciona — não é barrado nem desconta deslocamento,
