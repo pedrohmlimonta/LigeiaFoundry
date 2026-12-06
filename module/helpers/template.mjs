@@ -387,7 +387,7 @@ function coneData(length, angle, x, y, direction, persistFlags = null, followTok
  * começa na origem e segue a direção informada.
  * @returns {Actor[]} atores mirados
  */
-export function targetTokensInRay(ox, oy, directionDeg, length, width, filterFn = null) {
+export function targetTokensInRay(ox, oy, directionDeg, length, width, filterFn = null, excluirId = null) {
   const lenPx = toPx(length);
   const widPx = toPx(width);
   const rad = (Number(directionDeg) || 0) * Math.PI / 180;
@@ -400,7 +400,7 @@ export function targetTokensInRay(ox, oy, directionDeg, length, width, filterFn 
     if (ao_longo < 0 || ao_longo > lenPx) return false;
     const lateral = -dx * sin + dy * cos;         // distância perpendicular
     return Math.abs(lateral) <= widPx / 2;
-  }, filterFn);
+  }, filterFn, excluirId);
 }
 
 /**
@@ -408,7 +408,7 @@ export function targetTokensInRay(ox, oy, directionDeg, length, width, filterFn 
  * abertura "angle" (graus), centrado na direção informada.
  * @returns {Actor[]} atores mirados
  */
-export function targetTokensInCone(ox, oy, directionDeg, length, angleDeg, filterFn = null) {
+export function targetTokensInCone(ox, oy, directionDeg, length, angleDeg, filterFn = null, excluirId = null) {
   const lenPx = toPx(length);
   const rad = (Number(directionDeg) || 0) * Math.PI / 180;
   const meia = ((Number(angleDeg) || 45) * Math.PI / 180) / 2;
@@ -422,16 +422,23 @@ export function targetTokensInCone(ox, oy, directionDeg, length, angleDeg, filte
     while (delta > Math.PI) delta -= 2 * Math.PI;
     while (delta < -Math.PI) delta += 2 * Math.PI;
     return Math.abs(delta) <= meia;
-  }, filterFn);
+  }, filterFn, excluirId);
 }
 
 /**
  * Base comum: mira os tokens cujo centro satisfaz o teste geométrico e que
  * passam pelo filtro de alvos (só aliados / só inimigos).
+ *
+ * `excluirId` tira um token da mira custe o que custar — é por ele que o
+ * CONE e a LINHA não pegam quem os lançou: as duas formas partem do token
+ * de quem age, então o conjurador está sempre na origem e seria sempre
+ * atingido. Uma área em volta de si (círculo) não usa isto: ali estar no
+ * meio é o ponto, e quem decide é o "afeta também a fonte" da ação.
  */
-function targetTokensWhere(dentro, filterFn = null) {
+function targetTokensWhere(dentro, filterFn = null, excluirId = null) {
   try {
     let alvos = canvas.tokens.placeables.filter((tk) => dentro(tk.center));
+    if (excluirId) alvos = alvos.filter((tk) => tk.id !== excluirId);
     if (typeof filterFn === "function") alvos = alvos.filter((tk) => tk.actor && filterFn(tk.actor));
     const ids = new Set(alvos.map((tk) => tk.id));
     for (const tk of canvas.tokens.placeables) {
@@ -539,9 +546,12 @@ export async function placeShapeTemplate(actor, spec, persistFlags = null, filte
       initialLayer?.activate();
     };
 
+    // O cone e a linha PARTEM do token de quem age: ele está na origem, e
+    // estaria sempre dentro da própria forma. Fica de fora.
+    const semOConjurador = token?.id || null;
     const mirar = (dados) => (spec.kind === "cone"
-      ? targetTokensInCone(dados.x, dados.y, dados.direction, spec.length, spec.angle, filterFn)
-      : targetTokensInRay(dados.x, dados.y, dados.direction, spec.length, spec.width, filterFn));
+      ? targetTokensInCone(dados.x, dados.y, dados.direction, spec.length, spec.angle, filterFn, semOConjurador)
+      : targetTokensInRay(dados.x, dados.y, dados.direction, spec.length, spec.width, filterFn, semOConjurador));
 
     const onClick = async (event) => {
       if (finished) return;
@@ -653,6 +663,11 @@ export async function placeTemplateForAction(actor, item, action) {
     // linha/cone/área: usa os alvos mirados (aplicando o filtro de alvos)
     let targeted = Array.from(game.user?.targets ?? []).map((t) => t.actor).filter(Boolean);
     if (filterFn) targeted = targeted.filter(filterFn);
+    // Cone e linha partem de quem age: ele não entra na própria forma,
+    // mesmo que esteja mirado por engano.
+    if (mode === "line" || mode === "cone" || mode === "lineCustom") {
+      targeted = targeted.filter((a) => a !== actor);
+    }
     ui.notifications?.info(`Área de ${radius}m: usando os alvos mirados (sem círculo visual no V14). Mire os alvos atingidos.`);
     return { proceed: true, actors: targeted, templateId: null };
   }

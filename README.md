@@ -232,6 +232,13 @@ mostra numa caixa só os efeitos encontrados em **todos os alvos atingidos**,
 agrupados por quem os carrega e com a classe de cada um, e você decide quais
 anular — marcar além do limite solta o mais antigo.
 
+### Cone e linha não pegam quem lança
+As duas formas **partem do token de quem age** — ele está na origem, e
+estaria sempre dentro da própria forma. Por isso quem lança fica de fora da
+mira de cone e de linha, sempre. O **círculo** é outro caso: ali estar no
+meio é o ponto, e quem decide se a fonte é afetada é a opção *Afeta também
+a fonte* da ação.
+
 ### Emanações
 Uma ação de área ou aura pode deixar a área no mapa e reaplicar-se a quem
 iniciar o turno dentro dela. Além disso, um **efeito do tipo Emanação** cria
