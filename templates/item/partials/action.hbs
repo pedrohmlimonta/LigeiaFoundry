@@ -593,19 +593,52 @@
               <option value="condition" {{#if (eq fx.fxType "condition")}}selected{{/if}}>Condição</option>
               <option value="size" {{#if (eq fx.fxType "size")}}selected{{/if}}>Tamanho</option>
               <option value="restore" {{#if (eq fx.fxType "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
+              <option value="areaFilter" {{#if (eq fx.fxType "areaFilter")}}selected{{/if}}>Forçar filtro de área (só aliados / só inimigos)</option>
+              <option value="adjAlliesFoe" {{#if (eq fx.fxType "adjAlliesFoe")}}selected{{/if}}>Por aliados adjacentes ao alvo</option>
+              <option value="adjAlliesSelf" {{#if (eq fx.fxType "adjAlliesSelf")}}selected{{/if}}>Por aliados adjacentes a você</option>
+              <option value="adjEnemiesSelf" {{#if (eq fx.fxType "adjEnemiesSelf")}}selected{{/if}}>Por inimigos adjacentes a você</option>
+              <option value="vision" {{#if (eq fx.fxType "vision")}}selected{{/if}}>Visão (alcance e modo)</option>
+              <option value="light" {{#if (eq fx.fxType "light")}}selected{{/if}}>Luz pessoal (tocha)</option>
+              <option value="visionBlock" {{#if (eq fx.fxType "visionBlock")}}selected{{/if}}>Impedir um modo de visão</option>
               <option value="granted" {{#if (eq fx.fxType "granted")}}selected{{/if}}>Aplicar item</option>
             </select>
           </label>
-          <label>{{#if (eq fx.fxType "condition")}}Condição{{else}}{{#if (eq fx.fxType "size")}}Categoria{{else}}{{#if (eq fx.fxType "restore")}}Recurso{{else}}Alvo{{/if}}{{/if}}{{/if}}
+          <label>{{#if (eq fx.fxType "condition")}}Condição{{else}}{{#if (eq fx.fxType "size")}}Categoria{{else}}{{#if (eq fx.fxType "restore")}}Recurso{{else}}{{#if (eq fx.fxType "light")}}Animação{{else}}{{#if (eq fx.fxType "vision")}}Modo{{else}}{{#if (eq fx.fxType "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
             <select name="system.actions.{{i}}.appliesEffects.{{fi}}.fxTarget">
               {{selectOptions fx.targetChoices selected=fx.fxTarget}}
             </select>
           </label>
           {{#unless (eq fx.fxType "condition")}}
-          <label>{{#if (or (eq fx.fxType "reroll1") (eq fx.fxType "reroll6"))}}Qtd. dados{{else}}Valor{{/if}}
+          <label>{{#if (or (eq fx.fxType "reroll1") (eq fx.fxType "reroll6"))}}Qtd. dados{{else}}{{#if (eq fx.fxType "light")}}Raio total (m){{else}}{{#if (eq fx.fxType "vision")}}Alcance (m){{else}}Valor{{/if}}{{/if}}{{/if}}
             <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxValue" value="{{fx.fxValue}}" placeholder="ex.: 2 ou floor(@nivel/2)" title="Número ou fórmula com as SUAS @variáveis, resolvida na hora de aplicar (sem dados como 1d6)"/>
           </label>
           {{/unless}}
+          {{#if (or (or (eq fx.fxType "adjAlliesFoe") (eq fx.fxType "adjAlliesSelf")) (eq fx.fxType "adjEnemiesSelf"))}}
+          <label title="A cada quantas criaturas adjacentes o valor conta uma vez. Com 2 e valor +1, dois ao redor dão +1 e quatro dão +2; com 1 e valor +2, cada um dá +2. Sobras não contam.">a cada
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxPer" value="{{fx.fxPer}}" placeholder="1"/>
+          </label>
+          {{/if}}
+          {{#if (eq fx.fxType "light")}}
+          <label title="Raio de luz MÉDIA, em metros (a penumbra em volta da luz forte). Em branco acompanha o raio total.">Raio médio (m)
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightDim" value="{{fx.fxLightDim}}" placeholder="= total"/>
+          </label>
+          <label title="Cor da luz. Em branco, a luz é branca.">Cor
+            <input type="color" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightColor" value="{{#if fx.fxLightColor}}{{fx.fxLightColor}}{{else}}#ffffff{{/if}}"/>
+          </label>
+          <label title="Intensidade da cor: 0 a 1. Quanto mais alto, mais a cor tinge a luz.">Intens. da cor
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightAlpha" value="{{fx.fxLightAlpha}}" placeholder="0.5"/>
+          </label>
+          <label title="Velocidade da animação: 0 a 10.">Vel. anim.
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightSpeed" value="{{fx.fxLightSpeed}}" placeholder="5"/>
+          </label>
+          <label title="Intensidade da animação: 1 a 10.">Intens. anim.
+            <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightIntensity" value="{{fx.fxLightIntensity}}" placeholder="5"/>
+          </label>
+          <label class="lig-inline-check" title="Marcada, a luz NÃO vai para o alvo: fica acesa no chão onde a área cair, pelo tempo que a área durar. Só vale em ações de área, aura, cone ou linha.">
+            <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxLightArea" {{checked fx.fxLightArea}}/>
+            Acender na área (fica no lugar)
+          </label>
+          {{/if}}
           {{#if (or (eq fx.fxType "reroll1") (eq fx.fxType "reroll6"))}}
           <label class="lig-inline-check" title="Rerrolar TODOS os dados que caírem nesse valor">
             <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxAll" {{checked fx.fxAll}}/>

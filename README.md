@@ -253,6 +253,71 @@ mira de cone e de linha, sempre. O **círculo** é outro caso: ali estar no
 meio é o ponto, e quem decide se a fonte é afetada é a opção *Afeta também
 a fonte* da ação.
 
+### Quem está em volta: cerco e aperto
+Três tipos de efeito leem o mapa na hora da rolagem e contam **criaturas
+adjacentes** — ao lado, em diagonal ou encostadas no corpo de um token
+grande:
+
+| Tipo | Conta |
+|---|---|
+| **Por aliados adjacentes ao alvo** | aliados colados no ALVO do ataque, sem contar quem ataca |
+| **Por aliados adjacentes a você** | aliados colados em QUEM ROLA |
+| **Por inimigos adjacentes a você** | inimigos colados em QUEM ROLA |
+
+Cada um tem um **valor** e um **a cada**: o valor conta uma vez a cada tantas
+criaturas, e a sobra não conta. *+1 a cada 2 aliados* dá +1 com dois ou três
+ao redor e +2 com quatro; *+2 a cada 1* dá +2 por cabeça. Para uma
+**penalidade**, o valor é negativo: *-2 a cada 1 inimigo* tira 2 por inimigo
+em volta.
+
+Como qualquer bônus, miram **todas as rolagens**, **um atributo** ou uma
+**categoria** (ataque, defesa...), e existem nas duas formas: efeito do item
+e efeito aplicável por uma ação.
+
+Aliado e inimigo seguem a regra desta página: são relativos a quem rola. O
+cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
+tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
+não paga o custo da contagem.
+
+### Visão e luz do token
+Três tipos de efeito mexem no que o personagem **enxerga** e no que ele
+**ilumina**:
+
+| Tipo | Alvo | Valor | Extras |
+|---|---|---|---|
+| **Visão (alcance e modo)** | o modo de visão, ou *só o alcance* | alcance em metros | — |
+| **Luz pessoal (tocha)** | a animação da chama | raio total (m) | raio médio, cor, intensidade da cor, velocidade e intensidade da animação, acender na área |
+| **Impedir um modo de visão** | o modo proibido | — | — |
+
+A lista de modos é a do **mundo**, não uma lista nossa: visão no escuro,
+visão sísmica e o que qualquer módulo tiver registrado aparecem sozinhos. Um
+efeito pode trocar o modo, esticar o alcance ou as duas coisas — com o
+alcance em branco o modo troca e a vista fica como está, e com o alvo em *só
+o alcance* a vista estica sem trocar o modo. Trocar o modo leva junto a
+aparência dele, como faz o seletor da ficha de token: visão no escuro chega
+em preto e branco, não colorida.
+
+**A pilha.** Visão e luz são duas pilhas separadas — uma tocha não apaga a
+visão no escuro. Em cada uma vale a camada **ativada por último**; ao
+desligá-la volta a anterior que ainda esteja de pé, e assim por diante até os
+efeitos passivos, que ficam no fundo. Sem camada nenhuma, o token volta
+exatamente à configuração que tinha antes — ela é guardada no próprio token
+na primeira alteração.
+
+**O bloqueio.** Uma complicação que proíbe um modo vale contra tudo: a camada
+que tentar usar o modo proibido é pulada inteira e a pilha segue descendo, e
+nem a configuração original do token escapa. É assim que se faz o personagem
+que enxerga só em preto e branco — uma complicação que *impede a visão
+básica* e *dá a monocromática*: ele nunca mais volta à visão comum, nem ao
+perder os outros efeitos.
+
+**Luz na área.** Um efeito de luz com *acender na área* marcada não vai para
+quem foi atingido: acende no chão, onde a área caiu, e fica lá pelo tempo que
+a área durar. Quando a área some — por tempo, por dissipação ou pela mão do
+Mestre — a luz some junto. Jogador não tem permissão para criar luz de cena,
+então o pedido passa pelo Mestre; se nenhum estiver conectado na hora em que
+a área acaba, a luz é recolhida na próxima vez que um Mestre abrir a cena.
+
 ### Emanações
 Uma ação de área ou aura pode deixar a área no mapa e reaplicar-se a quem
 iniciar o turno dentro dela. Além disso, um **efeito do tipo Emanação** cria

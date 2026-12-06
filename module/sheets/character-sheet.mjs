@@ -1,7 +1,8 @@
 /**
  * Ficha de Personagem do Ligeia — Foundry V13 (ApplicationV2).
  */
-import { rollLigeia, postRollToChat, rollItemAction, resolveAttr, rerollFor, critFor, spendItemCosts, applyDamageToActor, applyHealingToActor, actorRollData } from "../helpers/dice.mjs";
+import { rollLigeia, postRollToChat, rollItemAction, resolveAttr, rerollFor, critFor, spendItemCosts, applyDamageToActor, applyHealingToActor, actorRollData,
+         adjacencyMods } from "../helpers/dice.mjs";
 import { rollSingleEndEffect } from "../helpers/turn-effects.mjs";
 import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp } from "../apps/roll-dialog.mjs";
 import { requestRollConfig } from "../helpers/roll-request.mjs";
@@ -14,7 +15,7 @@ import { performRest, performMedicalCare, DEATH_HP } from "../helpers/wounds.mjs
 import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PREFIX, tipagensComoAlvos,
          activationLevelChoices, activationLevelOf, LEVELED_TYPES,
          chainTargetKeys, actionShowsInSheet, defesasComoAlvos, resistenciasComoAlvos,
-         tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX,
+         tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX, ADJACENCY_TYPES,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
@@ -24,6 +25,7 @@ import { createSustainLink, isSustainLink } from "../helpers/sustain.mjs";
 import { actionEconomyOn, spendActions, refundActions, restoreActions, actionPoolFor, poolEntries,
          conditionActionLimits, ACTION_TYPES } from "../helpers/actions.mjs";
 import { artRowsFor, tokenArtFor, healthPercent } from "../helpers/token-art.mjs";
+import { visionModeChoices, lightAnimChoices, visionModeLabel } from "../helpers/vision.mjs";
 import { pedirItemParaEncantar, applyEnchantment, removeEnchantment } from "../helpers/enchant.mjs";
 import { theatreRowsFor, theatreActive } from "../helpers/theatre-art.mjs";
 
@@ -392,6 +394,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     };
     const targetsFor = (type) => {
       switch (type) {
+        // Os três de adjacência miram as mesmas rolagens que um bônus comum.
+        case "adjAlliesFoe": case "adjAlliesSelf": case "adjEnemiesSelf":
         case "bonus": case "attr": case "dice": case "rollDice": case "reroll1": case "reroll6": case "crit": case "fumble":
         case "autocrit": return rollTargets;
         case "immune": return immuneTargets;
@@ -406,6 +410,13 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         case "condition": return condTargets;
         case "size": return sizeTargets;
         case "restore": return { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" };
+        // Filtro de área forçado: enquanto o efeito durar, TODAS as áreas e
+        // auras do dono passam a pegar só um lado.
+        case "areaFilter": return { enemies: "Só inimigos", allies: "Só aliados" };
+        // Modo de visão e animação de luz saem do que o mundo registrou.
+        case "vision": return visionModeChoices();
+        case "visionBlock": return visionModeChoices({ keep: false });
+        case "light": return lightAnimChoices();
         // "Item aplicado" não tem alvo: o efeito só segura os itens que
         // a ação pôs na ficha, e quem os lista é o próprio efeito.
         case "granted": return { all: "—" };
@@ -422,6 +433,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         fx0: e0,
         fx0Type: type0,
         fx0TargetChoices: targetsFor(type0),
+        fx0IsLight: type0 === "light",
         // Alvos com argumento digitado (tipagem de arma, item, circunstância).
         ...(() => {
           const { prefixo, arg } = splitTargetArg(e0?.target);
@@ -441,6 +453,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         })(),
         fx0IsReroll: type0 === "reroll1" || type0 === "reroll6",
         fx0IsVuln: type0 === "vuln",
+        // Os de adjacência ganham o campo "a cada quantos".
+        fx0IsAdjacency: ADJACENCY_TYPES.has(type0),
         // Nome do item que este efeito encantou (para mostrar na ficha).
         enchantItemName: ae.enchantItemId ? (actor.items.get(ae.enchantItemId)?.name || "") : "",
         // VÍNCULO DE SUSTENTAÇÃO: este efeito não modifica nada — ele segura
@@ -472,6 +486,13 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
               if (e.type === "crit") return `Crítico ≥${12 - (Number(e.value) || 0)}`;
               if (e.type === "fumble") return `Falha ≤${2 + (Number(e.value) || 0)}`;
               if (e.type === "areaFilter") return `Áreas: ${e.target === "allies" ? "só aliados" : "só inimigos"}`;
+              if (e.type === "vision") {
+                const alc = e.value === "" || e.value === null || e.value === undefined ? "" : `${e.value}m`;
+                const modo = e.target && e.target !== "keep" ? visionModeLabel(e.target) : "";
+                return ["Visão", modo, alc].filter(Boolean).join(" · ");
+              }
+              if (e.type === "light") return `Luz ${e.value || 0}m`;
+              if (e.type === "visionBlock") return `Sem ${visionModeLabel(e.target)}`;
               return `${fxTypeLabels[e.type] || e.type} ${sign}${e.value}${kind} ${e.target || ""}`.trim();
             })
             .join(", "),
@@ -527,6 +548,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.effectTypeLabels = {
       dice: "Dados", rollDice: "Dados (rolagem)", bonus: "Bônus", stat: "Modifica", set: "Define",
       attr: "Atributo", damage: "Dano", rd: "Red. Dano", vuln: "Vulnerab.", tempHp: "Sobrevida", areaFilter: "Filtro de área", info: "Condição",
+      vision: "Visão", light: "Luz", visionBlock: "Visão proibida",
     };
     context.effectTargetLabels = {
       all: "todas", forca: "Força", agilidade: "Agilidade", vigor: "Vigor",
@@ -959,6 +981,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       // Identidade própria desde o começo: é por ela que a mesclagem do
       // formulário reencontra o efeito se a lista mudar de ordem.
       fxId: foundry.utils.randomID(),
+      // Linha criada à mão agora: é a mais recente da pilha de visão e luz.
+      appliedAt: Date.now(),
       source: "",
     });
     this.#fxOpInProgress = true;
@@ -1428,12 +1452,15 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const rm = actor.system?.rollMods || {};
     const rr = rerollFor(actor, key);
     const cr = critFor(actor, key);
+    // ADJACÊNCIA: quem está em volta na hora. Numa rolagem da ficha o
+    // "alvo" é quem estiver mirado, se houver.
+    const adj = adjacencyMods(actor, { key, foe: currentTargetActors()[0] || null });
     await LigeiaCharacterSheet.#rollWithDialog({
       actor,
       label: labels[key] || key,
       attribute: attr.value,
       improvement: attr.dice + (attr.rollDice || 0) + (rm.all?.dice || 0),
-      bonus: (rm.all?.bonus || 0) + (attr.rollBonus || 0),
+      bonus: (rm.all?.bonus || 0) + (attr.rollBonus || 0) + adj.bonus,
       reroll: rr,
       crit: cr,
     });
@@ -1496,7 +1523,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           attribute: d.value,
           improvement: dImp,
           baseDice: dBaseDice,
-          bonus: (drm.all?.bonus || 0) + (drm.defense?.bonus || 0) + (d.rollBonus || 0) + dBonus,
+          bonus: (drm.all?.bonus || 0) + (drm.defense?.bonus || 0) + (d.rollBonus || 0) + dBonus
+            + adjacencyMods(defActor, { key: defAttr, category: "defense", foe: actor }).bonus,
           reroll1: drr.reroll1, reroll6: drr.reroll6,
           critBonus: dcr.critBonus, failBonus: dcr.failBonus,
         });
@@ -1543,12 +1571,13 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const rm = actor.system?.rollMods || {};
     const rr = rerollFor(actor, key);
     const cr = critFor(actor, key);
+    const adj = adjacencyMods(actor, { key, foe: currentTargetActors()[0] || null });
     await LigeiaCharacterSheet.#rollWithDialog({
       actor,
       label: labels[key] || key,
       attribute: r.value,
       improvement: r.dice + (r.rollDice || 0) + (rm.all?.dice || 0),
-      bonus: (rm.all?.bonus || 0) + (r.rollBonus || 0),
+      bonus: (rm.all?.bonus || 0) + (r.rollBonus || 0) + adj.bonus,
       reroll: rr,
       crit: cr,
     });

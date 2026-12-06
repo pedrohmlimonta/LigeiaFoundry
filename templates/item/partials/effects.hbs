@@ -33,8 +33,32 @@
     </select>
     {{/if}}
     {{#unless (eq eff.type "areaFilter")}}
-    <input type="text" name="system.effects.{{i}}.value" value="{{eff.value}}" class="lig-narrow" title="{{#if eff.isReroll}}Quantos dados rerrolar (0+){{else}}Valor (negativo reduz){{/if}} — aceita fórmulas: @nivel, floor(@nivel/2)... (sem dados como 1d6)"/>
+    <input type="text" name="system.effects.{{i}}.value" value="{{eff.value}}" class="lig-narrow" title="{{#if eff.isReroll}}Quantos dados rerrolar (0+){{else}}{{#if eff.isLight}}Raio de luz TOTAL, em metros{{else}}Valor (negativo reduz){{/if}}{{/if}} — aceita fórmulas: @nivel, floor(@nivel/2)... (sem dados como 1d6)"/>
     {{/unless}}
+    {{#if eff.isAdjacency}}
+    <label class="lig-inline-mini" title="A cada quantas criaturas adjacentes o valor conta uma vez. Com 2 e valor +1, dois ao redor dão +1 e quatro dão +2; com 1 e valor +2, cada um dá +2. Sobras não contam.">a cada
+      <input type="text" name="system.effects.{{i}}.per" value="{{eff.per}}" class="lig-narrow"/>
+    </label>
+    {{/if}}
+    {{#if eff.isLight}}
+    {{!-- LUZ PESSOAL: o valor acima é o raio TOTAL e o seletor de alvo é a
+          animação da chama. Aqui vem o resto da tocha. --}}
+    <label class="lig-inline-mini" title="Raio de luz MÉDIA, em metros (a penumbra em volta da luz forte). Em branco acompanha o raio total.">médio
+      <input type="text" name="system.effects.{{i}}.lightDim" value="{{eff.lightDim}}" class="lig-narrow"/>
+    </label>
+    <label class="lig-inline-mini" title="Cor da luz. Em branco, a luz é branca.">cor
+      <input type="color" name="system.effects.{{i}}.lightColor" value="{{#if eff.lightColor}}{{eff.lightColor}}{{else}}#ffffff{{/if}}"/>
+    </label>
+    <label class="lig-inline-mini" title="Intensidade da cor: 0 a 1. Quanto mais alto, mais a cor tinge a luz.">int. cor
+      <input type="text" name="system.effects.{{i}}.lightAlpha" value="{{eff.lightAlpha}}" class="lig-narrow"/>
+    </label>
+    <label class="lig-inline-mini" title="Velocidade da animação: 0 a 10.">vel
+      <input type="text" name="system.effects.{{i}}.lightSpeed" value="{{eff.lightSpeed}}" class="lig-narrow"/>
+    </label>
+    <label class="lig-inline-mini" title="Intensidade da animação: 1 a 10.">int
+      <input type="text" name="system.effects.{{i}}.lightIntensity" value="{{eff.lightIntensity}}" class="lig-narrow"/>
+    </label>
+    {{/if}}
     {{#if eff.isReroll}}
     <label class="lig-inline-check" title="Rerrolar TODOS os dados que caírem nesse valor">
       <input type="checkbox" name="system.effects.{{i}}.rerollAll" {{checked eff.rerollAll}}/> todos

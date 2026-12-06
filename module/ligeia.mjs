@@ -23,6 +23,7 @@ import { snapshotTransformLinks, syncTransformLinks } from "./helpers/transform.
 import { registerTokenLinkSettings, registerTokenLinkHooks, migrateTokenLinks, registerTokenSizeHooks, syncTokenSize } from "./helpers/token-link.mjs";
 import { registerTokenBarSettings, registerTokenBarHooks } from "./helpers/token-bars.mjs";
 import { registerTokenArtHooks } from "./helpers/token-art.mjs";
+import { registerVisionHooks } from "./helpers/vision.mjs";
 import { registerTheatreArtHooks } from "./helpers/theatre-art.mjs";
 import { registerChatPrivacyHooks } from "./helpers/chat-privacy.mjs";
 import { syncConditionEffects } from "./helpers/conditions.mjs";
@@ -73,6 +74,7 @@ Hooks.once("init", function () {
   registerTokenBarHooks();
   // A arte do token acompanha o ferimento do personagem.
   registerTokenArtHooks();
+  registerVisionHooks();
   // O mesmo para o retrato do Theatre Inserts, quando o módulo estiver ativo.
   registerTheatreArtHooks();
   // Esconde do chat os PV/PM/PH de quem o jogador não pode ver pela barra.
@@ -719,6 +721,9 @@ Hooks.on("updateItem", async function (item, changes, options, userId) {
 Hooks.on("preUpdateItem", function (item, changes, options) {
   const will = foundry.utils.getProperty(changes, "system.active");
   if (will === true && item.system?.active === false) options.ligeiaJustActivated = true;
+  // CARIMBO DE ATIVAÇÃO: entra na mesma gravação que liga o item, para que a
+  // pilha de visão e luz saiba quem foi ligado por último (helpers/vision.mjs).
+  if (will === true) foundry.utils.setProperty(changes, "system.activeSince", Date.now());
 });
 
 /* ------------------------------------------------------------------ */

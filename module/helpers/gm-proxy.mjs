@@ -476,6 +476,35 @@ export async function deleteItemsAsGM(alvo, ids, timeoutMs = 15000) {
   return relaySimples("ungrantItemsRequest", { actorUuid: alvo.uuid, ids }, timeoutMs);
 }
 
+/**
+ * LUZ DE ÁREA: acende no chão a luz de uma área que um jogador colocou.
+ *
+ * Criar luz de cena é coisa de Mestre, mas a área é do jogador que conjurou.
+ * O pedido só é aceito se as luzes vierem presas a um template que existe na
+ * cena — é o que impede um pedido forjado de encher o mapa de luzes.
+ *
+ * @param {{sceneId:string, templateId:string, dados:object[]}} pedido
+ */
+export async function criarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
+  if (!pedido?.templateId || !pedido?.dados?.length) return { ok: false };
+  return relaySimples("areaLightRequest", pedido, timeoutMs);
+}
+
+/** Acende a luz da área, do lado do Mestre. */
+async function executarLuzDeArea(pedido) {
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
+  if (!cena) throw new Error("cena não encontrada");
+  const tpl = cena.templates?.get?.(pedido.templateId);
+  if (!tpl) throw new Error("a área não existe nesta cena");
+  // Só passa o que estiver preso A ESTA área.
+  const limpos = (pedido.dados || []).filter(
+    (d) => d?.flags?.["ligeia-rpg"]?.areaLightFor === pedido.templateId,
+  );
+  if (!limpos.length) throw new Error("nenhuma luz presa a esta área");
+  const criadas = await cena.createEmbeddedDocuments("AmbientLight", limpos);
+  return { ids: criadas.map((l) => l.id) };
+}
+
 /** Cria os itens concedidos, do lado do Mestre. */
 async function executarConcessao(pedido) {
   const { GRANTABLE_TYPES } = await import("./grant.mjs");
@@ -567,6 +596,7 @@ async function executarTransformacao(pedido) {
       mode: pedido.durMode || "rounds", until: pedido.until ?? null,
     },
     fxId: foundry.utils.randomID(),
+    appliedAt: Date.now(),
     source: pedido.source || "",
     transform: {
       enabled: true,
@@ -734,7 +764,8 @@ export function registerGmProxySocket() {
     for (const [tipo, fn] of [["transformRequest", executarTransformacao],
                               ["untransformRequest", executarDesfazer],
                               ["grantItemsRequest", executarConcessao],
-                              ["ungrantItemsRequest", executarRetirada]]) {
+                              ["ungrantItemsRequest", executarRetirada],
+                              ["areaLightRequest", executarLuzDeArea]]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       let ok = false;
@@ -752,7 +783,8 @@ export function registerGmProxySocket() {
       return;
     }
     for (const tipo of ["transformRequestResponse", "untransformRequestResponse",
-                        "grantItemsRequestResponse", "ungrantItemsRequestResponse"]) {
+                        "grantItemsRequestResponse", "ungrantItemsRequestResponse",
+                        "areaLightRequestResponse"]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       const { type, requestId, userId, ...resto } = payload;

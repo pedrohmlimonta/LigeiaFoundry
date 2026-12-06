@@ -39,7 +39,8 @@ import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, splitCreatureTarget } from "./effects.mjs";
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, splitCreatureTarget,
+         ADJACENCY_SHORT, ADJACENCY_TYPES } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
 import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment } from "./enchant.mjs";
@@ -1175,6 +1176,10 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       // em vínculos na ficha dele depois de o alvo ser atualizado.
       const sustentados = [];
       for (const ae of fxList) {
+        // LUZ NA ÁREA: esta não é do alvo. Já foi acesa no chão, onde a área
+        // caiu, e fica lá pelo tempo dela — passar por aqui faria o alvo sair
+        // andando com a tocha.
+        if (ae.fxType === "light" && ae.fxLightArea) continue;
         // IMUNIDADES: o alvo pode recusar este efeito por condição, pelo
         // nome dele (circunstância) ou pelo item de onde ele veio.
         const porCondicao = ae.fxType === "condition" && ae.fxTarget
@@ -1211,6 +1216,21 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           effects = [{ type: "granted", target: "all", value: 0, enabled: true }];
         } else if (!isCondition && (fxVal !== 0 || ae.fxAll)) {
           const eff = { type: ae.fxType || "bonus", target: ae.fxTarget || "all", value: fxVal, enabled: true };
+          // ADJACÊNCIA: o "a cada quantos" viaja junto, senão o efeito
+          // aplicado contaria uma vez por criatura em vez de por grupo.
+          if (ADJACENCY_TYPES.has(ae.fxType)) {
+            eff.per = String(Math.max(1, Math.round(resolveEffectValue(ae.fxPer ?? "1", caster) || 1)));
+          }
+          // LUZ PESSOAL: raio médio, cor, intensidade e animação viajam com o
+          // efeito; sem eles o alvo acenderia com os padrões, não com o que a
+          // ação configurou. O valor já resolvido é o raio total.
+          if (ae.fxType === "light") {
+            eff.lightDim = String(ae.fxLightDim ?? "");
+            eff.lightColor = String(ae.fxLightColor ?? "");
+            eff.lightAlpha = String(ae.fxLightAlpha ?? "0.5");
+            eff.lightSpeed = String(ae.fxLightSpeed ?? "5");
+            eff.lightIntensity = String(ae.fxLightIntensity ?? "5");
+          }
           // CONDICIONAL: viaja junto, e passa a ser conferido na ficha do
           // alvo a cada vez que os modificadores são recalculados.
           if (ae.conditional?.enabled) eff.conditional = foundry.utils.deepClone(ae.conditional);
@@ -1327,6 +1347,9 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           // morrem juntos (ciclo de vida em helpers/barrier.mjs).
           tempHp: resolveEffectValue(ae.grantTempHp, caster),
           fxId: fxIdNovo,
+          // Carimbo de chegada: é ele que diz quem é o mais recente na
+          // pilha de visão e luz (ver helpers/vision.mjs).
+          appliedAt: Date.now(),
           // Efeito visual persistente enquanto durar (herdado da ação).
           fxFile: ae.fxFile || "",
           fxScale: ae.fxScale || "1",
@@ -1403,6 +1426,7 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         const lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
         lista.push({
           fxId: foundry.utils.randomID(),
+          appliedAt: Date.now(),
           label: `Aplicar item: ${presos.map((c) => c.name).join(", ")}`,
           source: caster?.name || item?.name || "",
           disabled: false,
@@ -1828,6 +1852,12 @@ async function pedirAlvoDaCadeia(actor, item, action) {
   if (MODOS_DE_REGIAO.includes(modo)) {
     const { placeTemplateForAction } = await import("./template.mjs");
     const { proceed, actors, templateId } = await placeTemplateForAction(actor, item, action);
+    // LUZ DE ÁREA: efeitos de luz marcados como "na área" não vão para os
+    // alvos — acendem no lugar onde a área caiu e ficam enquanto ela durar.
+    if (proceed && templateId) {
+      const { acenderLuzDeArea } = await import("./vision.mjs");
+      await acenderLuzDeArea(actor, action, templateId);
+    }
     return { proceed, actors: actors ?? null, templateId: templateId ?? null };
   }
 
@@ -2019,6 +2049,144 @@ function activeTokenOfActor(actor) {
 }
 
 /**
+ * Duas criaturas estão ADJACENTES?
+ *
+ * Adjacente é uma coisa de CASAS, não de metros: quem está na diagonal
+ * está colado, embora a distância medida seja maior que a de quem está ao
+ * lado. Por isso a conta é feita nas casas que cada token OCUPA — a maior
+ * folga entre as duas faixas, em colunas e em linhas, tem de ser no máximo
+ * uma casa. Isso resolve de graça o ogro de duas casas, que encosta em
+ * quem está ao lado do corpo dele, não do centro.
+ *
+ * Numa cena sem grade não há casas a comparar: aí vale a distância medida,
+ * de borda a borda, contra CONFIG.LIGEIA.adjacentRange.
+ */
+export function tokensAdjacent(tokenA, tokenB) {
+  if (!tokenA || !tokenB || tokenA === tokenB) return false;
+  const gs = canvas?.grid?.size || 0;
+  const semGrade = !gs || canvas?.grid?.type === 0 || canvas?.grid?.isGridless;
+  if (!semGrade) {
+    const faixa = (tk) => {
+      const d = tk.document || tk;
+      const w = Math.max(1, Math.round(d.width ?? 1));
+      const h = Math.max(1, Math.round(d.height ?? 1));
+      // Sem x/y (um token de teste, por exemplo), deduz do centro.
+      const x = Number.isFinite(d.x) ? d.x : (tk.center?.x ?? 0) - (w * gs) / 2;
+      const y = Number.isFinite(d.y) ? d.y : (tk.center?.y ?? 0) - (h * gs) / 2;
+      const c0 = Math.round(x / gs);
+      const l0 = Math.round(y / gs);
+      return { c0, c1: c0 + w - 1, l0, l1: l0 + h - 1 };
+    };
+    const a = faixa(tokenA);
+    const b = faixa(tokenB);
+    const folga = (a0, a1, b0, b1) => Math.max(0, b0 - a1, a0 - b1);
+    return folga(a.c0, a.c1, b.c0, b.c1) <= 1 && folga(a.l0, a.l1, b.l0, b.l1) <= 1;
+  }
+  const d = measureTokenDistance(tokenA, tokenB);
+  if (d == null) return false;
+  const uni = canvas?.grid?.distance || 1;
+  const raio = (tk) => ((Math.max(tk?.document?.width ?? 1, tk?.document?.height ?? 1) - 1) / 2) * uni;
+  const encosto = CONFIG.LIGEIA?.adjacentRange ?? 1.5;
+  return d - raio(tokenA) - raio(tokenB) <= encosto + 0.01;
+}
+
+/**
+ * Quantas criaturas de um LADO estão adjacentes a um token.
+ *
+ * O lado é relativo a `refActor`, com a mesma régua dos filtros de área
+ * (ver passesAreaFilter): "allies" são os do mesmo lado dele, "enemies" os
+ * do lado contrário. Quem está sendo contado nunca conta a si mesmo, e
+ * `ignorar` tira mais alguém da conta — é por ele que o atacante não se
+ * conta entre os aliados que cercam o alvo.
+ *
+ * @param {Token} tokenCentro  de quem são os vizinhos
+ * @param {Actor} refActor     de quem é o ponto de vista
+ * @param {"allies"|"enemies"} lado
+ * @param {Actor|null} ignorar
+ * @returns {number}
+ */
+export function countAdjacent(tokenCentro, refActor, lado, ignorar = null) {
+  if (!tokenCentro) return 0;
+  const todos = canvas?.tokens?.placeables || [];
+  let n = 0;
+  for (const tk of todos) {
+    if (tk === tokenCentro) continue;
+    const a = tk.actor;
+    if (!a || a === ignorar) continue;
+    if (a === tokenCentro.actor) continue;      // o próprio, noutro token
+    if (tk.document?.hidden && !game.user?.isGM) continue;
+    if (!passesAreaFilter(refActor, a, lado)) continue;
+    if (!tokensAdjacent(tokenCentro, tk)) continue;
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * O que os efeitos de ADJACÊNCIA somam nesta rolagem.
+ *
+ * Conta quem está em volta AGORA — de quem rola e, quando houver, do alvo
+ * — e fecha a conta de cada efeito guardado: uma vez o valor a cada `per`
+ * criaturas, as sobras sem valer nada (três aliados "a cada 2" ainda dão
+ * um múltiplo só).
+ *
+ * @param {Actor} actor     quem rola
+ * @param {object} opts
+ * @param {string|null} opts.key       o atributo rolado ("forca"…)
+ * @param {string|string[]|null} opts.category  as categorias da rolagem
+ * @param {Actor|null} opts.foe        o alvo, quando a rolagem tem um
+ * @returns {{bonus:number, partes:string[]}}
+ */
+export function adjacencyMods(actor, { key = null, category = null, foe = null } = {}) {
+  const mapa = actor?.system?.adjacencyMods;
+  const vazio = { bonus: 0, partes: [] };
+  if (!mapa || !Object.keys(mapa).length) return vazio;
+
+  // Os alvos de rolagem que valem aqui: "all" sempre, mais o atributo e as
+  // categorias desta rolagem — a mesma régua de categoryMods.
+  const chaves = ["all"];
+  if (key) chaves.push(key);
+  for (const c of catList(category)) if (c !== "all") chaves.push(c);
+
+  const meuToken = activeTokenOfActor(actor);
+  const alvoToken = foe ? activeTokenOfActor(foe) : null;
+  // Cada contagem é feita UMA vez, por mais efeitos que a peçam.
+  const cache = {};
+  const contar = (kind) => {
+    if (kind in cache) return cache[kind];
+    let n = 0;
+    if (kind === "adjAlliesFoe") {
+      // Quem cerca o alvo são os aliados de quem ataca — e o atacante não
+      // se conta: o cerco é o que os OUTROS fazem por ele.
+      n = alvoToken ? countAdjacent(alvoToken, actor, "allies", actor) : 0;
+    } else if (kind === "adjAlliesSelf") {
+      n = meuToken ? countAdjacent(meuToken, actor, "allies") : 0;
+    } else if (kind === "adjEnemiesSelf") {
+      n = meuToken ? countAdjacent(meuToken, actor, "enemies") : 0;
+    }
+    cache[kind] = n;
+    return n;
+  };
+
+  let bonus = 0;
+  const porTipo = {};
+  for (const chave of chaves) {
+    for (const e of mapa[chave] || []) {
+      const n = contar(e.kind);
+      const vezes = Math.floor(n / Math.max(1, e.per || 1));
+      if (!vezes) continue;
+      const soma = vezes * (e.value || 0);
+      if (!soma) continue;
+      bonus += soma;
+      porTipo[e.kind] = (porTipo[e.kind] || 0) + soma;
+    }
+  }
+  const partes = Object.entries(porTipo).map(([kind, soma]) =>
+    `${soma > 0 ? "+" : ""}${soma} (${ADJACENCY_SHORT[kind] || kind}: ${contar(kind)})`);
+  return { bonus, partes };
+}
+
+/**
  * A QUE LADO um ator pertence, para os filtros de área: a checkbox
  * "Inimigo" da ficha de NPC decide — marcada = lado INIMIGO; desmarcada =
  * lado ALIADO. Personagens contam SEMPRE no lado do grupo. Funciona até
@@ -2143,6 +2311,9 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   // Modos que atingem uma REGIÃO do mapa (os alvos vêm da mira do template).
   const isRegion = mode === "area" || mode === "line" || mode === "cone" || mode === "lineCustom";
   const atkKey = action.rollAttr || "forca";
+  // O que a ADJACÊNCIA somou, em palavras, para o cartão lá embaixo — o
+  // cálculo acontece dentro do bloco da rolagem, o cartão é montado fora.
+  let adjPartes = [];
   const lines = [];
   const atkRolls = []; // ataque + dano (1ª mensagem)
   const defRolls = []; // defesas dos alvos (2ª mensagem)
@@ -2241,6 +2412,14 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     const rmCat = categoryMods(actor, atkCats);
     const rmDice = rmCat.dice;
     const rmBonus = rmCat.bonus;
+    // ADJACÊNCIA: quem está em volta de mim e em volta do alvo. Conta no
+    // momento da rolagem, e por isso não pode vir do cálculo derivado.
+    const adjAtk = adjacencyMods(actor, {
+      key: atkKey, category: atkCats,
+      foe: (Array.isArray(overrideTargets) ? overrideTargets[0] : null)
+        ?? Array.from(game.user?.targets ?? [])[0]?.actor ?? null,
+    });
+    adjPartes = adjAtk.partes;
     const atkRr = rerollFor(actor, atkKey, atkCats);
     const atkCrit = critFor(actor, atkKey, atkCats);
     // Bônus que valem só para as palavras arcanas DESTA magia (acumulam).
@@ -2265,7 +2444,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         : atk.dice + (atk.rollDice || 0) + resolveEffectValue(action.rollDice, actor) + atkCond.atkDice + rmDice + attrCondDice + surpriseDice + wordM.dice + wordM.rollDice + enchM.dice + enchM.rollDice + tagM.dice + tagM.rollDice + itemM.dice + itemM.rollDice + tipoM.dice + tipoM.rollDice,
       // O bônus da ação aceita fórmula com @variáveis ("2+ceil(@nivel/2)"),
       // como os demais campos — Number() sozinho devolvia NaN → 0.
-      bonus: resolveEffectValue(action.rollBonus, actor) + rmBonus + dlgBonus + (atk.rollBonus || 0) + wordM.bonus + enchM.bonus + tagM.bonus + itemM.bonus + tipoM.bonus,
+      bonus: resolveEffectValue(action.rollBonus, actor) + rmBonus + dlgBonus + (atk.rollBonus || 0) + wordM.bonus + enchM.bonus + tagM.bonus + itemM.bonus + tipoM.bonus + adjAtk.bonus,
       baseDice: dlgBaseDice,
       // Passa a CD fixa (quando houver) para marcar sucesso/falha e crítico.
       difficulty: fixedDC,
@@ -2375,6 +2554,9 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       meta.push(`contra ${quem}: ${partes.join(" ")}`);
     }
   }
+  // ADJACÊNCIA: um bônus que vem de quem está em volta não se lê na
+  // rolagem, então o cartão diz de onde veio e quantos contaram.
+  if (adjPartes.length) meta.push(adjPartes.join(" · "));
   const metaText = meta.length ? `<span class="lig-act-meta">${meta.join(" · ")}</span>` : "";
 
   // ---- Monta a lista de alvos afetados conforme o modo ----
@@ -2601,6 +2783,9 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         // tanto para acertá-los quanto para se defender deles. Aqui o alvo
         // é quem rola, e o tipo que importa é o do atacante.
         const defTipoM = creatureTypeMods(tActor, [actor]);
+        // ADJACÊNCIA na defesa: quem defende olha para quem está em volta
+        // DELE, e o "alvo" do ponto de vista dele é quem está atacando.
+        const defAdj = adjacencyMods(tActor, { key: def.base, category: defCats, foe: actor });
         const defImpBase =
           def.dice + defCond.defDice + cover.dice +
           defCatMods.dice + defAttrCondDice + defTipoM.dice + defTipoM.rollDice;
@@ -2630,7 +2815,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
           attribute: def.base,
           improvement: defImp,
           baseDice: defBaseDice,
-          bonus: def.penalty + (def.rollBonus || 0) + defDlgBonus + defCatMods.bonus + defTipoM.bonus,
+          bonus: def.penalty + (def.rollBonus || 0) + defDlgBonus + defCatMods.bonus + defTipoM.bonus + defAdj.bonus,
           difficulty: atkTotal,
           reroll1: (() => { const v = mergeReroll(defRr.reroll1, defTipoM.reroll1); return v === Infinity ? "all" : v; })(),
           reroll6: (() => { const v = mergeReroll(defRr.reroll6, defTipoM.reroll6); return v === Infinity ? "all" : v; })(),

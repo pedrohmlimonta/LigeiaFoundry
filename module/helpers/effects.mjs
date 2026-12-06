@@ -199,6 +199,42 @@ export const WORD_TARGET_PREFIX = "conjuracao:";
 export const RESIST_TARGET_PREFIX = "resistir:";
 
 /* ======================================================================== */
+/*  Adjacência: bônus que dependem de quem está em volta                    */
+/* ======================================================================== */
+
+/**
+ * Os três efeitos que olham para quem está ADJACENTE na hora da rolagem.
+ *
+ *  - adjAlliesFoe   aliados em volta do ALVO — o cerco, o flanqueamento;
+ *  - adjAlliesSelf  aliados em volta de QUEM ROLA — lutar lado a lado;
+ *  - adjEnemiesSelf inimigos em volta de QUEM ROLA — estar cercado.
+ *
+ * Nos três o VALOR conta uma vez a cada `per` criaturas, e um valor
+ * negativo é penalidade. Nada aqui é intrinsecamente bom ou ruim: "+1 a
+ * cada 2 aliados ao redor do alvo" e "-2 por inimigo ao meu redor" são a
+ * mesma mecânica com sinais e contagens diferentes.
+ *
+ * Como qualquer outro bônus, cada um mira TODAS as rolagens ou uma em
+ * particular — um atributo, "ataque", "defesa" e o que mais houver na
+ * lista de alvos de rolagem.
+ */
+export const ADJACENCY_TYPES = new Set(["adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf"]);
+
+/** O rótulo de cada um, para as fichas e para o cartão da rolagem. */
+export const ADJACENCY_LABELS = {
+  adjAlliesFoe: "Por aliados adjacentes ao alvo",
+  adjAlliesSelf: "Por aliados adjacentes a você",
+  adjEnemiesSelf: "Por inimigos adjacentes a você",
+};
+
+/** O rótulo curto, para o cartão. */
+export const ADJACENCY_SHORT = {
+  adjAlliesFoe: "cerco ao alvo",
+  adjAlliesSelf: "aliados ao redor",
+  adjEnemiesSelf: "inimigos ao redor",
+};
+
+/* ======================================================================== */
 /*  Tipos de criatura                                                       */
 /* ======================================================================== */
 
@@ -628,6 +664,12 @@ function emptyMods() {
   // Bônus (ou penalidades) CONTRA um tipo de criatura, no mesmo molde. A
   // chave CREATURE_ANY_TARGET ("criatura") guarda o que vale contra todos.
   const creature = {};
+  // ADJACÊNCIA: bônus que dependem de quem está em volta na hora da
+  // rolagem — e por isso não podem ser somados aqui. Ficam guardados como
+  // uma LISTA por alvo de rolagem ("all", "attack", "forca"…), cada
+  // entrada com o seu "a cada quantos"; quem conta as criaturas e fecha a
+  // soma é adjacencyMods, em helpers/dice.mjs.
+  const adjacency = {};
   // Bônus para RESISTIR a efeitos de uma condição: condição → modificadores.
   const resist = {};
   // Bônus nas ações de um ITEM específico: nome normalizado → modificadores.
@@ -641,7 +683,7 @@ function emptyMods() {
   // valor negativo) por rodada, e se ele libera a CORRIDA — passar do
   // deslocamento gastando só a ação de movimento.
   const actions = { standard: 0, movement: 0, simple: 0, reaction: 0, run: false };
-  return { attr, roll, stat, size, word, weapon, creature, resist, perItem, immune, autocrit, actions };
+  return { attr, roll, stat, size, word, weapon, creature, adjacency, resist, perItem, immune, autocrit, actions };
 }
 
 /**
@@ -834,6 +876,16 @@ function applyEffectToMods(mods, effect, actor) {
       case "damage": alvo.damage += v; break;
       default: break;
     }
+    return;
+  }
+
+  // ADJACÊNCIA: "+1 a cada 2 aliados adjacentes ao alvo", "-2 por inimigo
+  // adjacente a mim". O valor não pode ser somado agora, porque depende de
+  // quem está em volta na hora da rolagem — fica guardado com o seu "a
+  // cada", e a conta fecha em adjacencyMods.
+  if (ADJACENCY_TYPES.has(effect.type)) {
+    const per = Math.max(1, Math.round(resolveEffectValue(effect.per ?? "1", actor) || 1));
+    (mods.adjacency[t] ||= []).push({ kind: effect.type, value: v, per });
     return;
   }
 

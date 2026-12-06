@@ -112,6 +112,10 @@ function appliedEffectsField() {
       tempHp: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
       // Id único para rastrear remoções (barreiras) entre atualizações.
       fxId: new fields.StringField({ blank: true, initial: "" }),
+      // HORA EM QUE O EFEITO CHEGOU (ms), para a pilha de visão e luz: entre
+      // dois efeitos que mexem na mesma coisa manda o mais recente, e ao sair
+      // volta a valer o anterior (ver helpers/vision.mjs).
+      appliedAt: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
       // ENCANTAR: quando marcado, este efeito não vale para o personagem —
       // ele é gravado num ITEM escolhido e passa a valer nas ações dele.
       enchant: new fields.BooleanField({ initial: false }),
@@ -403,6 +407,9 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
     this.weaponMods = mods.weapon;
     // Bônus (ou penalidades) contra tipos de criatura (tipo → modificadores).
     this.creatureMods = mods.creature;
+    // Bônus por ADJACÊNCIA (alvo de rolagem → lista de efeitos). A conta só
+    // fecha na hora de rolar, quando se sabe quem está em volta.
+    this.adjacencyMods = mods.adjacency;
     // Bônus para resistir a efeitos de uma condição (condição → modificadores).
     this.resistMods = mods.resist;
     // Bônus nas ações de um item específico (nome normalizado → modificadores).

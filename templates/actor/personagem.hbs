@@ -272,10 +272,17 @@
                 <option value="condition" {{#if (eq ae.fx0Type "condition")}}selected{{/if}}>Condição</option>
                 <option value="size" {{#if (eq ae.fx0Type "size")}}selected{{/if}}>Tamanho</option>
             <option value="restore" {{#if (eq ae.fx0Type "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
+            <option value="areaFilter" {{#if (eq ae.fx0Type "areaFilter")}}selected{{/if}}>Forçar filtro de área (só aliados / só inimigos)</option>
+            <option value="adjAlliesFoe" {{#if (eq ae.fx0Type "adjAlliesFoe")}}selected{{/if}}>Por aliados adjacentes ao alvo</option>
+            <option value="adjAlliesSelf" {{#if (eq ae.fx0Type "adjAlliesSelf")}}selected{{/if}}>Por aliados adjacentes a você</option>
+            <option value="adjEnemiesSelf" {{#if (eq ae.fx0Type "adjEnemiesSelf")}}selected{{/if}}>Por inimigos adjacentes a você</option>
+            <option value="vision" {{#if (eq ae.fx0Type "vision")}}selected{{/if}}>Visão (alcance e modo)</option>
+            <option value="light" {{#if (eq ae.fx0Type "light")}}selected{{/if}}>Luz pessoal (tocha)</option>
+            <option value="visionBlock" {{#if (eq ae.fx0Type "visionBlock")}}selected{{/if}}>Impedir um modo de visão</option>
             <option value="granted" {{#if (eq ae.fx0Type "granted")}}selected{{/if}}>Aplicar item</option>
           </select>
         </label>
-        <label>{{#if (eq ae.fx0Type "condition")}}Condição{{else}}{{#if (eq ae.fx0Type "size")}}Categoria{{else}}{{#if (eq ae.fx0Type "restore")}}Recurso{{else}}Alvo{{/if}}{{/if}}{{/if}}
+        <label>{{#if (eq ae.fx0Type "condition")}}Condição{{else}}{{#if (eq ae.fx0Type "size")}}Categoria{{else}}{{#if (eq ae.fx0Type "restore")}}Recurso{{else}}{{#if (eq ae.fx0Type "light")}}Animação{{else}}{{#if (eq ae.fx0Type "vision")}}Modo{{else}}{{#if (eq ae.fx0Type "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
           {{#if (or (or (eq ae.fx0Type "damage") (eq ae.fx0Type "rd")) (eq ae.fx0Type "vuln"))}}
           <select name="system.appliedEffects.{{ae.index}}.effects.0.damageType">
             {{selectOptions ae.fx0TargetChoices selected=ae.fx0.damageType}}
@@ -291,9 +298,31 @@
           {{/if}}
           {{/if}}
         </label>
-        <label>{{#if ae.fx0IsReroll}}Qtd. dados{{else}}Valor{{/if}}
+        <label>{{#if ae.fx0IsReroll}}Qtd. dados{{else}}{{#if (eq ae.fx0Type "light")}}Raio total (m){{else}}{{#if (eq ae.fx0Type "vision")}}Alcance (m){{else}}Valor{{/if}}{{/if}}{{/if}}
           <input type="text"  value="{{ae.fx0.value}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.appliedEffects.{{ae.index}}.effects.0.value"/>
         </label>
+        {{#if ae.fx0IsLight}}
+        <label title="Raio de luz MÉDIA, em metros. Em branco acompanha o raio total.">médio
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightDim" value="{{ae.fx0.lightDim}}" placeholder="= total"/>
+        </label>
+        <label title="Cor da luz. Em branco, a luz é branca.">cor
+          <input type="color" name="system.appliedEffects.{{ae.index}}.effects.0.lightColor" value="{{#if ae.fx0.lightColor}}{{ae.fx0.lightColor}}{{else}}#ffffff{{/if}}"/>
+        </label>
+        <label title="Intensidade da cor: 0 a 1. Quanto mais alto, mais a cor tinge a luz.">int. cor
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightAlpha" value="{{ae.fx0.lightAlpha}}" placeholder="0.5"/>
+        </label>
+        <label title="Velocidade da animação: 0 a 10.">vel
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightSpeed" value="{{ae.fx0.lightSpeed}}" placeholder="5"/>
+        </label>
+        <label title="Intensidade da animação: 1 a 10.">int
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.lightIntensity" value="{{ae.fx0.lightIntensity}}" placeholder="5"/>
+        </label>
+        {{/if}}
+        {{#if ae.fx0IsAdjacency}}
+        <label title="A cada quantas criaturas adjacentes o valor conta uma vez. Com 2 e valor +1, dois ao redor dão +1 e quatro dão +2; com 1 e valor +2, cada um dá +2. Sobras não contam.">a cada
+          <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.per" value="{{ae.fx0.per}}" placeholder="1"/>
+        </label>
+        {{/if}}
         {{#if ae.fx0IsVuln}}
         <label class="lig-inline-check" title="Valor percentual: +50 = +50% de dano recebido; +100 = dobro. Desmarcado, é acréscimo fixo (+N).">
           <input type="checkbox" name="system.appliedEffects.{{ae.index}}.effects.0.vulnPercent" {{checked ae.fx0.vulnPercent}}/>

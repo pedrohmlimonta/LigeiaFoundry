@@ -22,7 +22,7 @@ export function effectField() {
         // nada, só diz o que aquele efeito é. Sem ele nesta lista o
         // DataModel recusava a gravação inteira, e o efeito nunca chegava à
         // ficha do alvo — a habilidade entrava e ficava órfã.
-        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info", "granted"],
+        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock"],
       }),
       // CLASSIFICAÇÃO (dois eixos de polos opostos, ver helpers/effects.mjs):
       // é o que a dissipação lê para saber o que pode anular.
@@ -69,6 +69,20 @@ export function effectField() {
       // Para "vuln": se true, o valor é PERCENTUAL (+50 = +50%, +100 = dobro);
       // se false (padrão), é um acréscimo fixo de dano (+N), espelhando a RD.
       vulnPercent: new fields.BooleanField({ required: false, initial: false }),
+      // A CADA QUANTOS, nos efeitos de adjacência: o valor é somado uma vez
+      // a cada `per` criaturas adjacentes. Com per=2 e valor=1, dois
+      // aliados dão +1 e quatro dão +2; com per=1 e valor=2, cada aliado
+      // dá +2. Sobras não contam: três aliados com per=2 ainda dão +1.
+      per: new fields.StringField({ required: false, blank: true, initial: "1" }),
+      // LUZ PESSOAL (tipo "light"): o token vira uma tocha. O `value` é o
+      // raio de luz TOTAL e o `target`, a animação da chama. Raio médio em
+      // branco acompanha o total. A intensidade da cor é o "Color Intensity"
+      // da ficha de token do Foundry (0 a 1).
+      lightDim: new fields.StringField({ required: false, blank: true, initial: "" }),
+      lightColor: new fields.StringField({ required: false, blank: true, initial: "" }),
+      lightAlpha: new fields.StringField({ required: false, blank: true, initial: "0.5" }),
+      lightSpeed: new fields.StringField({ required: false, blank: true, initial: "5" }),
+      lightIntensity: new fields.StringField({ required: false, blank: true, initial: "5" }),
       label: new fields.StringField({ required: false, blank: true, initial: "" }),
       enabled: new fields.BooleanField({ initial: true }),
       // ENCANTAR: em vez de valer para o personagem, este efeito é gravado
@@ -193,6 +207,10 @@ export function activatableFields() {
       choices: ["passive", "active"],
     }),
     active: new fields.BooleanField({ initial: false }),
+    // HORA EM QUE FOI LIGADO (ms). Serve à pilha de visão e luz: entre dois
+    // efeitos que mexem na mesma coisa, vale o ativado por último; quando ele
+    // é desligado, volta a valer o anterior (ver helpers/vision.mjs).
+    activeSince: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
     // ATIVAÇÃO AUTOMÁTICA: o item se liga sozinho quando a circunstância
     // acontece — o amuleto que acende quando o PV cai pela metade, a lâmina
     // que desperta quando a mana acaba. Mesmo desenho do efeito condicional.
@@ -514,7 +532,7 @@ export function actionEntryField() {
         // Tipo do modificador (mesma lista dos efeitos de itens + condição)
         fxType: new fields.StringField({
           initial: "bonus",
-          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "condition", "size", "granted"],
+          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock"],
         }),
         // ITENS QUE ESTE EFEITO TRAZ: habilidades, traços, equipamentos ou
         // magias arrastados para dentro dele. Enquanto o efeito estiver na
@@ -540,6 +558,18 @@ export function actionEntryField() {
         // Número OU fórmula com @variáveis do CONJURADOR, resolvida na hora
         // de aplicar — ex.: "floor(@nivel/2)".
         fxValue: new fields.StringField({ blank: true, initial: "0" }),
+        // A CADA QUANTOS, nos efeitos de adjacência (ver `per` em
+        // effectField): o valor conta uma vez a cada tantas criaturas.
+        fxPer: new fields.StringField({ blank: true, initial: "1" }),
+        // LUZ (ver os campos light* em effectField).
+        fxLightDim: new fields.StringField({ blank: true, initial: "" }),
+        fxLightColor: new fields.StringField({ blank: true, initial: "" }),
+        fxLightAlpha: new fields.StringField({ blank: true, initial: "0.5" }),
+        fxLightSpeed: new fields.StringField({ blank: true, initial: "5" }),
+        fxLightIntensity: new fields.StringField({ blank: true, initial: "5" }),
+        // Marcada, a luz NÃO vai para o alvo: fica acesa no lugar onde a área
+        // caiu, pelo tempo que a área durar (ver helpers/vision.mjs).
+        fxLightArea: new fields.BooleanField({ initial: false }),
         // Para reroll: se true, rerrola TODOS os dados no valor alvo.
         fxAll: new fields.BooleanField({ initial: false }),
         // Duração: rodadas, até o fim da cena, um tempo do relógio do

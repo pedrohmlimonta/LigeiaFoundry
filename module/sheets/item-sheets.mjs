@@ -8,7 +8,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          LEVEL_SEQUENCE, levelMeets, activationLevelOf,
          buildPreActivationRef, parsePreActivation, resolvePreActivation,
          REMOVE_FX_MODES, chainTargetKeys, defesasComoAlvos, resistenciasComoAlvos,
-         tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX,
+         tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX, ADJACENCY_TYPES,
          ITEM_TARGET_PREFIX, WEAPON_ANY_TARGET,
          splitTargetArg, mergeTargetArg, tipagensConhecidas, acoesComoAlvos,
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
@@ -16,6 +16,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO,
          DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
+import { visionModeChoices, lightAnimChoices } from "../helpers/vision.mjs";
 import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
@@ -429,6 +430,21 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
               // A sustentação do efeito só tem seletor com a economia de
               // ações ligada: sem ela, preserva o que está gravado.
               if (novo.fxSustain === undefined) novo.fxSustain = velho.fxSustain || "none";
+              // O "a cada quantos" só é desenhado nos tipos de adjacência:
+              // trocar o tipo e voltar não pode perder o que estava lá.
+              if (novo.fxPer === undefined) novo.fxPer = velho.fxPer ?? "1";
+              // Os campos de luz só existem no tipo "Luz pessoal", pelo mesmo
+              // motivo. A caixa "na área" é checkbox: ausente no formulário
+              // significa desmarcada, então só vale preservar quando a linha
+              // inteira de luz não foi desenhada.
+              if (novo.fxLightDim === undefined) {
+                novo.fxLightDim = velho.fxLightDim ?? "";
+                novo.fxLightColor = velho.fxLightColor ?? "";
+                novo.fxLightAlpha = velho.fxLightAlpha ?? "0.5";
+                novo.fxLightSpeed = velho.fxLightSpeed ?? "5";
+                novo.fxLightIntensity = velho.fxLightIntensity ?? "5";
+                novo.fxLightArea = velho.fxLightArea ?? false;
+              }
               // Os itens que o efeito traz são montados por drag&drop: um
               // submit parcial não os traz, e sem isto sumiriam.
               const g = novo.grants;
@@ -577,6 +593,12 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       condition: "Condição (marca enquanto durar)",
       size: "Tamanho (muda a categoria)",
       restore: "Recuperar recurso (ao aplicar)",
+      vision: "Visão (alcance e modo)",
+      light: "Luz pessoal (tocha)",
+      visionBlock: "Impedir um modo de visão",
+      adjAlliesFoe: "Por aliados adjacentes ao alvo",
+      adjAlliesSelf: "Por aliados adjacentes a você",
+      adjEnemiesSelf: "Por inimigos adjacentes a você",
       // Marcador do efeito que SEGURA itens concedidos. Não modifica nada:
       // existe para a ficha dizer o que aquele efeito é, em vez de mostrar
       // o primeiro tipo da lista como se fosse um bônus de rolagem.
@@ -719,6 +741,11 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         deslocamento: "Deslocamento", percepcao_passiva: "Percepção Passiva",
       },
       areaFilter: { enemies: "Só inimigos", allies: "Só aliados" },
+      // Modos de visão e animações de luz vêm do mundo, não de uma lista
+      // nossa: um módulo que registre um modo novo aparece aqui sozinho.
+      vision: visionModeChoices(),
+      visionBlock: visionModeChoices({ keep: false }),
+      lightAnim: lightAnimChoices(),
       // IMUNIDADE: a que se é imune. Tipo de dano e condição vêm de listas;
       // circunstância e item são texto digitado ao lado.
       immune: {
@@ -746,6 +773,11 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     const targetsForType = (type) => {
       switch (type) {
         case "bonus":
+        // Os três de adjacência miram as mesmas rolagens que um bônus
+        // comum: todas, um atributo ou uma categoria.
+        case "adjAlliesFoe":
+        case "adjAlliesSelf":
+        case "adjEnemiesSelf":
         case "attr":
         case "dice":
         case "rollDice":
@@ -770,6 +802,12 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         case "condition": return condChoices;
         case "size": return sizeTargets;
         case "restore": return { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" };
+        // Filtro de área forçado: enquanto durar, as áreas e auras do alvo
+        // passam a pegar só um lado.
+        case "areaFilter": return TARGETS.areaFilter;
+        case "vision": return TARGETS.vision;
+        case "visionBlock": return TARGETS.visionBlock;
+        case "light": return TARGETS.lightAnim;
         // "Item aplicado" não tem alvo: o efeito só segura os itens que
         // a ação pôs na ficha, e quem os lista é o próprio efeito.
         case "granted": return { all: "—" };
@@ -911,6 +949,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       dice: "roll",
       rollDice: "roll",
       bonus: "roll",
+      // Os três de adjacência miram as mesmas rolagens que um bônus comum.
+      adjAlliesFoe: "roll",
+      adjAlliesSelf: "roll",
+      adjEnemiesSelf: "roll",
       attr: "roll",
       stat: "stat",
       set: "set",
@@ -922,6 +964,16 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       crit: "roll",
       fumble: "roll",
       tempHp: "none",
+      // Estes três têm conjunto próprio em TARGETS e estavam de fora do
+      // mapa: a linha caía no default "none" e o seletor de alvo vinha
+      // DESABILITADO, sem jeito de dizer imune a quê, qual ação ou qual aura.
+      immune: "immune",
+      // Visão: o alvo é o MODO. Luz: o alvo é a ANIMAÇÃO da chama.
+      vision: "vision",
+      visionBlock: "visionBlock",
+      light: "lightAnim",
+      action: "action",
+      emanation: "emanation",
       areaFilter: "areaFilter",
       condition: "condition",
       size: "size",
@@ -979,6 +1031,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         isVuln: e.type === "vuln",
         // reroll1/reroll6 mostram o campo "todos" e o valor é uma contagem
         isReroll: e.type === "reroll1" || e.type === "reroll6",
+        // Os de adjacência ganham o campo "a cada quantos".
+        isAdjacency: ADJACENCY_TYPES.has(e.type),
+        isLight: e.type === "light",
       };
     });
 
