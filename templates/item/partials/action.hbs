@@ -233,6 +233,10 @@
       <input type="checkbox" name="system.actions.{{i}}.isDefense" {{checked act.isDefense}}/>
       Esta ação é uma defesa (reação)
     </label>
+    <label class="lig-inline-check" title="Marcada, esta ação também é oferecida quando você vira alvo de um ataque — mas NÃO mexe na rolagem de defesa: ela só acontece antes dela, a tempo de o que fizer já valer na defesa e no ataque. Custa uma reação. Sem efeito se a caixa de defesa acima estiver marcada.">
+      <input type="checkbox" name="system.actions.{{i}}.isReaction" {{checked act.isReaction}}/>
+      Esta ação é uma reação ativável (não muda a defesa)
+    </label>
     {{#if act.isDefense}}
     <div class="lig-item-row lig-def-row">
       <label title="Com que atributo a defesa passa a ser rolada quando esta reação é usada. Em branco, continua sendo esquiva ou bloqueio, como seria sem ela.">Rolagem da defesa

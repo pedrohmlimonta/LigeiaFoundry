@@ -680,6 +680,11 @@ export function actionEntryField() {
     //                         ação: é ela que passa (ou não) na CD e dispara
     //                         os efeitos da reação.
     isDefense: new fields.BooleanField({ initial: false }),
+    // Esta ação é uma REAÇÃO ATIVÁVEL: também é oferecida quando o
+    // personagem vira alvo, mas NÃO mexe na rolagem de defesa — ela só
+    // acontece antes, a tempo de o que fizer já valer na defesa e no ataque.
+    // Custa uma reação, como a de defesa.
+    isReaction: new fields.BooleanField({ initial: false }),
     defenseRollAttr: new fields.StringField({ blank: true, initial: "" }),
     defenseRollTriggers: new fields.BooleanField({ initial: false }),
     // Alcance e raio da área em metros: número OU fórmula com @variáveis do

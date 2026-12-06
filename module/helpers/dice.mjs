@@ -2764,7 +2764,12 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         // reação com alguma ação de defesa. A pergunta abre no cliente DELE;
         // sem resposta a tempo, a defesa segue normal — ninguém perde a
         // defesa por não ter visto a caixa.
+        // Duas espécies são oferecidas aqui. A de DEFESA toma o lugar da
+        // rolagem e é resolvida depois dela (pode precisar do total). A
+        // ATIVÁVEL não encosta na defesa e acontece AGORA, antes de rolar —
+        // é para isso que ela serve: o que ela fizer já vale na defesa.
         let reacao = null;
+        let reacaoNota = "";
         if (!action.autoTrigger) {
           const disponiveis = defenseReactionsOf(tActor);
           if (disponiveis.length) {
@@ -2774,14 +2779,25 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
               ataque: atkTotal,
               defesaPadrao: padraoLabel,
               reacoes: disponiveis.map((r) => ({
-                itemId: r.itemId, index: r.index, label: r.label,
+                itemId: r.itemId, index: r.index, label: r.label, kind: r.kind,
                 itemName: r.itemName, rollAttr: r.rollAttr, triggers: r.triggers,
               })),
             });
-            if (escolha) {
-              reacao = disponiveis.find(
-                (r) => r.itemId === escolha.itemId && r.index === escolha.index,
-              ) || null;
+            const escolhida = escolha
+              ? disponiveis.find((r) => r.itemId === escolha.itemId && r.index === escolha.index)
+              : null;
+            if (escolhida?.kind === "trigger") {
+              const run = await requestDefenseReactionRun(tActor, {
+                itemId: escolhida.itemId, index: escolhida.index, frozenTotal: null,
+              });
+              reacaoNota = run?.ok
+                ? ` <span class="lig-def-reaction">[reação: ${escolhida.label}]</span>`
+                : ` <span class="lig-def-reaction ko">[reação ${escolhida.label}: não foi possível usar]</span>`;
+              // A reação rodou na máquina do alvo; esta aqui precisa enxergar
+              // a ficha dele já alterada antes de montar a defesa.
+              if (run?.ok) await delay(200);
+            } else if (escolhida) {
+              reacao = escolhida;
             }
           }
         }
@@ -2867,7 +2883,6 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         // valer. Com "a mesma rolagem dispara os efeitos", o total da defesa
         // vai congelado como total da ação — é ele que passa na CD dos alvos
         // da reação e decide o que acontece.
-        let reacaoNota = "";
         if (reacao) {
           const r = await requestDefenseReactionRun(tActor, {
             itemId: reacao.itemId, index: reacao.index,

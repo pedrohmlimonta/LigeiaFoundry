@@ -1,10 +1,20 @@
 /**
- * REAÇÃO DE DEFESA
+ * REAÇÕES AO SER ATACADO
  * ===========================================================================
- * Uma ação marcada como "defesa" não é usada pela própria vontade: ela espera
- * o ataque. Quando o personagem vira alvo, o sistema pergunta a QUEM CONTROLA
- * esse personagem se quer gastar a reação com ela, no lugar da esquiva ou do
- * bloqueio de sempre.
+ * Algumas ações não são usadas pela própria vontade: elas esperam o ataque.
+ * Quando o personagem vira alvo, o sistema pergunta a QUEM CONTROLA esse
+ * personagem se quer gastar a reação com alguma delas. São duas espécies:
+ *
+ *   DEFESA ("defense") ..... toma o lugar da esquiva ou do bloqueio. Pode
+ *                            trocar com que atributo a defesa é rolada, e
+ *                            essa mesma rolagem pode disparar os efeitos.
+ *                            É resolvida DEPOIS da rolagem, que ela precisa.
+ *   ATIVÁVEL ("trigger") ... não encosta na rolagem de defesa. Acontece
+ *                            ANTES dela, a tempo de o que fizer já valer na
+ *                            defesa e no ataque — um escudo que some +1D, um
+ *                            passo que sai do alcance, uma redução de dano.
+ *
+ * As duas custam uma reação, e só uma é usada por ataque.
  *
  * O QUE A REAÇÃO PODE MUDAR
  * ---------------------------------------------------------------------------
@@ -67,11 +77,33 @@ export function estaReagindo(actorId) {
 export const DEFENSE_COST = "reaction";
 
 /**
- * A ação é uma reação de defesa utilizável?
+ * A ação é uma reação de defesa — a que TOMA O LUGAR da defesa comum?
  * @param {object} action
  */
 export function isDefenseAction(action) {
   return !!action?.isDefense;
+}
+
+/**
+ * A ação é uma reação ativável — a que NÃO mexe na defesa, só acontece
+ * antes dela?
+ * @param {object} action
+ */
+export function isTriggerAction(action) {
+  return !action?.isDefense && !!action?.isReaction;
+}
+
+/** Esta ação é oferecida quando o personagem vira alvo de um ataque? */
+export function isAnyReaction(action) {
+  return isDefenseAction(action) || isTriggerAction(action);
+}
+
+/**
+ * A espécie da reação: "defense" muda a rolagem de defesa; "trigger" só
+ * acontece antes dela.
+ */
+export function reactionKindOf(action) {
+  return isDefenseAction(action) ? "defense" : "trigger";
 }
 
 /**
@@ -114,16 +146,20 @@ export function defenseReactionsOf(actor) {
     if (!itemIsOn(item)) continue;
     const acoes = item.system?.actions || [];
     acoes.forEach((action, index) => {
-      if (!isDefenseAction(action)) return;
+      if (!isAnyReaction(action)) return;
       if (!actionIsAvailable(item, action)) return;
+      const kind = reactionKindOf(action);
       out.push({
         itemId: item.id,
         itemName: item.name,
         index,
         action,
+        kind,
         label: action.label || "Ação",
-        rollAttr: String(action.defenseRollAttr || ""),
-        triggers: !!action.defenseRollTriggers,
+        // Só a de defesa troca o atributo e congela a rolagem: a ativável
+        // não encosta na defesa.
+        rollAttr: kind === "defense" ? String(action.defenseRollAttr || "") : "",
+        triggers: kind === "defense" && !!action.defenseRollTriggers,
       });
     });
   }
@@ -144,7 +180,7 @@ export function findDefenseReaction(actor, escolha) {
   const item = actor.items?.get?.(escolha.itemId);
   if (!item || !itemIsOn(item)) return null;
   const action = (item.system?.actions || [])[escolha.index];
-  if (!action || !isDefenseAction(action)) return null;
+  if (!action || !isAnyReaction(action)) return null;
   if (!actionIsAvailable(item, action)) return null;
   return { item, action };
 }

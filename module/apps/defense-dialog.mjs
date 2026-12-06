@@ -31,7 +31,9 @@ function nomeDoAtributo(key) {
 function buildContent({ atacante, ataque, reacoes, defesaPadrao }) {
   const linhas = reacoes.map((r, i) => {
     const notas = [];
+    if (r.kind === "trigger") notas.push("acontece antes da defesa, sem mudá-la");
     if (r.rollAttr) notas.push(`defende com <strong>${esc(nomeDoAtributo(r.rollAttr))}</strong>`);
+    else if (r.kind !== "trigger") notas.push("defende como de costume");
     if (r.triggers) notas.push("a mesma rolagem dispara os efeitos");
     const nota = notas.length ? `<div class="lig-def-note">${notas.join(" · ")}</div>` : "";
     return `

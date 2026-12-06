@@ -331,7 +331,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           // não adianta a pessoa escolher outra coisa no seletor.
           if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
           if (arr[i].defenseRollTriggers === undefined) arr[i].defenseRollTriggers = false;
-          if (arr[i].isDefense) arr[i].actionCost = "reaction";
+          if (arr[i].isDefense || arr[i].isReaction) arr[i].actionCost = "reaction";
           // "Aplicar todos os efeitos" é uma caixa: desmarcada não vem no
           // formulário, e sem isto ela voltaria sozinha para marcada.
           if (arr[i].applyAllEffects === undefined) arr[i].applyAllEffects = false;

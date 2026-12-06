@@ -279,16 +279,23 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
-### Reações de defesa
-Uma ação com **"Esta ação é uma defesa (reação)"** marcada não é usada por
-vontade própria: ela espera o ataque. Quando o personagem vira alvo, o
-sistema abre uma caixa **na tela de quem controla esse personagem**
-perguntando se quer gastar a reação com ela, no lugar da esquiva ou do
-bloqueio de sempre. Custa obrigatoriamente uma reação — o seletor de custo é
-imposto. Não responder a tempo, ou fechar a caixa, é defender normalmente:
-ninguém perde a defesa por não ter visto a pergunta.
+### Reações ao ser atacado
+Algumas ações não são usadas por vontade própria: elas esperam o ataque.
+Quando o personagem vira alvo, o sistema abre uma caixa **na tela de quem
+controla esse personagem** perguntando se quer gastar a reação com alguma
+delas. São duas espécies, cada uma com a sua caixa no editor de ações:
 
-Dois campos aparecem com a caixa marcada:
+| Caixa | O que faz |
+|---|---|
+| **Esta ação é uma defesa (reação)** | toma o lugar da esquiva ou do bloqueio; pode trocar o atributo da rolagem e essa mesma rolagem pode disparar os efeitos. Resolvida **depois** da rolagem, que ela precisa. |
+| **Esta ação é uma reação ativável (não muda a defesa)** | não encosta na rolagem de defesa: acontece **antes** dela, a tempo de o que fizer já valer na defesa e no ataque — um escudo que some +1D, um passo que sai do alcance, uma redução de dano. |
+
+As duas custam obrigatoriamente uma reação — o seletor de custo é imposto — e
+só uma é usada por ataque. Marcar as duas na mesma ação não cria uma terceira
+espécie: a defesa manda. Não responder a tempo, ou fechar a caixa, é defender
+normalmente: ninguém perde a defesa por não ter visto a pergunta.
+
+Dois campos aparecem com a caixa de **defesa** marcada:
 
 - **Rolagem da defesa** — com que atributo a defesa passa a ser rolada quando
   a reação é usada. Em branco, continua sendo esquiva ou bloqueio.
