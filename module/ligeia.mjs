@@ -11,7 +11,8 @@ import { LigeiaCharacterSheet } from "./sheets/character-sheet.mjs";
 import "./sheets/ficha-elegante.mjs";
 import { registerEmanationHooks } from "./helpers/emanation.mjs";
 import { registerTokenRuler } from "./helpers/token-ruler.mjs";
-import { registerMovementHooks, registerMovementSocket, registerForcedMovementActions } from "./helpers/movement.mjs";
+import { registerMovementHooks, registerMovementSocket, registerForcedMovementActions,
+         registerMovementSettings } from "./helpers/movement.mjs";
 import { registerRollRequestSocket } from "./helpers/roll-request.mjs";
 import { registerGmProxySocket } from "./helpers/gm-proxy.mjs";
 import { registerSummonHooks } from "./helpers/summon.mjs";
@@ -99,6 +100,8 @@ Hooks.once("init", function () {
   registerTokenRuler();
   // Ações de movimento forçado (empurrão/puxão/telecinese) — deslize animado.
   registerForcedMovementActions();
+  // Paredes: o que o boneco pode e não pode atravessar ao ser arrastado.
+  registerMovementSettings();
 
   // DataModels — Actors
   CONFIG.Actor.dataModels = {

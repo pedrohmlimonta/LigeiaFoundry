@@ -23,6 +23,8 @@
  */
 
 const SOCKET = "system.ligeia-rpg";
+const SYSTEM_ID = "ligeia-rpg";
+const SETTING_WALLS = "wallsBlockDrag";
 const EPS = 1e-6;
 
 /* ------------------------------------------------------------------ */
@@ -116,6 +118,8 @@ function clampToWalls(origin, dest) {
 /** Nomes das ações de movimento registradas pelo sistema. */
 const FORCED_WALLS = "ligeiaForced";
 const FORCED_NOWALLS = "ligeiaForcedNoWalls";
+/** Caminhar atravessando a matéria: só para quem está Intangível. */
+const INTANGIBLE_ACTION = "ligeiaIntangivel";
 
 /**
  * Registra ações de movimento usadas pelos efeitos (empurrar, puxar, lateral,
@@ -149,6 +153,24 @@ export function registerForcedMovementActions() {
       label: "Movimento forçado (atravessa)",
       icon: "fa-solid fa-hand-sparkles",
       walls: null,     // atravessa paredes
+    };
+    // INTANGÍVEL: andar atravessando a matéria. Ao contrário das duas de
+    // cima, esta o jogador ESCOLHE no HUD do token — e só aparece para
+    // quem está com a condição. Custa deslocamento como andar normal:
+    // atravessar a parede não deixa de ser andar.
+    actions[INTANGIBLE_ACTION] = {
+      order: 91,
+      label: "Intangível",
+      icon: "fa-solid fa-ghost",
+      teleport: false,
+      measure: true,
+      visualize: true,
+      walls: null,
+      getAnimationOptions: () => ({}),
+      canSelect: (token) => {
+        try { return isIntangible(token?.actor ?? token?.document?.actor); }
+        catch (e) { return false; }
+      },
     };
   } catch (e) {
     console.warn("Ligeia | não foi possível registrar as ações de movimento:", e);
@@ -413,7 +435,14 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
     fireAnim();
     let dest = mv.snap === false ? destCenter : snapCenter(destCenter);
     let blocked = false;
-    if (!ignoreWalls) {
+    let barreira = false;
+    // BARREIRA MÁGICA: barra o que nenhuma parede barra — o teletransporte
+    // e o movimento que atravessa. Por isso é conferida ANTES, e sempre.
+    const mag = clampToMagicWall(centerOf(tokenDoc), dest, tokenDoc.parent);
+    if (mag) {
+      dest = mv.snap === false ? mag.point : snapCenter(mag.point);
+      barreira = true;
+    } else if (!ignoreWalls) {
       const r = clampToWalls(centerOf(tokenDoc), dest);
       dest = r.point;
       blocked = r.blocked;
@@ -426,7 +455,10 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
     if (res === "relayed") {
       lines.push(`<div class="lig-move-line"><strong>${nameLabel}</strong>: ${verb} ${dm}m <span class="lig-cond-note">(aplicado pelo Mestre)</span></div>`);
     } else if (res) {
-      lines.push(`<div class="lig-move-line"><strong>${nameLabel}</strong>: ${verb} ${dm}m${blocked ? ' <span class="lig-cond-note">(parou na parede)</span>' : ""}</div>`);
+      const nota = barreira
+        ? ' <span class="lig-cond-note">(parou na barreira mágica)</span>'
+        : (blocked ? ' <span class="lig-cond-note">(parou na parede)</span>' : "");
+      lines.push(`<div class="lig-move-line"><strong>${nameLabel}</strong>: ${verb} ${dm}m${nota}</div>`);
     } else {
       lines.push(`<div class="lig-move-line muted"><strong>${nameLabel}</strong>: não foi possível mover.</div>`);
     }
@@ -489,6 +521,206 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
 }
 
 /* ------------------------------------------------------------------ */
+/*  Paredes: o que pode e o que não pode atravessar                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Registra a configuração das paredes. Chamada no hook `init`, antes de
+ * qualquer leitura da opção.
+ */
+export function registerMovementSettings() {
+  game.settings.register(SYSTEM_ID, SETTING_WALLS, {
+    name: "Paredes barram o token ao arrastar",
+    hint:
+      "O boneco não atravessa paredes ao ser arrastado no mapa. Duas coisas passam mesmo assim: "
+      + "o teletransporte, que não percorre o caminho, e quem está Intangível. Uma parede marcada "
+      + "como BARREIRA MÁGICA (na janela da parede) barra até esses dois, e barra também o Mestre. "
+      + "Desmarque esta opção para arrumar a cena sem tropeçar nas paredes.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+}
+
+/** Marca de uma parede MÁGICA, no documento da parede. */
+export const MAGIC_WALL_FLAG = "magical";
+
+/** Esta parede é uma barreira MÁGICA? */
+export function isMagicWall(wallDoc) {
+  return !!wallDoc?.flags?.[SYSTEM_ID]?.[MAGIC_WALL_FLAG];
+}
+
+/** A ficha está intangível? */
+export function isIntangible(actor) {
+  return (actor?.system?.conditions || []).includes("intangivel");
+}
+
+/**
+ * Há uma BARREIRA MÁGICA no caminho entre dois pontos?
+ *
+ * Esta é a pergunta que nem o teleporte nem a intangibilidade conseguem
+ * responder com um "passa": uma barreira mágica barra os dois. Por isso ela
+ * é testada à parte, parede por parede, e não pelo cálculo de colisão do
+ * Foundry — que não sabe distinguir uma parede comum de uma encantada.
+ *
+ * Portas mágicas ABERTAS não barram: uma porta aberta é uma passagem,
+ * encantada ou não.
+ *
+ * @param {object} origin  {x, y} em pixels
+ * @param {object} dest    {x, y} em pixels
+ * @param {Scene} scene    a cena (padrão: a que está no canvas)
+ * @returns {boolean}
+ */
+export function crossesMagicWall(origin, dest, scene = null) {
+  const cena = scene || globalThis.canvas?.scene;
+  const paredes = cena?.walls;
+  if (!paredes || !origin || !dest) return false;
+  const lista = typeof paredes.contents === "object" ? paredes.contents : paredes;
+  for (const w of lista || []) {
+    if (!isMagicWall(w)) continue;
+    // Porta aberta é passagem (ds === 1 é "aberta" no Foundry).
+    if (w.door && w.ds === 1) continue;
+    const c = w.c || [];
+    if (c.length < 4) continue;
+    const cruza = foundry.utils.lineSegmentIntersects(
+      origin, dest, { x: c[0], y: c[1] }, { x: c[2], y: c[3] },
+    );
+    if (cruza) return true;
+  }
+  return false;
+}
+
+/**
+ * O ponto em que uma BARREIRA MÁGICA interrompe o caminho, ou null.
+ *
+ * Pega a interseção mais próxima da origem: com duas barreiras no caminho,
+ * quem manda é a primeira.
+ *
+ * @returns {{point:{x,y}}|null}
+ */
+export function clampToMagicWall(origin, dest, scene = null) {
+  const cena = scene || globalThis.canvas?.scene;
+  const lista = cena?.walls?.contents ?? cena?.walls ?? [];
+  let melhor = null;
+  let menor = Infinity;
+  for (const w of lista) {
+    if (!isMagicWall(w)) continue;
+    if (w.door && w.ds === 1) continue;
+    const c = w.c || [];
+    if (c.length < 4) continue;
+    const a = { x: c[0], y: c[1] };
+    const b = { x: c[2], y: c[3] };
+    if (!foundry.utils.lineSegmentIntersects(origin, dest, a, b)) continue;
+    const p = foundry.utils.lineLineIntersection(origin, dest, a, b);
+    if (!p) continue;
+    const d = Math.hypot(p.x - origin.x, p.y - origin.y);
+    if (d < menor) { menor = d; melhor = p; }
+  }
+  if (!melhor) return null;
+  // Recua alguns pixels para o token não ficar em cima da barreira.
+  const u = unitVector(origin, melhor);
+  const back = Math.min(gridSize() * 0.1, 8);
+  return {
+    point: u ? { x: melhor.x - u.x * back, y: melhor.y - u.y * back } : melhor,
+  };
+}
+
+/**
+ * Por que este movimento não pode acontecer — ou "" se pode.
+ *
+ * A regra, em uma frase: PAREDE BARRA, e só duas coisas passam — o
+ * teletransporte, que não percorre o caminho, e a intangibilidade, que
+ * atravessa a matéria. Nem uma nem outra passa por uma BARREIRA MÁGICA.
+ *
+ * @param {object} opts
+ * @param {Actor} opts.actor      quem se move
+ * @param {object} opts.origin    {x, y} em pixels
+ * @param {object} opts.dest      {x, y} em pixels
+ * @param {boolean} opts.teleport o movimento é um salto instantâneo
+ * @param {Scene} opts.scene
+ * @returns {string} o motivo, em palavras, ou "" quando passa
+ */
+export function wallBlockReason({ actor, origin, dest, teleport = false, scene = null }) {
+  // A barreira mágica vem primeiro: ela barra até o que atravessaria.
+  if (crossesMagicWall(origin, dest, scene)) {
+    return teleport
+      ? "uma barreira mágica impede o teletransporte"
+      : "há uma barreira mágica no caminho";
+  }
+  // Teleporte não percorre o caminho: paredes comuns não o alcançam.
+  if (teleport) return "";
+  // Intangível atravessa a matéria.
+  if (isIntangible(actor)) return "";
+  // Qualquer outro caso: a parede barra.
+  return firstWallHit(origin, dest) ? "há uma parede no caminho" : "";
+}
+
+/**
+ * Trava as paredes no ARRASTAR do boneco.
+ *
+ * O Foundry decide isso pela ação de movimento em uso, e a configuração
+ * varia de mesa para mesa — então o sistema confere por conta própria, que
+ * é o que garante a regra valendo igual em todo lugar.
+ *
+ * Não alcança o movimento das AÇÕES: aquele já trata paredes no seu próprio
+ * cálculo (ver doMove), e chega aqui marcado com `ligeiaForced`.
+ */
+function registerWallGuard() {
+  Hooks.on("preUpdateToken", (tokenDoc, changed, options) => {
+    if (!("x" in changed) && !("y" in changed)) return;
+    if (options?.ligeiaForced) return;      // movimento vindo de uma ação
+    if (!game.settings?.get?.(SYSTEM_ID, SETTING_WALLS)) return;
+    // O Mestre arrumando a cena passa livre, como em todo o resto do
+    // sistema — menos pela barreira mágica, que também é dele respeitar
+    // quando ele está jogando um monstro (ver abaixo).
+    const origem = centerOf(tokenDoc);
+    const destino = {
+      x: (changed.x ?? tokenDoc.x) + (tokenDoc.width ?? 1) * gridSize() / 2,
+      y: (changed.y ?? tokenDoc.y) + (tokenDoc.height ?? 1) * gridSize() / 2,
+    };
+    const actor = tokenDoc.actor;
+    const motivo = wallBlockReason({
+      actor, origin: origem, dest: destino, teleport: false, scene: tokenDoc.parent,
+    });
+    if (!motivo) return;
+    // Barreira mágica barra todo mundo, o Mestre incluído: é uma regra da
+    // ficção, não uma permissão de interface.
+    const magica = motivo.includes("mágica");
+    if (!magica && game.user.isGM) return;
+    ui.notifications?.warn(`${tokenDoc.name}: ${motivo}.`);
+    return false;
+  });
+}
+
+/**
+ * Acrescenta a marca "barreira mágica" à janela de configuração da parede.
+ *
+ * Uma barreira mágica é uma parede comum em tudo, menos nisto: nem
+ * teletransporte nem intangibilidade a atravessam.
+ */
+function registerMagicWallConfig() {
+  Hooks.on("renderWallConfig", (app, element) => {
+    const root = element?.[0] ?? element;
+    const form = root?.querySelector?.("form") || root;
+    if (!form || form.querySelector?.(".lig-magic-wall")) return;
+    const marcada = isMagicWall(app.document) ? "checked" : "";
+    const bloco = document.createElement("div");
+    bloco.className = "form-group lig-magic-wall";
+    bloco.innerHTML = `
+      <label>Barreira mágica</label>
+      <div class="form-fields">
+        <input type="checkbox" name="flags.${SYSTEM_ID}.${MAGIC_WALL_FLAG}" ${marcada}/>
+      </div>
+      <p class="notes">Nem teletransporte nem intangibilidade atravessam esta parede.</p>`;
+    const alvo = form.querySelector(".form-group:last-of-type");
+    if (alvo) alvo.after(bloco);
+    else form.append(bloco);
+    app.setPosition?.({ height: "auto" });
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /*  Condição Telecinese: trava o movimento próprio do alvo             */
 /* ------------------------------------------------------------------ */
 
@@ -499,6 +731,8 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
  * devolve o movimento.
  */
 export function registerMovementHooks() {
+  registerWallGuard();
+  registerMagicWallConfig();
   Hooks.on("preUpdateToken", (tokenDoc, changed, options) => {
     if (!("x" in changed) && !("y" in changed)) return;
     if (options?.ligeiaForced) return;     // movimento forçado pela ação

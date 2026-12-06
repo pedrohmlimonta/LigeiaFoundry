@@ -537,6 +537,44 @@ export function distanceMoved(scene, de, para) {
   return (Math.hypot(dx, dy) / gs) * dist;
 }
 
+/**
+ * As ações de movimento que NÃO são o personagem andando: as que o sistema
+ * registra para empurrão, puxão, lateral e telecinese, mais as do próprio
+ * Foundry para salto instantâneo e reposicionamento.
+ */
+const FORCED_MOVE_ACTIONS = new Set([
+  "ligeiaForced", "ligeiaForcedNoWalls", "blink", "displace",
+]);
+
+/**
+ * Este movimento de token foi provocado por uma AÇÃO, e não pelo personagem
+ * andando?
+ *
+ * Quem move o token por efeito de ação — teleporte, empurrão, puxão,
+ * deslocamento lateral, telecinese, conjuração que posiciona — marca o
+ * pedido com `ligeiaForced`, e as ações de movimento que o sistema registra
+ * (ver registerForcedMovementActions em helpers/movement.mjs) já nascem com
+ * `measure: false`, dizendo ao próprio Foundry para não medir o percurso.
+ *
+ * As duas marcas são lidas aqui, porque a API nova de movimento
+ * (TokenDocument#move) entrega a informação num lugar e o caminho antigo
+ * (update) noutro.
+ *
+ * @param {object} options  as opções do update do token
+ * @returns {boolean}
+ */
+function movimentoForcado(options) {
+  if (options?.ligeiaForced) return true;
+  // TokenDocument#move: a ação usada viaja nas opções do movimento.
+  const acao = options?.movement?.action ?? options?.action;
+  if (typeof acao !== "string" || !acao) return false;
+  if (FORCED_MOVE_ACTIONS.has(acao)) return true;
+  // Qualquer ação de movimento declarada como "não medir" é, por definição,
+  // movimento que não consome deslocamento.
+  const def = CONFIG?.Token?.movement?.actions?.[acao];
+  return !!def && def.measure === false;
+}
+
 export function registerActionHooks() {
   // INÍCIO DO TURNO: quem entra em cena recupera tudo.
   Hooks.on("updateCombat", async (combat, changed) => {
@@ -570,6 +608,13 @@ export function registerActionHooks() {
   Hooks.on("preUpdateToken", (tokenDoc, changed, options) => {
     if (!actionEconomyOn()) return;
     if (!("x" in changed) && !("y" in changed)) return;
+    // MOVIMENTO QUE NÃO É O DESLOCAMENTO DO PERSONAGEM não é barrado nem
+    // cobrado: teleporte, empurrão, puxão, telecinese, arremesso, o Mestre
+    // arrumando a cena. O que esta economia governa é uma coisa só — o
+    // personagem andando pelo próprio pé, que é o arrastar do boneco no
+    // mapa. Quem paga a ação de teleportar é a ATIVAÇÃO da ação, na hora
+    // de usá-la; cobrar de novo na chegada seria cobrar duas vezes.
+    if (movimentoForcado(options)) return;
     const de = { x: tokenDoc.x, y: tokenDoc.y };
     options.ligeiaMoveFrom = de;
 
@@ -606,6 +651,8 @@ export function registerActionHooks() {
     if (!actionEconomyOn()) return;
     if (userId !== game.user.id) return; // quem arrastou é quem cobra
     if (!("x" in changed) && !("y" in changed)) return;
+    // A mesma régua da trava: o que a ação moveu não gasta deslocamento.
+    if (movimentoForcado(options)) return;
     const actor = tokenDoc.actor;
     if (!actor?.isOwner) return;
     const combate = game.combat;

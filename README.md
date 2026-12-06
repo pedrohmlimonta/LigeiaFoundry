@@ -111,6 +111,26 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   as duas, não há faixa — e o movimento é **recusado**, não só pintado de
   vermelho. Com "Barrar ação sem a ação disponível" desmarcado, ele apenas
   avisa e deixa passar.
+- **Paredes barram o boneco.** Arrastar o token não atravessa parede, e o
+  sistema confere isso por conta própria — a opção *Paredes barram o token
+  ao arrastar* (ligada por padrão) garante a regra igual em qualquer mesa,
+  sem depender da configuração de movimento do Foundry. Duas coisas passam:
+  o **teletransporte**, que não percorre o caminho, e quem está
+  **Intangível**, que atravessa a matéria (há uma ação de movimento própria
+  para isso no HUD do token, que só aparece com a condição e custa
+  deslocamento como andar normal). O Mestre passa livre, para arrumar a cena.
+- **Barreira mágica.** Na janela de qualquer parede há a marca *Barreira
+  mágica*. Por ela não passa **nem teletransporte, nem intangibilidade, nem
+  o Mestre** — é regra da ficção, não permissão de interface. Vale também
+  para o movimento das ações: um empurrão ou uma telecinese param nela, e o
+  cartão diz que pararam. Porta mágica **aberta** é passagem; fechada, não.
+- **Só o arrastar do boneco é governado por isso.** O que uma AÇÃO move —
+  teleporte, empurrão, puxão, deslocamento lateral, telecinese, arremesso,
+  uma conjuração que reposiciona — não é barrado nem desconta deslocamento,
+  por mais longe que leve. Quem paga por teleportar é a **ativação** da
+  ação, na hora de usá-la: se ela custa uma ação que já saiu, ela não
+  acontece — e aí não há movimento nenhum a barrar. O Mestre arrumando a
+  cena também passa livre.
 - **Condições limitam ações**: Atordoado, Inconsciente e Paralisado tiram as
   ações do turno; Imobilizado (e Agarrado) tira a de movimento; Pasmo (e
   Dominado) deixa só **uma ação por turno**. A tabela vive em
