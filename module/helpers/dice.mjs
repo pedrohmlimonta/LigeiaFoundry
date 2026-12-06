@@ -2019,11 +2019,14 @@ function activeTokenOfActor(actor) {
 }
 
 /**
- * LADO de um ator para os filtros de área — ABSOLUTO, definido pela checkbox
- * "Inimigo" da ficha de NPC: marcada = lado INIMIGO; desmarcada = lado
- * ALIADO. Personagens contam SEMPRE como aliados (o lado do grupo). Não
- * depende de quem conjura nem da disposição dos tokens — e funciona até
+ * A QUE LADO um ator pertence, para os filtros de área: a checkbox
+ * "Inimigo" da ficha de NPC decide — marcada = lado INIMIGO; desmarcada =
+ * lado ALIADO. Personagens contam SEMPRE no lado do grupo. Funciona até
  * para atores sem token na cena.
+ *
+ * São os dois LADOS da mesa, não "amigo" e "hostil": quem é inimigo de quem
+ * é passesAreaFilter que decide, comparando o lado do alvo com o de quem
+ * lança.
  */
 function actorSide(actor) {
   if (!actor) return null;
@@ -2034,21 +2037,32 @@ function actorSide(actor) {
 }
 
 /**
- * Testa o filtro de alvos de área/aura (todos/aliados/inimigos) pelo LADO
- * ABSOLUTO do alvo (ver actorSide):
- *  - "enemies": afeta só quem tem a checkbox "Inimigo" marcada (NPCs).
- *  - "allies": afeta personagens e NPCs com a checkbox desmarcada.
- * O conjurador NÃO entra na conta: um NPC inimigo lançando "só inimigos"
- * afeta o lado inimigo (os NPCs marcados, inclusive ele mesmo se estiver
- * dentro), e "só aliados" afeta o lado do grupo — sempre pelos mesmos
- * critérios, não importa quem conjura.
+ * Testa o filtro de alvos de área/aura (todos/aliados/inimigos).
+ *
+ * "Inimigo" é RELATIVO A QUEM LANÇA, não um rótulo fixo do alvo. Os lados
+ * saem da checkbox "Inimigo" da ficha de NPC (ver actorSide), mas quem
+ * decide o que é inimigo de quem é o lado de quem conjura:
+ *
+ *  - "enemies" afeta quem está do lado CONTRÁRIO ao do conjurador;
+ *  - "allies" afeta quem está do MESMO lado dele.
+ *
+ * É o que faz a mesma ação servir aos dois lados da mesa sem precisar de
+ * duas versões: um goblin marcado como inimigo lançando "só inimigos"
+ * acerta os personagens e os NPCs aliados — porque, para ele, são esses os
+ * inimigos. O mesmo feitiço na mão de um personagem acerta os goblins.
+ *
+ * Sem conseguir classificar um dos dois lados, não bloqueia: na dúvida o
+ * efeito acontece, em vez de sumir sem explicação.
  */
 export function passesAreaFilter(casterActor, targetActor, filter) {
   const f = filter || "all";
   if (f === "all") return true;
-  const side = actorSide(targetActor);
-  if (side == null) return true; // sem como classificar, não bloqueia
-  return f === "enemies" ? side === "enemy" : side === "ally";
+  const ladoAlvo = actorSide(targetActor);
+  if (ladoAlvo == null) return true; // sem como classificar, não bloqueia
+  const ladoConjurador = actorSide(casterActor) ?? "ally";
+  return f === "enemies"
+    ? ladoAlvo !== ladoConjurador
+    : ladoAlvo === ladoConjurador;
 }
 
 /**

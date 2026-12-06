@@ -233,6 +233,19 @@ mostra numa caixa só os efeitos encontrados em **todos os alvos atingidos**,
 agrupados por quem os carrega e com a classe de cada um, e você decide quais
 anular — marcar além do limite solta o mais antigo.
 
+### Aliado e inimigo são relativos a quem lança
+A caixa **Inimigo** da ficha de NPC diz de que **lado da mesa** o ator está
+— marcada, o lado inimigo; desmarcada, o lado do grupo, junto com os
+personagens. Quem é inimigo de quem, porém, depende de **quem lança**.
+
+Um goblin usando uma ação *só inimigos* acerta os personagens e os NPCs
+aliados, e não os outros goblins: para ele, os inimigos são esses. O mesmo
+feitiço na mão de um personagem acerta os goblins. Uma ação só precisa
+existir uma vez para servir aos dois lados.
+
+*Só aliados* é o espelho: atinge quem está do mesmo lado de quem lançou,
+incluindo ele próprio quando a ação se inclui.
+
 ### Cone e linha não pegam quem lança
 As duas formas **partem do token de quem age** — ele está na origem, e
 estaria sempre dentro da própria forma. Por isso quem lança fica de fora da
