@@ -36,6 +36,7 @@ import { conditionModifiers, attributeConditionDice, actorHasCondition, coverDef
 import { playActionAnimation } from "./integrations.mjs";
 import { executeActionMovement } from "./movement.mjs";
 import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
+import { executarConjuracaoDeItens, conjuraEquipamento } from "./item-summon.mjs";
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
@@ -53,6 +54,7 @@ import { promptRollConfig, shouldPromptRoll, pedirAlvoPorClique } from "../apps/
 // ação em cadeia precisa reposicionar uma área — ver pedirAlvoDaCadeia.
 import { requestRollConfig, requestDefenseReaction, requestDefenseReactionRun } from "./roll-request.mjs";
 import { defenseReactionsOf } from "./defense-reaction.mjs";
+import { isGroundItem, durezaOf, gastarDureza, removerDoChao, equipmentOf } from "./ground-items.mjs";
 
 /**
  * Executa uma rolagem do Ligeia e devolve um objeto Roll do Foundry
@@ -1894,7 +1896,23 @@ async function pedirAlvoDaCadeia(actor, item, action) {
     // alvos — acendem no lugar onde a área caiu e ficam enquanto ela durar.
     if (proceed && templateId) {
       const { acenderLuzDeArea } = await import("./vision.mjs");
-      await acenderLuzDeArea(actor, action, templateId);
+      const acesa = await acenderLuzDeArea(actor, action, templateId);
+      // A luz vive presa ao efeito na ficha, não ao template. Se a área não
+      // tiver mais nada a fazer com ninguém, a mancha dela sai do mapa na
+      // hora: o que importa ver é a luz no chão, não o círculo por baixo.
+      if (acesa) {
+        const { emanationHasTurnContent } = await import("./emanation.mjs");
+        const semLuz = {
+          ...action,
+          appliesEffects: (action.appliesEffects || []).filter(
+            (fx) => !(fx?.fxType === "light" && fx?.fxLightArea),
+          ),
+        };
+        if (!emanationHasTurnContent(semLuz)) {
+          try { await canvas?.scene?.deleteEmbeddedDocuments("MeasuredTemplate", [templateId]); }
+          catch (e) { /* sem permissão: a mancha fica, a luz não depende dela */ }
+        }
+      }
     }
     return { proceed, actors: actors ?? null, templateId: templateId ?? null };
   }
@@ -2782,7 +2800,21 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       let acertou = true;
       let defInfo = "";
 
-      if (needsDefense) {
+      // EQUIPAMENTO NO CHÃO: um objeto parado não esquiva nem bloqueia, e
+      // não tem reação. Ele aguenta — 2d6 + dureza, sempre, mesmo que a ação
+      // mande rolar outra coisa contra ele.
+      if (needsDefense && isGroundItem(tActor)) {
+        const dureza = durezaOf(tActor);
+        const defRoll = await rollLigeia({
+          attribute: dureza, improvement: 0, baseDice: 2, bonus: 0, difficulty: atkTotal,
+        });
+        defRolls.push(defRoll.roll);
+        defTotal = defRoll.total;
+        acertou = defRoll.total < atkTotal;
+        defInfo = ` — dureza ${dureza}: ${defRoll.total} ${acertou
+          ? '<span class="lig-outcome ok">Atingiu!</span>'
+          : '<span class="lig-outcome ko">Aguentou</span>'}`;
+      } else if (needsDefense) {
         const defCond = conditionModifiers(tActor);
 
         // Monta as defesas candidatas; Indefeso não pode usar Bloqueio.
@@ -2981,7 +3013,23 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       const outcome = { dealtDamage: false, healed: false, drainBase: 0, drainScaling: 0 };
       const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut, fxEscolhidos, formaEscolhida });
       hits.push({ actor: tActor, acertou, isSelf, ...outcome });
-      lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><strong>${tActor.name}</strong>${defInfo}</div>${detail}</div>`);
+      // DUREZA GASTA: o equipamento atingido perde um ponto. Em zero ele
+      // quebra, e o que estava no mapa some com ele — token e ficha avulsa.
+      let quebraInfo = "";
+      const temDano = !!damageRoll || !!(extraDamageRolls && extraDamageRolls.length);
+      if (acertou && isGroundItem(tActor) && temDano) {
+        const eq = equipmentOf(tActor);
+        const { dureza, quebrou } = await gastarDureza(tActor);
+        if (quebrou) {
+          const tk = tActor.getActiveTokens?.()?.[0]?.document
+            || tActor.getActiveTokens?.()?.[0] || null;
+          if (tk) await removerDoChao(tk);
+          quebraInfo = `<div class="lig-atk-dmg lig-broken">${eq?.name || "O equipamento"} <strong>quebrou</strong>.</div>`;
+        } else {
+          quebraInfo = `<div class="lig-atk-dmg">Dureza: <strong>${dureza}</strong> (−1).</div>`;
+        }
+      }
+      lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><strong>${tActor.name}</strong>${defInfo}</div>${detail}${quebraInfo}</div>`);
     }
   } else if (mode === "target") {
     lines.push(`<div class="lig-atk-hint">Selecione um ou mais alvos (target) para resolver a ação.</div>`);
@@ -3124,6 +3172,21 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       if (sumLines) lines.push(sumLines);
     } catch (e) {
       console.warn("Ligeia | falha na conjuração:", e);
+    }
+  }
+
+  // CONJURAR EQUIPAMENTO: mesma hora da conjuração de criaturas, e mesmo
+  // motivo — a ação acontece primeiro, o que ela traz vem depois. Os que
+  // nascem "na ficha do alvo" vão para quem a ação atingiu.
+  if (conjuraEquipamento(action)) {
+    try {
+      const atingidos = hits.filter((h) => h.acertou).map((h) => h.actor);
+      const itLines = await executarConjuracaoDeItens({
+        actor, action, alvos: atingidos, gasto: Number(gastoVar?.amount) || 0,
+      });
+      if (itLines) lines.push(itLines);
+    } catch (e) {
+      console.warn("Ligeia | falha ao conjurar equipamento:", e);
     }
   }
 

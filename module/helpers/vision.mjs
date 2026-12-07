@@ -39,14 +39,17 @@
  * A LUZ DE ÁREA
  * ---------------------------------------------------------------------------
  * Um efeito de luz marcado como "acender na área" não vai para o alvo: vira
- * uma luz de cena no lugar onde a área caiu, presa ao template pela flag
- * `areaLightFor`. Quando a área some — por tempo, por dissipação ou pela mão
- * do Mestre — a luz some junto, no gancho `deleteMeasuredTemplate`. Jogador
- * não tem permissão para criar luz de cena, então esse pedido passa pelo relé
- * do Mestre (helpers/gm-proxy.mjs).
+ * uma luz de cena no CENTRO da área e um EFEITO na ficha de quem a acendeu.
+ * É o efeito que a segura — enquanto ele estiver lá, a luz fica; quando sai,
+ * por tempo, por dissipação ou pela mão de alguém, ela se apaga. O template
+ * não entra nessa conta: a mancha dele some do mapa como a de qualquer área
+ * e a tocha continua acesa no chão.
+ *
+ * Jogador não tem permissão para criar nem apagar luz de cena, então esses
+ * pedidos passam pelo relé do Mestre (helpers/gm-proxy.mjs).
  */
 
-import { effectIsActive, resolveEffectValue } from "./effects.mjs";
+import { effectIsActive, resolveEffectValue, durationFrom } from "./effects.mjs";
 
 /** Tipos de efeito tratados aqui. */
 export const VISION_TYPES = new Set(["vision", "light", "visionBlock"]);
@@ -481,14 +484,124 @@ export async function syncAllVision() {
 /* ======================================================================== */
 
 /**
- * Os dados de uma luz de cena presa a uma área.
+ * Acende a luz de uma área recém-colocada, se a ação pedir.
+ *
+ * A luz nasce no CENTRO da área e passa a viver presa a um EFEITO na ficha
+ * de quem a acendeu — não ao template. É o efeito que a segura: enquanto ele
+ * estiver lá, a luz fica; quando sai, por tempo ou pela mão de alguém, ela se
+ * apaga. Assim a mancha do template pode sumir do mapa na hora e a luz
+ * continua, que é o que se quer de uma tocha largada no chão.
+ *
+ * @param {Actor} actor       quem conjurou (fonte das @variáveis e dono do vínculo)
+ * @param {object} action     a ação que colocou a área
+ * @param {string} templateId
+ * @returns {Promise<{ids:string[], sceneId:string, fxId:string}|null>}
+ */
+export async function acenderLuzDeArea(actor, action, templateId) {
+  if (!templateId || !actor) return null;
+  const cena = globalThis.canvas?.scene;
+  const tpl = cena?.templates?.get?.(templateId);
+  if (!tpl) return null;
+
+  const luzes = (action?.appliesEffects || []).filter(
+    (fx) => fx?.fxType === "light" && fx?.fxLightArea,
+  );
+  if (!luzes.length) return null;
+
+  // O efeito que vai segurar as luzes nasce antes delas, para que a flag de
+  // cada luz já aponte para ele.
+  const fxId = foundry.utils.randomID();
+  const centro = centroDaArea(tpl);
+  const dados = luzes.map((fx) => {
+    const spec = lightSpecOf({
+      value: fx.fxValue,
+      target: fx.fxTarget,
+      lightDim: fx.fxLightDim,
+      lightColor: fx.fxLightColor,
+      lightAlpha: fx.fxLightAlpha,
+      lightSpeed: fx.fxLightSpeed,
+      lightIntensity: fx.fxLightIntensity,
+      lightDark: fx.fxLightDark,
+      lightPriority: fx.fxLightPriority,
+    }, actor);
+    return areaLightData(spec, centro.x, centro.y, fxId, actor.uuid);
+  }).filter((d) => d.config.bright > 0 || d.config.dim > 0);
+  if (!dados.length) return null;
+
+  let ids = [];
+  try {
+    if (globalThis.game?.user?.isGM) {
+      const criadas = await cena.createEmbeddedDocuments("AmbientLight", dados);
+      ids = criadas.map((l) => l.id);
+    } else {
+      // Jogador não cria luz de cena: o pedido passa pelo Mestre.
+      const { criarLuzDeAreaAsGM } = await import("./gm-proxy.mjs");
+      const res = await criarLuzDeAreaAsGM({ sceneId: cena.id, templateId, fxId, dados });
+      ids = res?.ids || [];
+    }
+  } catch (e) {
+    console.warn("Ligeia RPG | não foi possível acender a luz da área:", e);
+    return null;
+  }
+  if (!ids.length) return null;
+
+  const primeira = luzes[0];
+  const escura = !!primeira.fxLightDark;
+  const dur = durationFrom(primeira.fxDurationMode || primeira.durationMode || "scene",
+    Number(resolveEffectValue(primeira.fxDurationRounds ?? primeira.durationRounds ?? "0", actor)) || 0);
+  const vinculo = {
+    label: `${escura ? "Escuridão" : "Luz"} na área${action?.label ? `: ${action.label}` : ""}`,
+    icon: escura ? "icons/svg/explosion.svg" : "icons/svg/light.svg",
+    effects: [],
+    disabled: false,
+    fxId,
+    appliedAt: Date.now(),
+    source: actor.name || "",
+    duration: { rounds: String(dur.rounds), remaining: dur.rounds, mode: dur.mode, until: dur.until },
+    areaLights: { sceneId: cena.id, ids },
+  };
+  try {
+    const lista = foundry.utils.deepClone(actor.system?.appliedEffects || []);
+    lista.push(vinculo);
+    await actor.update({ "system.appliedEffects": lista });
+  } catch (e) {
+    // Sem o vínculo a luz ficaria para sempre: melhor apagá-la e avisar.
+    console.warn("Ligeia RPG | não foi possível criar o vínculo da luz:", e);
+    await apagarLuzes(cena, ids);
+    return null;
+  }
+  return { ids, sceneId: cena.id, fxId };
+}
+
+/**
+ * O centro de um template.
+ *
+ * Num círculo, x/y JÁ é o centro. Num cone ou numa linha, x/y é a ponta de
+ * onde a forma sai — e a luz no centro de um cone ficaria em cima de quem
+ * conjurou. Nesses, a luz vai para o meio do alcance, na direção da forma.
+ */
+export function centroDaArea(tpl) {
+  const x = Number(tpl?.x) || 0;
+  const y = Number(tpl?.y) || 0;
+  const tipo = tpl?.t || tpl?.type;
+  if (tipo !== "cone" && tipo !== "ray") return { x, y };
+  const gs = globalThis.canvas?.grid?.size || 100;
+  const uni = globalThis.canvas?.grid?.distance || 1;
+  const metade = ((Number(tpl?.distance) || 0) / 2) * (gs / uni);
+  const rad = ((Number(tpl?.direction) || 0) * Math.PI) / 180;
+  return { x: x + Math.cos(rad) * metade, y: y + Math.sin(rad) * metade };
+}
+
+/**
+ * Os dados de uma luz de cena presa a um efeito.
  *
  * @param {object} spec    saída de lightSpecOf
  * @param {number} x
  * @param {number} y
- * @param {string} templateId  a área a que a luz fica presa
+ * @param {string} fxId      o efeito que a segura
+ * @param {string} ownerUuid a ficha onde esse efeito mora
  */
-export function areaLightData(spec, x, y, templateId) {
+export function areaLightData(spec, x, y, fxId, ownerUuid = "") {
   return {
     x, y,
     rotation: 0,
@@ -512,97 +625,87 @@ export function areaLightData(spec, x, y, templateId) {
         intensity: spec?.intensity ?? 5,
       },
     },
-    flags: { [FLAG]: { areaLightFor: templateId } },
+    flags: { [FLAG]: { areaLightFx: fxId, areaLightOwner: ownerUuid } },
   };
 }
 
-/**
- * Acende a luz de uma área recém-colocada, se a ação pedir.
- *
- * Lê os efeitos de luz da ação marcados como "na área". Cada um vira uma luz
- * de cena no centro do template. Quem não pode criar luz de cena — qualquer
- * jogador — manda o pedido ao Mestre.
- *
- * @param {Actor} actor       quem conjurou (fonte das @variáveis)
- * @param {object} action     a ação que colocou a área
- * @param {string} templateId
- * @returns {Promise<number>} quantas luzes foram acesas
- */
-export async function acenderLuzDeArea(actor, action, templateId) {
-  if (!templateId) return 0;
-  const cena = globalThis.canvas?.scene;
-  const tpl = cena?.templates?.get?.(templateId);
-  if (!tpl) return 0;
-
-  const luzes = (action?.appliesEffects || []).filter(
-    (fx) => fx?.fxType === "light" && fx?.fxLightArea,
-  );
-  if (!luzes.length) return 0;
-
-  const dados = luzes.map((fx) => {
-    const spec = lightSpecOf({
-      value: fx.fxValue,
-      target: fx.fxTarget,
-      lightDim: fx.fxLightDim,
-      lightColor: fx.fxLightColor,
-      lightAlpha: fx.fxLightAlpha,
-      lightSpeed: fx.fxLightSpeed,
-      lightIntensity: fx.fxLightIntensity,
-      lightDark: fx.fxLightDark,
-      lightPriority: fx.fxLightPriority,
-    }, actor);
-    return areaLightData(spec, tpl.x, tpl.y, templateId);
-  }).filter((d) => d.config.bright > 0 || d.config.dim > 0);
-  if (!dados.length) return 0;
-
-  try {
-    if (globalThis.game?.user?.isGM) {
-      await cena.createEmbeddedDocuments("AmbientLight", dados);
-      return dados.length;
+/** Apaga luzes de cena por id. Só o Mestre apaga documento de cena. */
+export async function apagarLuzes(cena, ids) {
+  const lista = (ids || []).filter(Boolean);
+  if (!cena || !lista.length) return;
+  if (!globalThis.game?.user?.isGM) {
+    try {
+      const { apagarLuzDeAreaAsGM } = await import("./gm-proxy.mjs");
+      await apagarLuzDeAreaAsGM({ sceneId: cena.id, ids: lista });
+    } catch (e) {
+      console.warn("Ligeia RPG | não foi possível pedir o apagamento da luz:", e);
     }
-    const { criarLuzDeAreaAsGM } = await import("./gm-proxy.mjs");
-    const res = await criarLuzDeAreaAsGM({ sceneId: cena.id, templateId, dados });
-    return res?.ok ? dados.length : 0;
-  } catch (e) {
-    console.warn("Ligeia RPG | não foi possível acender a luz da área:", e);
-    return 0;
+    return;
   }
-}
-
-/**
- * Apaga as luzes presas a uma área que acabou de sumir.
- * @param {Scene} cena
- * @param {string} templateId
- */
-export async function apagarLuzDeArea(cena, templateId) {
-  if (!cena || !templateId) return;
-  const ids = (cena.lights || [])
-    .filter((l) => (l.getFlag?.(FLAG, "areaLightFor") ?? l.flags?.[FLAG]?.areaLightFor) === templateId)
-    .map((l) => l.id);
-  if (!ids.length) return;
-  // Só o Mestre apaga: a área pode cair no cliente de qualquer um, mas a luz
-  // é documento de cena. Sem Mestre conectado, a luz fica e some na próxima
-  // vez que um Mestre abrir a cena (ver limparLuzesOrfas).
-  if (!globalThis.game?.user?.isGM) return;
+  const existentes = lista.filter((id) => cena.lights?.get?.(id));
+  if (!existentes.length) return;
   try {
-    await cena.deleteEmbeddedDocuments("AmbientLight", ids);
+    await cena.deleteEmbeddedDocuments("AmbientLight", existentes);
   } catch (e) {
     console.warn("Ligeia RPG | não foi possível apagar a luz da área:", e);
   }
 }
 
 /**
- * Apaga luzes de área cuja área já não existe — o que sobra quando a área é
- * removida sem Mestre conectado, ou quando o mundo cai no meio.
+ * O retrato dos vínculos de luz de uma ficha, para o preUpdateActor guardar.
+ * Mesmo arranjo das concessões (helpers/grant.mjs): o gancho de antes tira a
+ * foto, o de depois compara e desfaz o que saiu.
+ */
+export function snapshotAreaLightLinks(actor) {
+  return (actor?.system?.appliedEffects || [])
+    .filter((ae) => ae?.areaLights?.ids?.length)
+    .map((ae) => foundry.utils.deepClone(ae));
+}
+
+/**
+ * Apaga as luzes dos vínculos que saíram da ficha.
+ * @param {Actor} actor
+ * @param {object[]} antes  o retrato de snapshotAreaLightLinks
+ */
+export async function syncAreaLightLinks(actor, antes) {
+  if (!Array.isArray(antes) || !antes.length) return 0;
+  const agora = new Map(
+    (actor?.system?.appliedEffects || []).filter((ae) => ae.fxId).map((ae) => [ae.fxId, ae]),
+  );
+  let apagadas = 0;
+  for (const ae of antes) {
+    const atual = agora.get(ae.fxId);
+    // Desligar o efeito apaga a luz tanto quanto removê-lo: o que o efeito
+    // segura não fica aceso por um efeito que não está valendo.
+    const saiu = !atual || atual.disabled || !atual.areaLights?.ids?.length;
+    if (!saiu) continue;
+    const cena = globalThis.game?.scenes?.get?.(ae.areaLights.sceneId) || globalThis.canvas?.scene;
+    await apagarLuzes(cena, ae.areaLights.ids);
+    apagadas += ae.areaLights.ids.length;
+  }
+  return apagadas;
+}
+
+/**
+ * Apaga luzes de área cujo vínculo não existe mais — o que sobra quando a
+ * ficha é apagada, quando o mundo cai no meio ou quando ninguém estava
+ * conectado para desfazer.
  * @param {Scene} [cena]
  */
 export async function limparLuzesOrfas(cena = null) {
   const sc = cena || globalThis.canvas?.scene;
   if (!sc || !globalThis.game?.user?.isGM) return;
-  const orfas = (sc.lights || []).filter((l) => {
-    const preso = l.getFlag?.(FLAG, "areaLightFor") ?? l.flags?.[FLAG]?.areaLightFor;
-    return preso && !sc.templates?.get?.(preso);
-  }).map((l) => l.id);
+  const orfas = [];
+  for (const l of sc.lights || []) {
+    const f = l.getFlag?.(FLAG, "areaLightFx") ?? l.flags?.[FLAG]?.areaLightFx;
+    if (!f) continue;
+    const dono = l.getFlag?.(FLAG, "areaLightOwner") ?? l.flags?.[FLAG]?.areaLightOwner;
+    const ator = dono ? await fromUuid(dono).catch(() => null) : null;
+    const vivo = (ator?.system?.appliedEffects || []).some(
+      (ae) => ae.fxId === f && !ae.disabled && ae.areaLights?.ids?.includes(l.id),
+    );
+    if (!vivo) orfas.push(l.id);
+  }
   if (!orfas.length) return;
   try {
     await sc.deleteEmbeddedDocuments("AmbientLight", orfas);
@@ -649,8 +752,8 @@ export function registerVisionHooks() {
   // Cena carregada: acerta o que ficou para trás e recolhe luzes órfãs.
   Hooks.on("canvasReady", () => { syncAllVision(); limparLuzesOrfas(); });
 
-  // Área sumiu: a luz dela some junto, seja qual for o caminho que a removeu.
-  Hooks.on("deleteMeasuredTemplate", (tpl) => {
-    apagarLuzDeArea(tpl?.parent || globalThis.canvas?.scene, tpl?.id);
-  });
+  // A luz de área NÃO morre com o template: ela vive presa ao efeito na
+  // ficha de quem a acendeu, e quem a apaga é o reconciliador de
+  // appliedEffects (snapshotAreaLightLinks / syncAreaLightLinks, ligados em
+  // ligeia.mjs). A mancha do template some do mapa e a tocha fica no chão.
 }

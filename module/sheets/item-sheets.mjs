@@ -205,6 +205,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       addExtraDamage: LigeiaItemSheetBase._onAddExtraDamage,
       removeExtraDamage: LigeiaItemSheetBase._onRemoveExtraDamage,
       removeSummon: LigeiaItemSheetBase._onRemoveSummon,
+      removeItemSummon: LigeiaItemSheetBase._onRemoveItemSummon,
       removeTransform: LigeiaItemSheetBase._onRemoveTransform,
       removeGrant: LigeiaItemSheetBase._onRemoveGrant,
       removeFxGrant: LigeiaItemSheetBase._onRemoveFxGrant,
@@ -335,6 +336,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           // REAÇÃO DE DEFESA: os dois campos só são desenhados com a caixa
           // marcada, e o custo é imposto — uma defesa é sempre uma reação,
           // não adianta a pessoa escolher outra coisa no seletor.
+          // A conjuração de equipamentos é montada por arraste: um submit
+          // parcial não a traz, e sem isto a lista sumiria.
+          if (arr[i].itemSummons === undefined) arr[i].itemSummons = cur.itemSummons || [];
+          if (arr[i].itemSummonCount === undefined) arr[i].itemSummonCount = cur.itemSummonCount || "1";
           if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
           if (arr[i].defenseRollTriggers === undefined) arr[i].defenseRollTriggers = false;
           if (arr[i].isDefense || arr[i].isReaction) arr[i].actionCost = "reaction";
@@ -1136,6 +1141,15 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       });
       ddTransform.bind(root);
 
+      // ----- Drag & drop de EQUIPAMENTO sobre a conjuração de itens -----
+      const ddItemSummon = new DragDropCls({
+        dragSelector: null,
+        dropSelector: ".lig-itemsummon-drop",
+        permissions: { drop: () => this.isEditable },
+        callbacks: { drop: this._onDropItemSummon.bind(this) },
+      });
+      ddItemSummon.bind(root);
+
       // ----- Drag & drop de ITEM sobre a concessão das ações -----
       const ddGrant = new DragDropCls({
         dragSelector: null,
@@ -1434,6 +1448,16 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   }
 
   /* ---- Criaturas conjuradas pela ação ---- */
+  /** Tira um equipamento da lista de conjuração de uma ação. */
+  static async _onRemoveItemSummon(event, target) {
+    const ai = Number(target.dataset.actionIndex);
+    const si = Number(target.dataset.summonIndex);
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    if (!actions[ai]?.itemSummons) return;
+    actions[ai].itemSummons.splice(si, 1);
+    await this._replaceActions(actions);
+  }
+
   static async _onRemoveSummon(event, target) {
     const ai = Number(target.dataset.actionIndex);
     const si = Number(target.dataset.index);
@@ -1542,6 +1566,55 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
    * Recebe um ITEM arrastado para a concessão de uma ação: a habilidade, o
    * traço, o equipamento ou a magia que ela põe na ficha de quem atingir.
    */
+  /**
+   * Arrastar um EQUIPAMENTO para a conjuração de itens de uma ação.
+   * Só equipamento: é o único tipo que sabe cair no chão e virar token.
+   */
+  async _onDropItemSummon(event) {
+    let data;
+    try { data = JSON.parse(event.dataTransfer.getData("text/plain")); }
+    catch (e) { return; }
+    if (data?.type !== "Item") {
+      ui.notifications?.warn("Arraste um equipamento.");
+      return;
+    }
+    const zone = event.target?.closest?.(".lig-itemsummon-drop");
+    const ai = Number(zone?.dataset?.actionIndex);
+    if (!Number.isInteger(ai)) return;
+
+    let item;
+    try { item = await Item.implementation.fromDropData(data); }
+    catch (e) { item = null; }
+    if (!item) {
+      ui.notifications?.warn("Não foi possível ler o item arrastado.");
+      return;
+    }
+    if (item.type !== "equipamento") {
+      ui.notifications?.warn(`"${item.name}" é do tipo "${item.type}" — só equipamentos podem ser conjurados aqui.`);
+      return;
+    }
+    const uuid = item.uuid || data.uuid || "";
+    if (!uuid) {
+      ui.notifications?.warn("Esse item não tem um endereço fixo para ser conjurado. Arraste um do compêndio ou da barra lateral.");
+      return;
+    }
+
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    if (!actions[ai]) return;
+    const lista = Array.isArray(actions[ai].itemSummons) ? actions[ai].itemSummons : [];
+    if (lista.some((s) => s.itemUuid === uuid)) {
+      ui.notifications?.info(`"${item.name}" já está na lista.`);
+      return;
+    }
+    lista.push({
+      itemUuid: uuid, itemName: item.name,
+      count: "1", useGlobalCount: true, where: "self",
+      durationMode: "scene", rounds: "0", enabled: true,
+    });
+    actions[ai].itemSummons = lista;
+    await this.document.update({ "system.actions": actions });
+  }
+
   async _onDropGrant(event) {
     let data;
     try { data = JSON.parse(event.dataTransfer.getData("text/plain")); }

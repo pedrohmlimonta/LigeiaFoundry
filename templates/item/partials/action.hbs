@@ -1007,6 +1007,69 @@
       {{/if}}
     </div>
 
+    {{!-- CONJURAÇÃO DE EQUIPAMENTOS: o mesmo arranjo, para coisas --}}
+    <div class="lig-summon-section">
+      <div class="lig-subtitle">Conjuração (invocar equipamentos)</div>
+      {{#if act.itemSummons.length}}
+      <div class="lig-item-row lig-summon-geral">
+        <label title="Vale para todo equipamento que marcar &quot;geral&quot;. Aceita fórmula: @nivel, ceil(@nivel/3), @gasto.">Quantos (geral)
+          <input type="text" name="system.actions.{{i}}.itemSummonCount" value="{{act.itemSummonCount}}"/>
+        </label>
+        <p class="lig-hint">Cada equipamento segue este número ou o próprio, pela caixinha "geral" da linha dele.</p>
+      </div>
+      {{/if}}
+      {{#each act.itemSummons as |isum isi|}}
+      <div class="lig-summon-row {{#unless isum.enabled}}off{{/unless}}">
+        <div class="lig-summon-head">
+          <span class="lig-summon-name" title="{{isum.itemUuid}}">🎒 {{#if isum.itemName}}{{isum.itemName}}{{else}}(item removido){{/if}}</span>
+          <label class="lig-inline-check" title="Desmarcado, este equipamento fica na lista mas não é oferecido.">
+            <input type="checkbox" name="system.actions.{{i}}.itemSummons.{{isi}}.enabled" {{checked isum.enabled}}/> ativo
+          </label>
+          <button type="button" class="lig-mini-btn danger" data-action="removeItemSummon" data-action-index="{{i}}" data-summon-index="{{isi}}" title="Tirar da lista">✕</button>
+        </div>
+        <div class="lig-summon-body">
+          <div class="lig-item-row">
+            <label title="Onde o equipamento aparece.">Onde
+              <select name="system.actions.{{i}}.itemSummons.{{isi}}.where">
+                <option value="self" {{#if (eq isum.where "self")}}selected{{/if}}>Na minha ficha</option>
+                <option value="target" {{#if (eq isum.where "target")}}selected{{/if}}>Na ficha do alvo</option>
+                <option value="ground" {{#if (eq isum.where "ground")}}selected{{/if}}>No chão (token no mapa)</option>
+              </select>
+            </label>
+            <label class="lig-inline-check" title="Seguir o número geral acima em vez do próprio.">
+              <input type="checkbox" name="system.actions.{{i}}.itemSummons.{{isi}}.useGlobalCount" {{checked isum.useGlobalCount}}/> geral
+            </label>
+            {{#unless isum.useGlobalCount}}
+            <label title="Quantos saem. Aceita fórmula com @variáveis.">Quantos
+              <input type="text" name="system.actions.{{i}}.itemSummons.{{isi}}.count" value="{{isum.count}}"/>
+            </label>
+            {{/unless}}
+          </div>
+          <div class="lig-item-row">
+            <label title="Quanto o equipamento conjurado dura. Vencido o prazo, ele some sozinho — da ficha ou do mapa.">Duração
+              <select name="system.actions.{{i}}.itemSummons.{{isi}}.durationMode">
+                {{selectOptions ../../durationModes selected=isum.durationMode}}
+              </select>
+            </label>
+            {{#if (eq isum.durationMode "rounds")}}
+            <label title="Quantas rodadas. 0 = fica até ser removido à mão.">Rodadas
+              <input type="text" name="system.actions.{{i}}.itemSummons.{{isi}}.rounds" value="{{isum.rounds}}"/>
+            </label>
+            {{/if}}
+          </div>
+        </div>
+        <input type="hidden" name="system.actions.{{i}}.itemSummons.{{isi}}.itemUuid" value="{{isum.itemUuid}}"/>
+        <input type="hidden" name="system.actions.{{i}}.itemSummons.{{isi}}.itemName" value="{{isum.itemName}}"/>
+      </div>
+      {{/each}}
+      <div class="lig-itemsummon-drop" data-action-index="{{i}}">
+        Arraste aqui os equipamentos que esta ação conjura
+      </div>
+      {{#if act.itemSummons.length}}
+      <p class="lig-hint">Sai um de cada entrada ativa, na quantidade dela. No chão, você escolhe onde cada cópia cai — e ela vira um token com o ícone do equipamento, que dá para pegar, mover e quebrar como qualquer equipamento largado.</p>
+      {{/if}}
+    </div>
+
     {{!-- Macro executada ao rodar a ação --}}
     <div class="lig-macro-section">
       <div class="lig-subtitle">Macro ao executar</div>

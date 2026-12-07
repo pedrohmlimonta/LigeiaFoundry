@@ -1,0 +1,436 @@
+/**
+ * EQUIPAMENTOS NO CHÃO
+ * ===========================================================================
+ * Um equipamento largado no mapa vira um TOKEN com o ícone dele. Por baixo
+ * há uma ficha avulsa do tipo "objeto" que carrega o equipamento como item —
+ * então pegar do chão é, literalmente, mudar o item de ficha.
+ *
+ * Por que uma ficha e não um tile: porque o equipamento no chão precisa ser
+ * ALVO. Telecinese e teleporte movem tokens; o motor de ataque mira tokens;
+ * dano e destruição acontecem contra uma ficha. Como token, o equipamento
+ * entra em tudo isso de graça.
+ *
+ * LARGAR
+ * ---------------------------------------------------------------------------
+ * Pelo botão "largar" do equipamento na ficha, ou arrastando o equipamento da
+ * ficha para o mapa. O alcance máximo, em metros, é a FORÇA de quem larga —
+ * o círculo aparece no mapa e o clique fora dele não é aceito.
+ *
+ * DUREZA
+ * ---------------------------------------------------------------------------
+ * No chão, o equipamento se defende com 2d6 + a dureza dele. Sempre: não
+ * importa o que a ação diga sobre atributo de defesa, não há esquiva nem
+ * bloqueio num objeto parado. Cada acerto tira 1 ponto de dureza; em 0 ele
+ * quebra, e o token e a ficha avulsa somem com ele.
+ *
+ * PEGAR
+ * ---------------------------------------------------------------------------
+ * Quem fica adjacente ao equipamento vê uma mãozinha sobre ele. Um clique
+ * leva o equipamento para a ficha e apaga o que estava no mapa.
+ */
+
+import { metersToPx, centerOf, pickPoint } from "./movement.mjs";
+import { tokensAdjacent } from "./dice.mjs";
+
+const FLAG = "ligeia-rpg";
+
+/** Tipo de ficha que carrega um equipamento largado. */
+export const GROUND_TYPE = "objeto";
+
+/** Onde as fichas avulsas de equipamento largado moram. */
+export const GROUND_FOLDER = "Equipamentos no chão";
+
+/** Esta ficha é um equipamento largado no mapa? */
+export function isGroundItem(actor) {
+  return actor?.type === GROUND_TYPE;
+}
+
+/** O equipamento que uma ficha de chão carrega. */
+export function equipmentOf(actor) {
+  if (!isGroundItem(actor)) return null;
+  return (actor.items || []).find?.((i) => i.type === "equipamento") || null;
+}
+
+/**
+ * A dureza de um equipamento largado.
+ * Sem equipamento dentro (ficha quebrada, item apagado à mão), vale 0: o
+ * próximo acerto termina de levá-la embora.
+ */
+export function durezaOf(actor) {
+  const eq = equipmentOf(actor);
+  if (!eq) return 0;
+  return Math.max(0, Math.round(Number(eq.system?.dureza) || 0));
+}
+
+/**
+ * O alcance de arremesso de quem larga: a FORÇA, em metros.
+ * @param {Actor} actor
+ */
+export function throwRangeOf(actor) {
+  const f = actor?.system?.attributes?.forca;
+  const v = Number(f?.value ?? f) || 0;
+  return Math.max(0, v);
+}
+
+/* ======================================================================== */
+/*  Largar                                                                  */
+/* ======================================================================== */
+
+/**
+ * Os dados do token e da ficha de um equipamento no chão.
+ * @param {Item} item   o equipamento
+ * @param {Actor} dono  quem largou (pode ser nulo numa conjuração no chão)
+ */
+export function groundActorData(item, dono = null) {
+  const img = item?.img || "icons/svg/item-bag.svg";
+  return {
+    name: item?.name || "Equipamento",
+    type: GROUND_TYPE,
+    img,
+    system: {
+      ground: {
+        ownerUuid: dono?.uuid || "",
+        ownerName: dono?.name || "",
+        conjurado: false,
+      },
+    },
+    prototypeToken: {
+      name: item?.name || "Equipamento",
+      texture: { src: img },
+      width: 1, height: 1,
+      // Um objeto não enxerga nem bloqueia; e o nome aparece ao passar o
+      // mouse, para não poluir o mapa com etiquetas de tralha.
+      sight: { enabled: false },
+      disposition: 0,
+      actorLink: false,
+      displayName: 30,
+    },
+    flags: { [FLAG]: { groundItem: true } },
+  };
+}
+
+/**
+ * Larga um equipamento no mapa.
+ *
+ * @param {Actor} actor  de quem é o equipamento
+ * @param {Item} item    o equipamento
+ * @param {object} [opts]
+ * @param {{x:number,y:number}} [opts.point] destino já escolhido (arrastar)
+ * @returns {Promise<{ok:boolean, motivo?:string, tokenId?:string}>}
+ */
+export async function largarEquipamento(actor, item, { point = null } = {}) {
+  if (!actor || !item) return { ok: false, motivo: "faltou ficha ou equipamento" };
+  if (item.type !== "equipamento") return { ok: false, motivo: "só equipamentos vão para o chão" };
+  const cena = globalThis.canvas?.scene;
+  if (!cena) return { ok: false, motivo: "nenhuma cena aberta" };
+
+  const meu = tokenDoAtor(actor);
+  const origem = meu ? centerOf(meu) : null;
+  const alcance = throwRangeOf(actor);
+
+  let destino = point;
+  if (!destino) {
+    if (!origem) return { ok: false, motivo: "seu token não está nesta cena" };
+    destino = await pickPoint(origem, metersToPx(alcance),
+      `Onde largar ${item.name}? Alcance ${alcance}m (sua Força). Botão direito cancela.`);
+    if (!destino) return { ok: false, motivo: "cancelado" };
+  } else if (origem && alcance >= 0) {
+    // Arrastar não passa pelo círculo do pickPoint, então a conferência de
+    // alcance é feita aqui — senão daria para largar do outro lado do mapa.
+    const max = metersToPx(alcance);
+    if (Math.hypot(destino.x - origem.x, destino.y - origem.y) > max + 1) {
+      return { ok: false, motivo: `longe demais — você alcança ${alcance}m (sua Força)` };
+    }
+  }
+
+  const res = await criarObjetoNoChao(cena, item, destino, actor);
+  if (!res?.ok) return res;
+  // O item sai da ficha só depois de o token existir: se a criação falhar,
+  // ninguém perde o equipamento.
+  try {
+    await item.delete();
+  } catch (e) {
+    console.warn("Ligeia RPG | o equipamento foi para o chão mas não saiu da ficha:", e);
+  }
+  return res;
+}
+
+/**
+ * Cria a ficha avulsa e o token de um equipamento no chão.
+ * Jogador não cria ficha nem token: o pedido passa pelo Mestre.
+ */
+export async function criarObjetoNoChao(cena, item, destino, dono = null, extra = {}) {
+  const dados = groundActorData(item, dono);
+  if (extra.conjurado) dados.system.ground.conjurado = true;
+  const fonte = item.toObject ? item.toObject() : foundry.utils.deepClone(item);
+  delete fonte._id;
+
+  const pedido = {
+    sceneId: cena.id,
+    actorData: dados,
+    itemData: fonte,
+    x: destino.x, y: destino.y,
+  };
+  try {
+    if (globalThis.game?.user?.isGM) {
+      const { tokenId } = await criarObjetoComoGM(pedido);
+      return { ok: true, tokenId };
+    }
+    const { criarObjetoNoChaoAsGM } = await import("./gm-proxy.mjs");
+    const r = await criarObjetoNoChaoAsGM(pedido);
+    return r?.tokenId ? { ok: true, tokenId: r.tokenId } : { ok: false, motivo: r?.error || "o Mestre não respondeu" };
+  } catch (e) {
+    return { ok: false, motivo: e?.message || String(e) };
+  }
+}
+
+/** A criação de verdade, do lado de quem pode criar. */
+export async function criarObjetoComoGM(pedido) {
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
+  if (!cena) throw new Error("cena não encontrada");
+  const pasta = await pastaDoChao();
+  const ficha = await Actor.create({
+    ...pedido.actorData,
+    folder: pasta?.id || null,
+    items: [pedido.itemData],
+  });
+  if (!ficha) throw new Error("não foi possível criar a ficha do objeto");
+
+  const gs = globalThis.canvas?.grid?.size || 100;
+  const tokenData = await ficha.getTokenDocument({
+    x: Math.round(pedido.x - gs / 2),
+    y: Math.round(pedido.y - gs / 2),
+  });
+  const [criado] = await cena.createEmbeddedDocuments("Token", [tokenData.toObject()]);
+  if (!criado) {
+    await ficha.delete();
+    throw new Error("não foi possível colocar o token");
+  }
+  // O token guarda a ficha a apagar junto com ele.
+  await criado.setFlag(FLAG, "groundActorId", ficha.id);
+  return { tokenId: criado.id, actorId: ficha.id };
+}
+
+/** A pasta das fichas avulsas, criada na primeira vez. */
+async function pastaDoChao() {
+  const achada = globalThis.game?.folders?.find?.(
+    (f) => f.type === "Actor" && f.name === GROUND_FOLDER,
+  );
+  if (achada) return achada;
+  try {
+    return await Folder.create({ name: GROUND_FOLDER, type: "Actor" });
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ======================================================================== */
+/*  Pegar                                                                   */
+/* ======================================================================== */
+
+/**
+ * Pega um equipamento do chão.
+ *
+ * @param {Actor} actor         quem pega
+ * @param {TokenDocument} tokenDoc  o token do equipamento
+ */
+export async function pegarEquipamento(actor, tokenDoc) {
+  const chao = tokenDoc?.actor;
+  if (!actor || !isGroundItem(chao)) return { ok: false, motivo: "isso não é um equipamento no chão" };
+  const eq = equipmentOf(chao);
+  if (!eq) return { ok: false, motivo: "não há equipamento nesta ficha" };
+
+  const meu = tokenDoAtor(actor);
+  if (meu && !tokensAdjacent(meu.object || meu, tokenDoc.object || tokenDoc)) {
+    return { ok: false, motivo: "você precisa estar ao lado para pegar" };
+  }
+
+  const fonte = eq.toObject ? eq.toObject() : foundry.utils.deepClone(eq);
+  delete fonte._id;
+  try {
+    await actor.createEmbeddedDocuments("Item", [fonte]);
+  } catch (e) {
+    return { ok: false, motivo: e?.message || "não foi possível guardar na ficha" };
+  }
+  await removerDoChao(tokenDoc);
+  return { ok: true, nome: fonte.name };
+}
+
+/**
+ * Tira do mapa o token de um equipamento e a ficha avulsa dele.
+ * Jogador não apaga token nem ficha: o pedido passa pelo Mestre.
+ */
+export async function removerDoChao(tokenDoc) {
+  if (!tokenDoc) return;
+  const cena = tokenDoc.parent || globalThis.canvas?.scene;
+  const actorId = tokenDoc.getFlag?.(FLAG, "groundActorId")
+    ?? tokenDoc.flags?.[FLAG]?.groundActorId
+    ?? tokenDoc.actor?.id;
+  const pedido = { sceneId: cena?.id || "", tokenId: tokenDoc.id, actorId };
+  try {
+    if (globalThis.game?.user?.isGM) {
+      await removerDoChaoComoGM(pedido);
+      return;
+    }
+    const { removerObjetoDoChaoAsGM } = await import("./gm-proxy.mjs");
+    await removerObjetoDoChaoAsGM(pedido);
+  } catch (e) {
+    console.warn("Ligeia RPG | não foi possível tirar o equipamento do mapa:", e);
+  }
+}
+
+/** A remoção de verdade, do lado de quem pode apagar. */
+export async function removerDoChaoComoGM(pedido) {
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
+  const tk = cena?.tokens?.get?.(pedido.tokenId);
+  // A ficha é lida ANTES de o token sumir: depois não há de onde tirá-la.
+  const ficha = globalThis.game?.actors?.get?.(pedido.actorId) || tk?.actor || null;
+  if (tk) await cena.deleteEmbeddedDocuments("Token", [tk.id]);
+  // Só apaga ficha avulsa nossa — nunca uma ficha de verdade do mundo.
+  if (ficha && isGroundItem(ficha) && !ficha.prototypeToken?.actorLink) {
+    try { await ficha.delete(); } catch (e) { /* já foi */ }
+  }
+}
+
+/* ======================================================================== */
+/*  Quebrar                                                                 */
+/* ======================================================================== */
+
+/**
+ * Tira um ponto de dureza de um equipamento atingido no chão.
+ *
+ * @param {Actor} chao  a ficha do objeto
+ * @returns {Promise<{dureza:number, quebrou:boolean}>}
+ */
+export async function gastarDureza(chao) {
+  const eq = equipmentOf(chao);
+  if (!eq) return { dureza: 0, quebrou: true };
+  const atual = Math.max(0, Math.round(Number(eq.system?.dureza) || 0));
+  const nova = Math.max(0, atual - 1);
+  try {
+    await eq.update({ "system.dureza": nova });
+  } catch (e) {
+    console.warn("Ligeia RPG | não foi possível gastar a dureza:", e);
+  }
+  return { dureza: nova, quebrou: nova <= 0 };
+}
+
+/** O token de um ator na cena atual. */
+export function tokenDoAtor(actor) {
+  const controlado = globalThis.canvas?.tokens?.controlled?.find?.((t) => t.actor === actor);
+  if (controlado?.document) return controlado.document;
+  const ativos = actor?.getActiveTokens?.(true) || actor?.getActiveTokens?.() || [];
+  return ativos[0]?.document || ativos[0] || null;
+}
+
+/**
+ * Os equipamentos no chão que este usuário pode pegar agora: os que estão
+ * ao lado de algum token dele.
+ * @returns {Array<{token:object, dono:Actor}>}
+ */
+export function aoAlcanceDaMao() {
+  const meus = (globalThis.canvas?.tokens?.placeables || []).filter(
+    (t) => t.actor && !isGroundItem(t.actor) && t.actor.isOwner,
+  );
+  if (!meus.length) return [];
+  const out = [];
+  for (const t of globalThis.canvas?.tokens?.placeables || []) {
+    if (!isGroundItem(t.actor)) continue;
+    const perto = meus.find((m) => tokensAdjacent(m, t));
+    if (perto) out.push({ token: t, dono: perto.actor });
+  }
+  return out;
+}
+
+/* ======================================================================== */
+/*  A mãozinha e o arraste                                                  */
+/* ======================================================================== */
+
+/** Nome do filho PIXI que desenhamos sobre o token. */
+const MAO = "ligeiaMaoPegar";
+
+/**
+ * Põe (ou tira) a mãozinha sobre um token de equipamento.
+ *
+ * Desenhada como texto, sem depender de arquivo de imagem nenhum. Só
+ * aparece quando um token DESTE usuário está ao lado — é o sinal de que dá
+ * para pegar —, e um clique nela leva o equipamento para a ficha.
+ */
+function desenharMao(tokenObj, dono) {
+  try {
+    const velho = tokenObj.children?.find?.((c) => c?.name === MAO);
+    if (!dono) {
+      if (velho) { velho.destroy({ children: true }); }
+      return;
+    }
+    if (velho) return; // já está lá
+    const gs = globalThis.canvas?.grid?.size || 100;
+    const t = new PIXI.Text("✋", {
+      fontSize: Math.round(gs * 0.45),
+      fill: 0xffffff,
+      stroke: 0x000000,
+      strokeThickness: 4,
+    });
+    t.name = MAO;
+    t.anchor?.set?.(0.5, 1);
+    t.x = (tokenObj.w ?? gs) / 2;
+    t.y = -4;
+    t.eventMode = "static";
+    t.cursor = "pointer";
+    t.on("pointerdown", async (ev) => {
+      ev?.stopPropagation?.();
+      const r = await pegarEquipamento(dono, tokenObj.document);
+      if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
+      else if (r?.motivo) ui.notifications?.warn(r.motivo);
+    });
+    tokenObj.addChild(t);
+  } catch (e) {
+    // A mãozinha é conforto, não regra: se o desenho falhar, o equipamento
+    // continua lá e ainda dá para pegá-lo pela ficha dele.
+    console.warn("Ligeia RPG | não foi possível desenhar a mãozinha:", e);
+  }
+}
+
+/** Reavalia a mãozinha de todos os equipamentos da cena. */
+export function atualizarMaos() {
+  const perto = new Map(aoAlcanceDaMao().map((p) => [p.token.id, p.dono]));
+  for (const t of globalThis.canvas?.tokens?.placeables || []) {
+    if (!isGroundItem(t.actor)) continue;
+    desenharMao(t, perto.get(t.id) || null);
+  }
+}
+
+/** Liga o arraste para o mapa e a mãozinha. */
+export function registerGroundItemHooks() {
+  // ARRASTAR da ficha para o mapa: o equipamento cai onde for solto, desde
+  // que dentro do alcance da Força de quem o largou.
+  Hooks.on("dropCanvasData", (cv, data) => {
+    if (data?.type !== "Item" || !data?.uuid) return true;
+    (async () => {
+      const item = await fromUuid(data.uuid).catch(() => null);
+      const dono = item?.parent;
+      if (!item || item.type !== "equipamento") return;
+      if (!dono || dono.documentName !== "Actor" || !dono.isOwner) return;
+      const r = await largarEquipamento(dono, item, { point: { x: data.x, y: data.y } });
+      if (!r?.ok && r?.motivo && r.motivo !== "cancelado") {
+        ui.notifications?.warn(`Não deu para largar ${item.name}: ${r.motivo}.`);
+      }
+    })();
+    // O equipamento é nosso: nenhum outro tratador precisa vê-lo.
+    return false;
+  });
+
+  // A mãozinha acompanha quem anda, quem chega e quem sai.
+  for (const gancho of ["canvasReady", "createToken", "deleteToken", "controlToken"]) {
+    Hooks.on(gancho, () => atualizarMaos());
+  }
+  Hooks.on("updateToken", (doc, mudou) => {
+    if (mudou?.x === undefined && mudou?.y === undefined) return;
+    atualizarMaos();
+  });
+  Hooks.on("refreshToken", (tk) => {
+    if (!isGroundItem(tk?.actor)) return;
+    const perto = aoAlcanceDaMao().find((p) => p.token.id === tk.id);
+    desenharMao(tk, perto?.dono || null);
+  });
+}

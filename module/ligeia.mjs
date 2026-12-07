@@ -24,6 +24,8 @@ import { registerTokenLinkSettings, registerTokenLinkHooks, migrateTokenLinks, r
 import { registerTokenBarSettings, registerTokenBarHooks } from "./helpers/token-bars.mjs";
 import { registerTokenArtHooks } from "./helpers/token-art.mjs";
 import { registerVisionHooks } from "./helpers/vision.mjs";
+import { registerGroundItemHooks } from "./helpers/ground-items.mjs";
+import { registerItemSummonHooks } from "./helpers/item-summon.mjs";
 import { registerTheatreArtHooks } from "./helpers/theatre-art.mjs";
 import { registerChatPrivacyHooks } from "./helpers/chat-privacy.mjs";
 import { syncConditionEffects } from "./helpers/conditions.mjs";
@@ -36,6 +38,7 @@ import { applyTempHpToActor } from "./helpers/dice.mjs";
 import { activeEffectsOf, resolveEffectValue, autoActivationChanges } from "./helpers/effects.mjs";
 import { levelForXp, xpSourceOptions, XP_SOURCES, LEVEL_STEPS, LEVEL_LABELS } from "./helpers/xp.mjs";
 import { snapshotGrantLinks, syncGrantLinks } from "./helpers/grant.mjs";
+import { snapshotAreaLightLinks, syncAreaLightLinks } from "./helpers/vision.mjs";
 import {
   HabilidadeSheet,
   ComplicacaoSheet,
@@ -44,7 +47,7 @@ import {
   TracoSheet,
   DefinicaoSheet,
 } from "./sheets/item-sheets.mjs";
-import { PersonagemData, NpcData, VeiculoData } from "./data/actor-data.mjs";
+import { PersonagemData, NpcData, VeiculoData, ObjetoData } from "./data/actor-data.mjs";
 import {
   HabilidadeData,
   ComplicacaoData,
@@ -75,6 +78,8 @@ Hooks.once("init", function () {
   // A arte do token acompanha o ferimento do personagem.
   registerTokenArtHooks();
   registerVisionHooks();
+  registerGroundItemHooks();
+  registerItemSummonHooks();
   // O mesmo para o retrato do Theatre Inserts, quando o módulo estiver ativo.
   registerTheatreArtHooks();
   // Esconde do chat os PV/PM/PH de quem o jogador não pode ver pela barra.
@@ -110,6 +115,7 @@ Hooks.once("init", function () {
     personagem: PersonagemData,
     npc: NpcData,
     veiculo: VeiculoData,
+    objeto: ObjetoData,
   };
 
   // DataModels — Items
@@ -459,7 +465,7 @@ Hooks.once("init", function () {
   // A ficha básica continua disponível, mas NÃO é mais a padrão: a "Ficha
   // Elegante" (registrada em ./sheets/ficha-elegante.mjs) é a padrão.
   DSC.registerSheet(Actor, "ligeia-rpg", LigeiaCharacterSheet, {
-    types: ["personagem", "npc", "veiculo"],
+    types: ["personagem", "npc", "veiculo", "objeto"],
     makeDefault: false,
     label: "Ligeia — Ficha de Personagem (clássica)",
   });
@@ -971,6 +977,8 @@ Hooks.on("preUpdateActor", function (actor, changes, options) {
   options.ligeiaTransformAntes = snapshotTransformLinks(actor);
   // CONCESSÕES: o mesmo retrato, para saber quais itens emprestados voltam.
   options.ligeiaGrantAntes = snapshotGrantLinks(actor);
+  // Mesma foto, para as luzes de área que efeitos desta ficha seguram.
+  options.ligeiaLuzAntes = snapshotAreaLightLinks(actor);
   options.ligeiaFxAntes = (actor.system?.appliedEffects || []).map((ae) => ({
     fxId: ae.fxId,
     fxFile: ae.fxFile,
@@ -1003,6 +1011,7 @@ Hooks.on("updateActor", async function (actor, changes, options, userId) {
     }
     // O efeito que EMPRESTAVA itens saiu: eles voltam com ele. Os
     // concedidos como permanentes ficam, porque nunca estiveram presos.
+    await syncAreaLightLinks(actor, options.ligeiaLuzAntes);
     const devolvidos = await syncGrantLinks(actor, options.ligeiaGrantAntes);
     if (devolvidos.length) {
       ui.notifications?.info(`Saiu junto com o efeito: ${devolvidos.join(", ")}.`);

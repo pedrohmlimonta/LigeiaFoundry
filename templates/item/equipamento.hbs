@@ -30,6 +30,9 @@
       <label title="Peças de Cobre — a menor peça.">PC
         <input type="number" name="system.cost.cobre" value="{{system.cost.cobre}}" min="0"/>
       </label>
+      <label title="DUREZA: quanto este equipamento aguenta. Largado no chão, ele se defende com 2d6 + dureza, sempre — não há esquiva nem bloqueio num objeto parado. Cada acerto tira 1 ponto; em 0 ele quebra e some do mapa. Referência do livro: papel, obsidiana e vidro 2; couro comum, madeira comum e ossos 3; madeira ferro e pedra 4; couro de dragão, metal comum e mithral 5; adamante 6.">Dureza
+        <input type="number" name="system.dureza" value="{{system.dureza}}" min="0" max="20"/>
+      </label>
     </div>
     <p class="lig-hint">Ao arrastar este equipamento para uma ficha, o custo é cobrado da bolsa
       <strong>com troco</strong> — pagar 5 PP com uma peça de ouro deixa 5 PP na bolsa. Com a

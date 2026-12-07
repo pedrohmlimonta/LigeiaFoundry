@@ -836,6 +836,33 @@ export function actionEntryField() {
     // ação que invoca "três do que for" se escreve uma vez só, e a criatura
     // que foge à regra (um urso, nunca três) guarda o número dela.
     summonCount: new fields.StringField({ blank: true, initial: "1" }),
+    // CONJURAR EQUIPAMENTOS — o mesmo arranjo da conjuração de criaturas,
+    // para coisas em vez de gente. Cada entrada diz QUAL equipamento, QUANTOS
+    // e ONDE ele aparece: na ficha de quem conjurou, na do alvo, ou no chão
+    // (e aí vira um token no mapa, como um equipamento largado).
+    itemSummonCount: new fields.StringField({ blank: true, initial: "1" }),
+    itemSummons: new fields.ArrayField(
+      new fields.SchemaField({
+        itemUuid: new fields.StringField({ blank: true, initial: "" }),
+        itemName: new fields.StringField({ blank: true, initial: "" }),
+        count: new fields.StringField({ blank: true, initial: "1" }),
+        useGlobalCount: new fields.BooleanField({ initial: true }),
+        // Onde ele nasce.
+        where: new fields.StringField({
+          initial: "self",
+          choices: ["self", "target", "ground"],
+        }),
+        // Quanto dura. Acabando, o que foi conjurado some — da ficha ou do
+        // mapa, conforme onde tenha nascido.
+        durationMode: new fields.StringField({
+          initial: "scene",
+          choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"],
+        }),
+        rounds: new fields.StringField({ blank: true, initial: "0" }),
+        enabled: new fields.BooleanField({ initial: true }),
+      }),
+      { initial: [] },
+    ),
     summons: new fields.ArrayField(
       new fields.SchemaField({
         actorUuid: new fields.StringField({ blank: true, initial: "" }),

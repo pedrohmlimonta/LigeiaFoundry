@@ -486,8 +486,14 @@ export async function deleteItemsAsGM(alvo, ids, timeoutMs = 15000) {
  * @param {{sceneId:string, templateId:string, dados:object[]}} pedido
  */
 export async function criarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
-  if (!pedido?.templateId || !pedido?.dados?.length) return { ok: false };
+  if (!pedido?.templateId || !pedido?.fxId || !pedido?.dados?.length) return { ok: false };
   return relaySimples("areaLightRequest", pedido, timeoutMs);
+}
+
+/** Apaga, pela mão do Mestre, luzes de área que um efeito segurava. */
+export async function apagarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
+  if (!pedido?.sceneId || !pedido?.ids?.length) return { ok: false };
+  return relaySimples("areaLightOffRequest", pedido, timeoutMs);
 }
 
 /** Acende a luz da área, do lado do Mestre. */
@@ -496,13 +502,45 @@ async function executarLuzDeArea(pedido) {
   if (!cena) throw new Error("cena não encontrada");
   const tpl = cena.templates?.get?.(pedido.templateId);
   if (!tpl) throw new Error("a área não existe nesta cena");
-  // Só passa o que estiver preso A ESTA área.
+  // Só passa o que estiver preso AO VÍNCULO deste pedido — é o que impede um
+  // pedido forjado de encher o mapa de luzes que ninguém consegue apagar.
   const limpos = (pedido.dados || []).filter(
-    (d) => d?.flags?.["ligeia-rpg"]?.areaLightFor === pedido.templateId,
+    (d) => d?.flags?.["ligeia-rpg"]?.areaLightFx === pedido.fxId,
   );
-  if (!limpos.length) throw new Error("nenhuma luz presa a esta área");
+  if (!limpos.length) throw new Error("nenhuma luz presa a este efeito");
   const criadas = await cena.createEmbeddedDocuments("AmbientLight", limpos);
   return { ids: criadas.map((l) => l.id) };
+}
+
+/** Põe o equipamento no chão, do lado do Mestre. */
+async function executarObjetoNoChao(pedido) {
+  const { criarObjetoComoGM } = await import("./ground-items.mjs");
+  return criarObjetoComoGM(pedido);
+}
+
+/** Tira o equipamento do chão, do lado do Mestre. */
+async function executarRemoverObjeto(pedido) {
+  const { removerDoChaoComoGM } = await import("./ground-items.mjs");
+  await removerDoChaoComoGM(pedido);
+  return { ok: true };
+}
+
+/**
+ * APAGAR uma luz de área, do lado do Mestre.
+ *
+ * Só apaga luz NOSSA — a que carrega a flag do vínculo. Sem esse filtro, o
+ * pedido serviria para apagar qualquer iluminação do mapa.
+ */
+async function executarApagarLuz(pedido) {
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
+  if (!cena) throw new Error("cena não encontrada");
+  const nossas = (pedido.ids || []).filter((id) => {
+    const l = cena.lights?.get?.(id);
+    return !!(l?.getFlag?.("ligeia-rpg", "areaLightFx") ?? l?.flags?.["ligeia-rpg"]?.areaLightFx);
+  });
+  if (!nossas.length) return { ids: [] };
+  await cena.deleteEmbeddedDocuments("AmbientLight", nossas);
+  return { ids: nossas };
 }
 
 /** Cria os itens concedidos, do lado do Mestre. */
@@ -765,7 +803,10 @@ export function registerGmProxySocket() {
                               ["untransformRequest", executarDesfazer],
                               ["grantItemsRequest", executarConcessao],
                               ["ungrantItemsRequest", executarRetirada],
-                              ["areaLightRequest", executarLuzDeArea]]) {
+                              ["areaLightRequest", executarLuzDeArea],
+                              ["areaLightOffRequest", executarApagarLuz],
+                              ["groundItemRequest", executarObjetoNoChao],
+                              ["groundItemOffRequest", executarRemoverObjeto]]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       let ok = false;
@@ -784,7 +825,8 @@ export function registerGmProxySocket() {
     }
     for (const tipo of ["transformRequestResponse", "untransformRequestResponse",
                         "grantItemsRequestResponse", "ungrantItemsRequestResponse",
-                        "areaLightRequestResponse"]) {
+                        "areaLightRequestResponse", "areaLightOffRequestResponse",
+                        "groundItemRequestResponse", "groundItemOffRequestResponse"]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       const { type, requestId, userId, ...resto } = payload;

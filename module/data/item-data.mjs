@@ -226,6 +226,13 @@ export class EquipamentoData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     return {
       category: new fields.StringField({ blank: true, initial: "" }),
+      // DUREZA: quanto o equipamento aguenta antes de quebrar. A tabela dos
+      // materiais do livro é só referência — a dureza é escolhida aqui, item
+      // a item, e o material não entra na conta. Caído no chão, é com ela
+      // que o equipamento se defende: 2d6 + dureza, sempre, mesmo que a ação
+      // que o atingiu diga outra coisa. Cada acerto tira 1 ponto; em 0 ele
+      // quebra, e o que estava no mapa some junto (helpers/ground-items.mjs).
+      dureza: new fields.NumberField({ initial: 3, integer: true, min: 0, max: 20 }),
       // TIPAGENS da arma (grupos e propriedades do livro, mais as que você
       // inventar). Diferente das palavras arcanas, que têm teto por círculo,
       // uma arma carrega quantas quiser.

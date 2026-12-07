@@ -371,13 +371,64 @@ sobreposição entre uma luz e uma escuridão: ganha a maior, e no empate ganha
 a escuridão.
 
 **Luz na área.** Um efeito de luz com *acender na área* marcada não vai para
-quem foi atingido: acende no chão, onde a área caiu, e fica lá pelo tempo que
-a área durar. Uma área que só ilumina não faz mais nada: quem começa o turno
-em cima dela não dispara ação nenhuma, porque a luz foi acesa quando a área
-nasceu e não é algo que aconteça a quem passa por ali. Quando a área some — por tempo, por dissipação ou pela mão do
+quem foi atingido: acende no **centro da área** e cria, na ficha de quem a
+acendeu, um efeito que a segura. É esse efeito que manda — enquanto ele
+estiver lá, a luz fica; quando sai, por tempo, por dissipação ou porque
+alguém o desligou, ela se apaga. Desligar o efeito basta: não precisa
+removê-lo.
+
+A **mancha da área não fica**: se a área não tiver mais nada a fazer com
+ninguém, o círculo some do mapa assim que a luz acende — o que importa ver é
+a tocha no chão, não o desenho por baixo dela. E uma área que só ilumina não
+dispara nada por turno: quem começa o turno em cima dela não recebe ação
+nenhuma, porque a luz foi acesa quando a área nasceu e não é algo que
+aconteça a quem passa por ali.
+
+Num círculo a luz nasce no centro. Num cone ou numa linha, no meio do
+alcance, na direção da forma — o "centro" de um cone é a ponta onde está
+quem conjurou, e a luz ali não iluminaria nada à frente. Quando a área some — por tempo, por dissipação ou pela mão do
 Mestre — a luz some junto. Jogador não tem permissão para criar luz de cena,
 então o pedido passa pelo Mestre; se nenhum estiver conectado na hora em que
 a área acaba, a luz é recolhida na próxima vez que um Mestre abrir a cena.
+
+### Equipamentos no chão
+Um equipamento largado no mapa vira um **token com o ícone dele**. Por baixo
+há uma ficha avulsa do tipo *objeto* que carrega o equipamento como item —
+pegá-lo do chão é, literalmente, mudá-lo de ficha. Como token, ele é alvo de
+tudo: telecinese e teleporte o movem, ações o atingem, dano o quebra.
+
+**Largar.** Pelo botão ⤓ na linha do equipamento, ou arrastando o
+equipamento da ficha para o mapa. O alcance é a sua **Força em metros** — o
+círculo aparece no mapa e o clique fora dele não vale; no arraste, a
+distância é conferida do mesmo jeito. O equipamento só sai da ficha depois
+que o token existe: se a criação falhar, ninguém perde nada.
+
+**Dureza.** Cada equipamento tem a sua, escolhida na ficha dele — o material
+não entra na conta, a tabela do livro é só referência (papel, obsidiana e
+vidro 2; couro comum, madeira comum e ossos 3; madeira ferro e pedra 4;
+couro de dragão, metal comum e mithral 5; adamante 6). No chão, é com ela
+que o equipamento se defende: **2d6 + dureza, sempre**, mesmo que a ação que
+o atingiu mande rolar outra coisa — não há esquiva nem bloqueio num objeto
+parado, nem reação. Cada acerto com dano tira **1 ponto**; em 0 ele quebra, e
+o token e a ficha avulsa somem com ele.
+
+**Pegar.** Quem fica adjacente vê uma **mãozinha** sobre o equipamento. Um
+clique e ele vai para a ficha. Longe, não vai: a adjacência é conferida na
+hora de pegar, não só na hora de desenhar a mão.
+
+### Conjurar equipamentos
+No editor de ações, ao lado da conjuração de criaturas, há a de
+equipamentos: arraste os equipamentos para a zona, diga quantos saem (número
+geral ou próprio de cada um), quanto duram e **onde aparecem**:
+
+| Onde | O que acontece |
+|---|---|
+| **Na minha ficha** | o equipamento nasce com quem conjurou |
+| **Na ficha do alvo** | vai para quem a ação atingiu |
+| **No chão** | você escolhe o ponto no mapa e ele vira um token, como um equipamento largado |
+
+O que é conjurado carrega a duração consigo. Vencido o prazo, some sozinho —
+da ficha onde estava ou do mapa, conforme onde nasceu.
 
 ### Bônus em um item (e numa ação dele)
 O alvo **"Item desta ficha"** dá o efeito às ações de um item. O campo ao

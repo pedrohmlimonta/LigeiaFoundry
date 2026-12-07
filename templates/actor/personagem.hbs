@@ -640,6 +640,7 @@
         {{#if (eq item.system.mode "active")}}
         <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
         {{/if}}
+        <button type="button" class="lig-mini-btn" data-action="itemDrop" title="Largar no chão: vira um token no mapa, até a distância da sua Força.">⤓</button>
         <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
         {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
       </div>

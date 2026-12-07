@@ -32,7 +32,8 @@
     "Actor": {
       "personagem": {},
       "npc": {},
-      "veiculo": {}
+      "veiculo": {},
+        "objeto": {}
     },
     "Item": {
       "habilidade": {},

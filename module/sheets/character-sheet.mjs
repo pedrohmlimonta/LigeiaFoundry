@@ -43,6 +43,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       rollSecondary: LigeiaCharacterSheet.#onRollSecondary,
       itemEdit: LigeiaCharacterSheet.#onItemEdit,
       itemDelete: LigeiaCharacterSheet.#onItemDelete,
+      itemDrop: LigeiaCharacterSheet.#onItemDrop,
       itemToggle: LigeiaCharacterSheet.#onItemToggle,
       effectToggle: LigeiaCharacterSheet.#onEffectToggle,
       conditionToggle: LigeiaCharacterSheet.#onConditionToggle,
@@ -865,6 +866,23 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const id = target.closest("[data-item-id]")?.dataset.itemId;
     const item = this.document.items.get(id);
     item?.sheet.render(true);
+  }
+
+  /**
+   * LARGAR NO CHÃO: o equipamento sai da ficha e vira um token no mapa, com
+   * o ícone dele. O alcance do arremesso é a Força, em metros.
+   */
+  static async #onItemDrop(event, target) {
+    const id = target.closest("[data-item-id]")?.dataset.itemId;
+    const item = this.document.items.get(id);
+    if (!item) return;
+    const { largarEquipamento } = await import("../helpers/ground-items.mjs");
+    const r = await largarEquipamento(this.document, item);
+    if (!r?.ok && r?.motivo && r.motivo !== "cancelado") {
+      ui.notifications?.warn(`Não deu para largar ${item.name}: ${r.motivo}.`);
+    } else if (r?.ok) {
+      ui.notifications?.info(`${item.name} ficou no chão.`);
+    }
   }
 
   static async #onItemDelete(event, target) {

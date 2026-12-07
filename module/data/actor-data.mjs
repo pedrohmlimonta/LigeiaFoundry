@@ -116,6 +116,13 @@ function appliedEffectsField() {
       // dois efeitos que mexem na mesma coisa manda o mais recente, e ao sair
       // volta a valer o anterior (ver helpers/vision.mjs).
       appliedAt: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+      // LUZES DE CENA que este efeito segura. Enquanto ele estiver na ficha,
+      // elas ficam acesas no mapa; quando ele sai — por tempo, por
+      // dissipação ou pela mão de alguém —, elas se apagam junto.
+      areaLights: new fields.SchemaField({
+        sceneId: new fields.StringField({ blank: true, initial: "" }),
+        ids: new fields.ArrayField(new fields.StringField(), { initial: [] }),
+      }),
       // ENCANTAR: quando marcado, este efeito não vale para o personagem —
       // ele é gravado num ITEM escolhido e passa a valer nas ações dele.
       enchant: new fields.BooleanField({ initial: false }),
@@ -737,6 +744,42 @@ export class NpcData extends PersonagemData {
 /*  aplicado, nenhum bônus de dano de arma nem alcance corpo a corpo   */
 /*  por tamanho, e o token não é redimensionado automaticamente.       */
 /* ================================================================== */
+/**
+ * OBJETO NO CHÃO: a ficha de um equipamento largado no mapa.
+ *
+ * Não é uma criatura — é um carregador. Herda do NPC porque o motor de
+ * ataque lê dezenas de campos de uma ficha, e um modelo magro quebraria em
+ * cada um deles; o que muda é o comportamento, não a forma. O equipamento
+ * em si mora dentro dela, como item: pegá-lo do chão é mudá-lo de ficha.
+ *
+ * A defesa não vem de atributo nenhum: é 2d6 + a dureza do equipamento,
+ * sempre (ver helpers/ground-items.mjs e o bloco de defesa em dice.mjs).
+ */
+export class ObjetoData extends NpcData {
+  static defineSchema() {
+    const schema = super.defineSchema();
+    schema.ground = new fields.SchemaField({
+      // Quem largou — serve para a mensagem e para saber de quem era.
+      ownerUuid: new fields.StringField({ blank: true, initial: "" }),
+      ownerName: new fields.StringField({ blank: true, initial: "" }),
+      // Veio de uma conjuração e some quando ela acabar?
+      conjurado: new fields.BooleanField({ initial: false }),
+    });
+    return schema;
+  }
+
+  prepareDerivedData() {
+    super.prepareDerivedData();
+    // Um objeto não tem deslocamento próprio, nem ações, nem tamanho que
+    // mexa em ficha. Quem o move é quem o empurra.
+    this.secondary = { ...(this.secondary || {}), deslocamento: 0, iniciativa: 0 };
+    this.size = {
+      key: null, label: "", move: 0, hpMod: 0, weaponBonus: 0, reach: 0,
+      token: 1, base: null, changed: false, disabled: true,
+    };
+  }
+}
+
 export class VeiculoData extends NpcData {
   prepareDerivedData() {
     super.prepareDerivedData();
