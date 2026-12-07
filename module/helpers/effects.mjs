@@ -1419,6 +1419,7 @@ export const COND_KINDS = {
   condition: "Está com a condição",
   itemActive: "Item ligado",
   itemUsed: "Ação de um item usada",
+  lastRoll: "Resultado da última rolagem",
 };
 
 /** Como o valor é comparado. */
@@ -1464,6 +1465,22 @@ function compara(a, op, b) {
     case "lte":
     default: return a <= b;
   }
+}
+
+/**
+ * A ÚLTIMA ROLAGEM de uma ficha, guardada na flag.
+ *
+ * É escrita no fim de cada rolagem de ação (ver helpers/roll-trigger.mjs) e
+ * serve a duas coisas: às ativações condicionais do tipo "lastRoll" e ao
+ * texto que explica por que um efeito está aceso.
+ *
+ * @returns {{attr:string, total:number, word:string, words:string[],
+ *            magic:boolean, at:number}|null}
+ */
+export function lastRollOf(actor) {
+  return actor?.getFlag?.("ligeia-rpg", "lastRoll")
+    ?? actor?.flags?.["ligeia-rpg"]?.lastRoll
+    ?? null;
 }
 
 /** O item casa com o nome procurado? (por trecho, sem acento nem caixa) */
@@ -1517,6 +1534,16 @@ export function conditionMet(cond, portador, aplicador = null) {
       // ela é limpa no fim da cena (ver documents/item.mjs).
       return (quem.items || []).some((it) => itemCasa(it, cond.target)
         && !!(it.getFlag?.("ligeia-rpg", "lastUsed") ?? it.flags?.["ligeia-rpg"]?.lastUsed));
+    }
+    case "lastRoll": {
+      // "A última conjuração saiu 12 ou menos". `target` diz QUE rolagem
+      // observar — em branco, qualquer uma. Sem rolagem nenhuma registrada,
+      // a circunstância não está acontecendo.
+      const ult = lastRollOf(quem);
+      if (!ult || !Number.isFinite(Number(ult.total))) return false;
+      const chave = String(cond.target || "").trim();
+      if (chave && normalizeKey(chave) !== normalizeKey(ult.attr || "")) return false;
+      return compara(Number(ult.total), cond.op, resolveEffectValue(cond.value, quem));
     }
     default:
       return true;

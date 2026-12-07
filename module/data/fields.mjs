@@ -601,9 +601,11 @@ export function actionEntryField() {
           //   condition — o personagem está com a condição marcada
           //   itemActive— um item da ficha está ligado
           //   itemUsed  — uma ação daquele item foi usada nesta cena
+          //   lastRoll  — o resultado da ÚLTIMA rolagem (em `target`, que
+          //               rolagem observar; em branco, qualquer uma)
           kind: new fields.StringField({
             initial: "resource",
-            choices: ["resource", "attribute", "condition", "itemActive", "itemUsed"],
+            choices: ["resource", "attribute", "condition", "itemActive", "itemUsed", "lastRoll"],
           }),
           // Qual recurso/atributo/condição, ou o NOME do item (itemActive,
           // itemUsed). No nome, casa por trecho, sem acento nem maiúscula.
@@ -707,6 +709,25 @@ export function actionEntryField() {
     // ANTI-MAGIA: a área desta ação desfaz o que for mágico dentro dela e
     // impede que magia aconteça ali enquanto durar (ver helpers/anti-magic.mjs).
     isAntiMagic: new fields.BooleanField({ initial: false }),
+    // GATILHO POR ROLAGEM: esta ação dispara sozinha quando uma rolagem sai
+    // acima ou abaixo de um número. Serve para o que acontece "quando a
+    // conjuração falha": a palavra sai torta e o item reage.
+    //   attr  — que rolagem observar ("" = qualquer uma)
+    //   word  — só quando a magia tiver esta palavra arcana ("" = qualquer)
+    //   magicOnly — só quando a rolagem vier de uma magia
+    rollTrigger: new fields.SchemaField({
+      enabled: new fields.BooleanField({ initial: false }),
+      attr: new fields.StringField({ blank: true, initial: "" }),
+      op: new fields.StringField({
+        initial: "lte", choices: ["lte", "lt", "gte", "gt", "eq"],
+      }),
+      value: new fields.StringField({ blank: true, initial: "12" }),
+      word: new fields.StringField({ blank: true, initial: "" }),
+      magicOnly: new fields.BooleanField({ initial: false }),
+      // Dispara mesmo quando a rolagem é de OUTRO item? Desmarcado, só
+      // quando a rolagem sai deste item mesmo.
+      anyItem: new fields.BooleanField({ initial: false }),
+    }),
     // Alcance e raio da área em metros: número OU fórmula com @variáveis do
     // personagem (ex.: "@nivel", "3+floor(@nivel/2)"), resolvida ao usar.
     range: new fields.StringField({ blank: true, initial: "" }),

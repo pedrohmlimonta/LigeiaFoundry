@@ -229,6 +229,47 @@
 
     {{!-- REAÇÃO DE DEFESA: a ação espera o ataque em vez de ser usada por
           vontade própria. Custa sempre uma reação. --}}
+    {{!-- GATILHO POR ROLAGEM: a ação fica à espreita de um resultado --}}
+    <label class="lig-inline-check" title="Marcada, esta ação dispara SOZINHA quando uma rolagem sair acima ou abaixo do número escolhido — por exemplo, quando a conjuração de uma magia com certa palavra arcana sair 12 ou menos.">
+      <input type="checkbox" name="system.actions.{{i}}.rollTrigger.enabled" {{checked act.rollTrigger.enabled}}/>
+      Disparar por resultado de rolagem
+    </label>
+    {{#if act.rollTrigger.enabled}}
+    <div class="lig-item-row lig-trigger-row">
+      <label title="Que rolagem observar. Em branco, qualquer uma.">Rolagem
+        <select name="system.actions.{{i}}.rollTrigger.attr">
+          <option value="" {{#unless act.rollTrigger.attr}}selected{{/unless}}>— qualquer rolagem</option>
+          {{selectOptions ../attackAttrs selected=act.rollTrigger.attr}}
+        </select>
+      </label>
+      <label title="De que lado do número o resultado dispara.">Quando for
+        <select name="system.actions.{{i}}.rollTrigger.op">
+          <option value="lte" {{#if (eq act.rollTrigger.op "lte")}}selected{{/if}}>igual ou menor que</option>
+          <option value="lt" {{#if (eq act.rollTrigger.op "lt")}}selected{{/if}}>menor que</option>
+          <option value="gte" {{#if (eq act.rollTrigger.op "gte")}}selected{{/if}}>igual ou maior que</option>
+          <option value="gt" {{#if (eq act.rollTrigger.op "gt")}}selected{{/if}}>maior que</option>
+          <option value="eq" {{#if (eq act.rollTrigger.op "eq")}}selected{{/if}}>exatamente</option>
+        </select>
+      </label>
+      <label title="O número. Aceita fórmula com @variáveis.">Valor
+        <input type="text" name="system.actions.{{i}}.rollTrigger.value" value="{{act.rollTrigger.value}}"/>
+      </label>
+    </div>
+    <div class="lig-item-row lig-trigger-row">
+      <label title="Só dispara quando a magia conjurada tiver esta palavra arcana. Em branco, qualquer magia serve.">Palavra arcana
+        <input type="text" name="system.actions.{{i}}.rollTrigger.word" value="{{act.rollTrigger.word}}" placeholder="qualquer"/>
+      </label>
+      <label class="lig-inline-check" title="Só dispara quando a rolagem vier de uma MAGIA — uma rolagem de Força comum passa batido.">
+        <input type="checkbox" name="system.actions.{{i}}.rollTrigger.magicOnly" {{checked act.rollTrigger.magicOnly}}/>
+        Só vindo de magia
+      </label>
+      <label class="lig-inline-check" title="Desmarcado, só dispara quando a rolagem sai DESTE item. Marcado, qualquer item da ficha serve.">
+        <input type="checkbox" name="system.actions.{{i}}.rollTrigger.anyItem" {{checked act.rollTrigger.anyItem}}/>
+        Qualquer item da ficha
+      </label>
+    </div>
+    {{/if}}
+
     {{!-- ANTI-MAGIA: a área desta ação passa a valer contra magia --}}
     <label class="lig-inline-check" title="Marcada, a área desta ação vira uma ZONA DE ANTI-MAGIA, na forma que ela já tem — área, inimigos, aliados, linha, cone. Áreas mágicas ali dentro se desfazem na hora, e enquanto a zona durar nenhuma magia é conjurada de dentro dela nem sobre ela; quem está lá dentro também não é alcançado por magia. Só o que vem de MAGIA é afetado — uma flecha passa normalmente.">
       <input type="checkbox" name="system.actions.{{i}}.isAntiMagic" {{checked act.isAntiMagic}}/>

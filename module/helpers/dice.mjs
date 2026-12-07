@@ -3178,6 +3178,18 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     }
   }
 
+  // GATILHO POR ROLAGEM: o resultado que acabou de sair pode acordar uma
+  // ação à espreita — "quando a conjuração sair 12 ou menos". Acontece
+  // depois de a ação se resolver, para o cartão dela vir antes.
+  if (atkRoll && !action.autoTrigger) {
+    try {
+      const { dispararGatilhos } = await import("./roll-trigger.mjs");
+      await dispararGatilhos({ actor, item, total: atkTotal, attr: atkKey });
+    } catch (e) {
+      console.warn("Ligeia | falha nos gatilhos por rolagem:", e);
+    }
+  }
+
   // CONJURAR EQUIPAMENTO: mesma hora da conjuração de criaturas, e mesmo
   // motivo — a ação acontece primeiro, o que ela traz vem depois. Os que
   // nascem "na ficha do alvo" vão para quem a ação atingiu.

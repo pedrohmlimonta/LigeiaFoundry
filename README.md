@@ -279,6 +279,33 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
+### Gatilho por rolagem
+Uma ação pode ficar **à espreita de um resultado**: a caixa *"Disparar por
+resultado de rolagem"* faz ela acontecer sozinha quando uma rolagem sai de um
+lado do número. É o "quando a conjuração falha, a chama escapa" — o item
+reage sem ninguém clicar.
+
+O gatilho olha, nesta ordem:
+
+| Campo | O que faz |
+|---|---|
+| **Rolagem** | que rolagem observar. Em branco, qualquer uma |
+| **Quando for** | igual ou menor, menor, igual ou maior, maior, exatamente |
+| **Valor** | o número; aceita fórmula com @variáveis |
+| **Palavra arcana** | só quando a magia conjurada tiver aquela palavra. Em branco, qualquer magia |
+| **Só vindo de magia** | uma rolagem de Força comum passa batido |
+| **Qualquer item da ficha** | desmarcado (o normal), só dispara quando a rolagem sai **deste** item |
+
+A ação disparada rola os dados dela, e esse resultado poderia acordar o mesmo
+gatilho de novo: enquanto uma ficha está resolvendo um gatilho, ela não entra
+noutro.
+
+A mesma rolagem fica guardada na ficha, e com ela a **ativação condicional**
+ganhou o tipo *"Resultado da última rolagem"*: um efeito pode valer enquanto
+a última conjuração tiver saído 12 ou menos, do mesmo jeito que já valia com
+PV abaixo da metade. A gravação só acontece quando alguém na ficha depende
+dela — sem interessados, nenhuma rolagem escreve nada.
+
 ### Reações ao ser atacado
 Algumas ações não são usadas por vontade própria: elas esperam o ataque.
 Quando o personagem vira alvo, o sistema abre uma caixa **na tela de quem

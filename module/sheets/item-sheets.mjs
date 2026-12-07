@@ -342,6 +342,12 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           if (arr[i].itemSummonCount === undefined) arr[i].itemSummonCount = cur.itemSummonCount || "1";
           if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
           if (arr[i].defenseVs === undefined) arr[i].defenseVs = cur.defenseVs || "any";
+          // O gatilho só é desenhado com a caixa marcada: trocar de aba e
+          // voltar não pode perder o que estava configurado nele.
+          if (arr[i].rollTrigger === undefined) arr[i].rollTrigger = cur.rollTrigger || {};
+          else if (arr[i].rollTrigger.attr === undefined && cur.rollTrigger) {
+            arr[i].rollTrigger = { ...cur.rollTrigger, ...arr[i].rollTrigger };
+          }
           if (arr[i].defenseRollTriggers === undefined) arr[i].defenseRollTriggers = false;
           if (arr[i].isDefense || arr[i].isReaction) arr[i].actionCost = "reaction";
           // "Aplicar todos os efeitos" é uma caixa: desmarcada não vem no
