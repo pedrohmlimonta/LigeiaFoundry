@@ -574,6 +574,39 @@ export async function acenderLuzDeArea(actor, action, templateId) {
 }
 
 /**
+ * Acende a luz de uma área e, se a área não tiver mais nada a fazer com
+ * ninguém, tira a mancha dela do mapa.
+ *
+ * É o ponto único por onde os dois caminhos que colocam área passam: o da
+ * ficha, quando se clica no botão da ação, e o das ações em cadeia.
+ *
+ * @returns {Promise<boolean>} se alguma luz foi acesa
+ */
+export async function acenderEArrumarArea(actor, action, templateId) {
+  if (!templateId) return false;
+  const acesa = await acenderLuzDeArea(actor, action, templateId);
+  if (!acesa) return false;
+  // A luz vive presa ao efeito na ficha, não ao template. Sem mais nada a
+  // fazer com quem estiver dentro, a mancha sai do mapa na hora: o que
+  // importa ver é a luz no chão, não o círculo por baixo dela.
+  try {
+    const { emanationHasTurnContent } = await import("./emanation.mjs");
+    const semLuz = {
+      ...action,
+      appliesEffects: (action.appliesEffects || []).filter(
+        (fx) => !(fx?.fxType === "light" && fx?.fxLightArea),
+      ),
+    };
+    if (!emanationHasTurnContent(semLuz)) {
+      await globalThis.canvas?.scene?.deleteEmbeddedDocuments("MeasuredTemplate", [templateId]);
+    }
+  } catch (e) {
+    // Sem permissão para apagar: a mancha fica, e a luz não depende dela.
+  }
+  return true;
+}
+
+/**
  * O centro de um template.
  *
  * Num círculo, x/y JÁ é o centro. Num cone ou numa linha, x/y é a ponta de

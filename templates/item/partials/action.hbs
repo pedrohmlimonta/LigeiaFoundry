@@ -229,6 +229,12 @@
 
     {{!-- REAÇÃO DE DEFESA: a ação espera o ataque em vez de ser usada por
           vontade própria. Custa sempre uma reação. --}}
+    {{!-- ANTI-MAGIA: a área desta ação passa a valer contra magia --}}
+    <label class="lig-inline-check" title="Marcada, a área desta ação vira uma ZONA DE ANTI-MAGIA, na forma que ela já tem — área, inimigos, aliados, linha, cone. Áreas mágicas ali dentro se desfazem na hora, e enquanto a zona durar nenhuma magia é conjurada de dentro dela nem sobre ela; quem está lá dentro também não é alcançado por magia. Só o que vem de MAGIA é afetado — uma flecha passa normalmente.">
+      <input type="checkbox" name="system.actions.{{i}}.isAntiMagic" {{checked act.isAntiMagic}}/>
+      Anti-magia (desfaz e impede magia na área)
+    </label>
+
     <label class="lig-inline-check" title="Marcada, esta ação vira uma REAÇÃO DE DEFESA: quando você for alvo de um ataque, o sistema pergunta se quer usá-la no lugar da defesa comum. Custa obrigatoriamente uma reação.">
       <input type="checkbox" name="system.actions.{{i}}.isDefense" {{checked act.isDefense}}/>
       Esta ação é uma defesa (reação)
@@ -243,6 +249,13 @@
         <select name="system.actions.{{i}}.defenseRollAttr">
           <option value="" {{#unless act.defenseRollAttr}}selected{{/unless}}>— manter esquiva / bloqueio</option>
           {{selectOptions ../attackAttrs selected=act.defenseRollAttr}}
+        </select>
+      </label>
+      <label title="Contra o que esta defesa serve. &quot;Só contra magia&quot; nem é oferecida quando o que vem é uma flecha, e &quot;só contra o que não é magia&quot; não aparece contra uma magia.">Serve contra
+        <select name="system.actions.{{i}}.defenseVs">
+          <option value="any" {{#if (eq act.defenseVs "any")}}selected{{/if}}>Qualquer ataque</option>
+          <option value="magic" {{#if (eq act.defenseVs "magic")}}selected{{/if}}>Só contra magia</option>
+          <option value="mundane" {{#if (eq act.defenseVs "mundane")}}selected{{/if}}>Só contra o que não é magia</option>
         </select>
       </label>
       <label class="lig-inline-check" title="Marcada, o total dessa mesma rolagem de defesa também é o total DESTA ação: é ele que passa (ou não) na CD dos alvos dela e dispara os efeitos — teleporte, dano, o que a ação fizer. Desmarcada, a reação faz a rolagem dela à parte.">

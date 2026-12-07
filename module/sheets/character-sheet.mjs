@@ -934,8 +934,33 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
     // Para ações de área/aura, posiciona o template visual e obtém os atores
     // dentro dele. Se o jogador cancelar o posicionamento, aborta.
+    // ANTI-MAGIA: uma magia não sai de dentro de uma zona dessas. A conta é
+    // feita ANTES de colocar a área e antes de qualquer custo — barrar
+    // depois já teria gasto mana.
+    {
+      const { magiaPermitida } = await import("../helpers/anti-magic.mjs");
+      const pode = magiaPermitida(item, this.document);
+      if (!pode.ok) {
+        ui.notifications?.warn(`${item.name}: ${pode.motivo}.`);
+        return;
+      }
+    }
+
     const { proceed, actors, templateId } = await placeTemplateForAction(this.document, item, action);
     if (!proceed) return;
+
+    // A área recém-posta é marcada: mágica, se veio de uma magia; zona de
+    // anti-magia, se a ação pede. Sendo anti-magia, o que é mágico ali
+    // dentro se desfaz agora.
+    if (templateId) {
+      try {
+        const { arrumarAreaMagica } = await import("../helpers/anti-magic.mjs");
+        const desfeitas = await arrumarAreaMagica(item, action, templateId);
+        if (desfeitas) ui.notifications?.info(`Anti-magia desfez ${desfeitas} área${desfeitas > 1 ? "s" : ""} mágica${desfeitas > 1 ? "s" : ""}.`);
+      } catch (e) {
+        console.warn("Ligeia | falha ao marcar/dissipar a área:", e);
+      }
+    }
 
     const result = await rollItemAction({
       actor: this.document,
@@ -944,6 +969,17 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       overrideTargets: actors, // null em modos sem template (usa targeting normal)
       hidden: this.document.system.rollHidden ?? false,
     });
+
+    // LUZ NA ÁREA: efeitos de luz marcados como "na área" acendem no centro
+    // dela e passam a viver presos a um efeito nesta ficha.
+    if (templateId) {
+      try {
+        const { acenderEArrumarArea } = await import("../helpers/vision.mjs");
+        await acenderEArrumarArea(this.document, action, templateId);
+      } catch (e) {
+        console.warn("Ligeia | falha ao acender a luz da área:", e);
+      }
+    }
 
     // Emanação contínua: congela o total do ataque da CRIAÇÃO na flag do
     // template, para os disparos por turno usarem como CD (sem re-rolar).

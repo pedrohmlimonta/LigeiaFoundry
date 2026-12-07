@@ -240,9 +240,13 @@ export async function pegarEquipamento(actor, tokenDoc) {
   const eq = equipmentOf(chao);
   if (!eq) return { ok: false, motivo: "não há equipamento nesta ficha" };
 
-  const meu = tokenDoAtor(actor);
-  if (meu && !tokensAdjacent(meu.object || meu, tokenDoc.object || tokenDoc)) {
-    return { ok: false, motivo: "você precisa estar ao lado para pegar" };
+  // O Mestre entrega a quem quiser, de onde quiser: é a mão dele na mesa.
+  // Para todos os outros, vale a distância do braço.
+  if (!globalThis.game?.user?.isGM) {
+    const meu = tokenDoAtor(actor);
+    if (meu && !tokensAdjacent(meu.object || meu, tokenDoc.object || tokenDoc)) {
+      return { ok: false, motivo: "você precisa estar ao lado para pegar" };
+    }
   }
 
   const fonte = eq.toObject ? eq.toObject() : foundry.utils.deepClone(eq);
@@ -346,61 +350,120 @@ export function aoAlcanceDaMao() {
 /*  A mãozinha e o arraste                                                  */
 /* ======================================================================== */
 
-/** Nome do filho PIXI que desenhamos sobre o token. */
-const MAO = "ligeiaMaoPegar";
+/** Nome do filho PIXI que marca "dá para pegar". */
+const MARCA = "ligeiaMarcaPegar";
 
 /**
- * Põe (ou tira) a mãozinha sobre um token de equipamento.
+ * Quem recebe o equipamento ao clicar na mãozinha.
  *
- * Desenhada como texto, sem depender de arquivo de imagem nenhum. Só
- * aparece quando um token DESTE usuário está ao lado — é o sinal de que dá
- * para pegar —, e um clique nela leva o equipamento para a ficha.
+ * O token SELECIONADO tem a palavra final — é assim que o Mestre põe uma
+ * coisa do mapa na ficha de um jogador: marca o token dele e clica. Sem nada
+ * selecionado, vale o token próprio que estiver ao lado.
+ *
+ * @param {Token} alvoToken  o token do equipamento
+ * @returns {Actor|null}
  */
-function desenharMao(tokenObj, dono) {
+export function quemPega(alvoToken) {
+  const marcado = (globalThis.canvas?.tokens?.controlled || [])
+    .find((t) => t.actor && !isGroundItem(t.actor));
+  if (marcado?.actor) return marcado.actor;
+  const perto = (globalThis.canvas?.tokens?.placeables || []).find(
+    (t) => t.actor && !isGroundItem(t.actor) && t.actor.isOwner && tokensAdjacent(t, alvoToken),
+  );
+  return perto?.actor || null;
+}
+
+/**
+ * Desenha (ou tira) a marca de "dá para pegar" sobre o token.
+ *
+ * É só aviso: quem pega é o botão do HUD, que é HTML e responde a clique
+ * como qualquer botão. Um desenho no canvas que precisasse receber cliques
+ * dependeria de detalhes internos do Foundry e foi justamente o que não
+ * funcionou antes.
+ */
+function desenharMarca(tokenObj, mostrar) {
   try {
-    const velho = tokenObj.children?.find?.((c) => c?.name === MAO);
-    if (!dono) {
-      if (velho) { velho.destroy({ children: true }); }
+    const velho = tokenObj.children?.find?.((c) => c?.name === MARCA);
+    if (!mostrar) {
+      if (velho) velho.destroy({ children: true });
       return;
     }
-    if (velho) return; // já está lá
+    if (velho) return;
     const gs = globalThis.canvas?.grid?.size || 100;
     const t = new PIXI.Text("✋", {
-      fontSize: Math.round(gs * 0.45),
+      fontSize: Math.round(gs * 0.38),
       fill: 0xffffff,
       stroke: 0x000000,
       strokeThickness: 4,
     });
-    t.name = MAO;
+    t.name = MARCA;
+    t.eventMode = "none";
     t.anchor?.set?.(0.5, 1);
     t.x = (tokenObj.w ?? gs) / 2;
-    t.y = -4;
-    t.eventMode = "static";
-    t.cursor = "pointer";
-    t.on("pointerdown", async (ev) => {
-      ev?.stopPropagation?.();
+    t.y = -2;
+    tokenObj.addChild(t);
+  } catch (e) {
+    // A marca é conforto, não regra: sem ela o botão do HUD continua lá.
+    console.warn("Ligeia RPG | não foi possível desenhar a marca de pegar:", e);
+  }
+}
+
+/** Reavalia a marca de todos os equipamentos da cena. */
+export function atualizarMaos() {
+  const perto = new Set(aoAlcanceDaMao().map((p) => p.token.id));
+  for (const t of globalThis.canvas?.tokens?.placeables || []) {
+    if (!isGroundItem(t.actor)) continue;
+    desenharMarca(t, perto.has(t.id));
+  }
+}
+
+/**
+ * Põe o botão da mãozinha no HUD de um equipamento no chão.
+ *
+ * Entra como os outros botões do HUD, com a mesma classe e a mesma aparência.
+ * @param {TokenHUD} hud
+ * @param {HTMLElement|jQuery} html
+ */
+export function montarBotaoDeMao(hud, html) {
+  try {
+    const tokenObj = hud?.object;
+    if (!isGroundItem(tokenObj?.actor)) return;
+    const raiz = html?.[0] ?? html;
+    if (!raiz?.querySelector) return;
+    if (raiz.querySelector(".lig-pick-up")) return;
+
+    const col = raiz.querySelector(".col.left") || raiz.querySelector(".col.right") || raiz;
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "control-icon lig-pick-up";
+    botao.dataset.action = "ligeiaPegar";
+    botao.innerHTML = '<i class="fas fa-hand-paper"></i>';
+
+    const quem = quemPega(tokenObj);
+    botao.title = quem
+      ? `Pegar: vai para a ficha de ${quem.name}`
+      : "Pegar — selecione quem vai receber, ou chegue ao lado com um token seu";
+    if (!quem) botao.classList.add("disabled");
+
+    botao.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const dono = quemPega(tokenObj);
+      if (!dono) {
+        ui.notifications?.warn("Selecione o token de quem vai receber, ou chegue ao lado.");
+        return;
+      }
       const r = await pegarEquipamento(dono, tokenObj.document);
       if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
       else if (r?.motivo) ui.notifications?.warn(r.motivo);
     });
-    tokenObj.addChild(t);
+    col.appendChild(botao);
   } catch (e) {
-    // A mãozinha é conforto, não regra: se o desenho falhar, o equipamento
-    // continua lá e ainda dá para pegá-lo pela ficha dele.
-    console.warn("Ligeia RPG | não foi possível desenhar a mãozinha:", e);
+    console.warn("Ligeia RPG | não foi possível montar o botão de pegar:", e);
   }
 }
 
-/** Reavalia a mãozinha de todos os equipamentos da cena. */
-export function atualizarMaos() {
-  const perto = new Map(aoAlcanceDaMao().map((p) => [p.token.id, p.dono]));
-  for (const t of globalThis.canvas?.tokens?.placeables || []) {
-    if (!isGroundItem(t.actor)) continue;
-    desenharMao(t, perto.get(t.id) || null);
-  }
-}
-
-/** Liga o arraste para o mapa e a mãozinha. */
+/** Liga o arraste para o mapa, a marca e o botão do HUD. */
 export function registerGroundItemHooks() {
   // ARRASTAR da ficha para o mapa: o equipamento cai onde for solto, desde
   // que dentro do alcance da Força de quem o largou.
@@ -420,7 +483,19 @@ export function registerGroundItemHooks() {
     return false;
   });
 
-  // A mãozinha acompanha quem anda, quem chega e quem sai.
+  // O botão de pegar, no HUD do equipamento.
+  Hooks.on("renderTokenHUD", (hud, html) => montarBotaoDeMao(hud, html));
+
+  // UM EQUIPAMENTO NÃO ENTRA EM COMBATE. Sem isto, um Ctrl+A seguido de
+  // "adicionar ao combate" encheria a iniciativa de tralha do chão.
+  Hooks.on("preCreateCombatant", (combatant, dados) => {
+    const ator = globalThis.game?.actors?.get?.(dados?.actorId)
+      || globalThis.canvas?.scene?.tokens?.get?.(dados?.tokenId)?.actor;
+    if (isGroundItem(ator)) return false;
+    return true;
+  });
+
+  // A marca acompanha quem anda, quem chega e quem sai.
   for (const gancho of ["canvasReady", "createToken", "deleteToken", "controlToken"]) {
     Hooks.on(gancho, () => atualizarMaos());
   }
@@ -430,7 +505,6 @@ export function registerGroundItemHooks() {
   });
   Hooks.on("refreshToken", (tk) => {
     if (!isGroundItem(tk?.actor)) return;
-    const perto = aoAlcanceDaMao().find((p) => p.token.id === tk.id);
-    desenharMao(tk, perto?.dono || null);
+    desenharMarca(tk, aoAlcanceDaMao().some((p) => p.token.id === tk.id));
   });
 }

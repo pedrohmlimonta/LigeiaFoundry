@@ -490,6 +490,24 @@ export async function criarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
   return relaySimples("areaLightRequest", pedido, timeoutMs);
 }
 
+/** Cria, pela mão do Mestre, a ficha e o token de um equipamento largado. */
+export async function criarObjetoNoChaoAsGM(pedido, timeoutMs = 15000) {
+  if (!pedido?.sceneId || !pedido?.itemData) return { ok: false };
+  return relaySimples("groundItemRequest", pedido, timeoutMs);
+}
+
+/** Tira do mapa, pela mão do Mestre, um equipamento largado. */
+export async function removerObjetoDoChaoAsGM(pedido, timeoutMs = 15000) {
+  if (!pedido?.tokenId) return { ok: false };
+  return relaySimples("groundItemOffRequest", pedido, timeoutMs);
+}
+
+/** Dissipa, pela mão do Mestre, áreas mágicas cobertas por uma anti-magia. */
+export async function dissiparAreasAsGM(pedido, timeoutMs = 15000) {
+  if (!pedido?.sceneId || !pedido?.ids?.length) return { ok: false };
+  return relaySimples("dispelAreaRequest", pedido, timeoutMs);
+}
+
 /** Apaga, pela mão do Mestre, luzes de área que um efeito segurava. */
 export async function apagarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
   if (!pedido?.sceneId || !pedido?.ids?.length) return { ok: false };
@@ -510,6 +528,12 @@ async function executarLuzDeArea(pedido) {
   if (!limpos.length) throw new Error("nenhuma luz presa a este efeito");
   const criadas = await cena.createEmbeddedDocuments("AmbientLight", limpos);
   return { ids: criadas.map((l) => l.id) };
+}
+
+/** Dissipa as áreas mágicas, do lado do Mestre. */
+async function executarDissiparAreas(pedido) {
+  const { dissiparComoGM } = await import("./anti-magic.mjs");
+  return dissiparComoGM(pedido);
 }
 
 /** Põe o equipamento no chão, do lado do Mestre. */
@@ -806,7 +830,8 @@ export function registerGmProxySocket() {
                               ["areaLightRequest", executarLuzDeArea],
                               ["areaLightOffRequest", executarApagarLuz],
                               ["groundItemRequest", executarObjetoNoChao],
-                              ["groundItemOffRequest", executarRemoverObjeto]]) {
+                              ["groundItemOffRequest", executarRemoverObjeto],
+                              ["dispelAreaRequest", executarDissiparAreas]]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       let ok = false;
@@ -826,7 +851,8 @@ export function registerGmProxySocket() {
     for (const tipo of ["transformRequestResponse", "untransformRequestResponse",
                         "grantItemsRequestResponse", "ungrantItemsRequestResponse",
                         "areaLightRequestResponse", "areaLightOffRequestResponse",
-                        "groundItemRequestResponse", "groundItemOffRequestResponse"]) {
+                        "groundItemRequestResponse", "groundItemOffRequestResponse",
+                        "dispelAreaRequestResponse"]) {
       if (payload?.type !== tipo) continue;
       if (payload.userId !== game.user.id) return;
       const { type, requestId, userId, ...resto } = payload;

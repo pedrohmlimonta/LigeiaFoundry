@@ -136,7 +136,7 @@ export function hasReactionLeft(actor) {
  * @returns {Array<{itemId:string, itemName:string, index:number, action:object,
  *                  label:string, rollAttr:string, triggers:boolean}>}
  */
-export function defenseReactionsOf(actor) {
+export function defenseReactionsOf(actor, { fromMagic = null } = {}) {
   const out = [];
   if (!actor) return out;
   // Já está resolvendo uma reação: não entra noutra por cima.
@@ -148,6 +148,14 @@ export function defenseReactionsOf(actor) {
     acoes.forEach((action, index) => {
       if (!isAnyReaction(action)) return;
       if (!actionIsAvailable(item, action)) return;
+      // Serve contra o que está vindo? Um escudo arcano que só para magia
+      // nem é oferecido contra uma flecha, e vice-versa. Sem saber a origem
+      // (fromMagic nulo), todas valem.
+      const contra = action.defenseVs || "any";
+      if (fromMagic !== null && contra !== "any") {
+        if (contra === "magic" && !fromMagic) return;
+        if (contra === "mundane" && fromMagic) return;
+      }
       const kind = reactionKindOf(action);
       out.push({
         itemId: item.id,
@@ -158,6 +166,7 @@ export function defenseReactionsOf(actor) {
         label: action.label || "Ação",
         // Só a de defesa troca o atributo e congela a rolagem: a ativável
         // não encosta na defesa.
+        contra,
         rollAttr: kind === "defense" ? String(action.defenseRollAttr || "") : "",
         triggers: kind === "defense" && !!action.defenseRollTriggers,
       });

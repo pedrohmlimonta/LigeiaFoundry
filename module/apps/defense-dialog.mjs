@@ -28,7 +28,8 @@ function nomeDoAtributo(key) {
 }
 
 /** Monta o corpo da caixa. */
-function buildContent({ atacante, ataque, reacoes, defesaPadrao }) {
+function buildContent(opts) {
+  const { atacante, ataque, reacoes, defesaPadrao } = opts;
   const linhas = reacoes.map((r, i) => {
     const notas = [];
     if (r.kind === "trigger") notas.push("acontece antes da defesa, sem mudá-la");
@@ -46,6 +47,8 @@ function buildContent({ atacante, ataque, reacoes, defesaPadrao }) {
   }).join("");
 
   const quem = atacante ? esc(atacante) : "Alguém";
+  const origem = opts.magia === true ? " com uma <strong>magia</strong>"
+    : opts.magia === false ? "" : "";
   const valor = Number.isFinite(Number(ataque))
     ? `<strong>${Number(ataque)}</strong>`
     : "um ataque";
@@ -55,7 +58,7 @@ function buildContent({ atacante, ataque, reacoes, defesaPadrao }) {
 
   return `
     <div class="lig-def-dialog">
-      <p class="lig-def-hint">${quem} está te atacando com ${valor}. ${padrao}</p>
+      <p class="lig-def-hint">${quem} está te atacando${origem} com ${valor}. ${padrao}</p>
       <div class="lig-def-options">
         <label class="lig-def-option">
           <input type="radio" name="escolha" value="" checked/>

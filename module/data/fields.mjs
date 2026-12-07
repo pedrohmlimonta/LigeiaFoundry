@@ -699,6 +699,14 @@ export function actionEntryField() {
     isReaction: new fields.BooleanField({ initial: false }),
     defenseRollAttr: new fields.StringField({ blank: true, initial: "" }),
     defenseRollTriggers: new fields.BooleanField({ initial: false }),
+    // Contra o quê esta defesa serve. "magic" só é oferecida quando o que
+    // vem é uma magia; "mundane", só quando não é.
+    defenseVs: new fields.StringField({
+      initial: "any", choices: ["any", "magic", "mundane"],
+    }),
+    // ANTI-MAGIA: a área desta ação desfaz o que for mágico dentro dela e
+    // impede que magia aconteça ali enquanto durar (ver helpers/anti-magic.mjs).
+    isAntiMagic: new fields.BooleanField({ initial: false }),
     // Alcance e raio da área em metros: número OU fórmula com @variáveis do
     // personagem (ex.: "@nivel", "3+floor(@nivel/2)"), resolvida ao usar.
     range: new fields.StringField({ blank: true, initial: "" }),

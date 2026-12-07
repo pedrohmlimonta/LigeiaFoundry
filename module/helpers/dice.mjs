@@ -1892,27 +1892,10 @@ async function pedirAlvoDaCadeia(actor, item, action) {
   if (MODOS_DE_REGIAO.includes(modo)) {
     const { placeTemplateForAction } = await import("./template.mjs");
     const { proceed, actors, templateId } = await placeTemplateForAction(actor, item, action);
-    // LUZ DE ÁREA: efeitos de luz marcados como "na área" não vão para os
-    // alvos — acendem no lugar onde a área caiu e ficam enquanto ela durar.
+    // LUZ DE ÁREA: mesmo tratamento do caminho da ficha.
     if (proceed && templateId) {
-      const { acenderLuzDeArea } = await import("./vision.mjs");
-      const acesa = await acenderLuzDeArea(actor, action, templateId);
-      // A luz vive presa ao efeito na ficha, não ao template. Se a área não
-      // tiver mais nada a fazer com ninguém, a mancha dela sai do mapa na
-      // hora: o que importa ver é a luz no chão, não o círculo por baixo.
-      if (acesa) {
-        const { emanationHasTurnContent } = await import("./emanation.mjs");
-        const semLuz = {
-          ...action,
-          appliesEffects: (action.appliesEffects || []).filter(
-            (fx) => !(fx?.fxType === "light" && fx?.fxLightArea),
-          ),
-        };
-        if (!emanationHasTurnContent(semLuz)) {
-          try { await canvas?.scene?.deleteEmbeddedDocuments("MeasuredTemplate", [templateId]); }
-          catch (e) { /* sem permissão: a mancha fica, a luz não depende dela */ }
-        }
-      }
+      const { acenderEArrumarArea } = await import("./vision.mjs");
+      await acenderEArrumarArea(actor, action, templateId);
     }
     return { proceed, actors: actors ?? null, templateId: templateId ?? null };
   }
@@ -2628,7 +2611,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   const targeted = Array.isArray(overrideTargets)
     ? overrideTargets.filter(Boolean)
     : Array.from(game.user?.targets ?? []).map((t) => t.actor).filter(Boolean);
-  const affected = []; // { actor, isSelf }
+  let affected = []; // { actor, isSelf }
 
   if (mode === "self") {
     affected.push({ actor, isSelf: true });
@@ -2717,6 +2700,20 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     : (isFrozen
         ? `<span class="lig-atk-attr lig-emanation-tag">Emanação · CD ${atkTotal} (ataque da criação)</span>`
         : "");
+  // ANTI-MAGIA: quem está dentro de uma zona não é alcançado por magia. A
+  // ação acontece do mesmo jeito para os outros — a zona protege quem está
+  // nela, não desfaz o resto. Entra antes de o cartão ser montado, e por
+  // isso a proteção aparece nele.
+  if (isMagicSource(item) && affected.length) {
+    const { restantes, protegidos } = filtrarPorAntiMagia(item, affected);
+    if (protegidos.length) {
+      affected = restantes;
+      lines.push(`<div class="lig-atk-target"><div class="lig-atk-line">${
+        protegidos.map((a) => a.name).join(", ")
+      } — <span class="lig-outcome ko">anti-magia</span>: a magia não alcança.</div></div>`);
+    }
+  }
+
   const speaker = ChatMessage.getSpeaker({ actor });
   const whisperData = hidden
     ? { whisper: ChatMessage.getWhisperRecipients("GM"), blind: true }
@@ -2840,12 +2837,16 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         let reacao = null;
         let reacaoNota = "";
         if (!action.autoTrigger) {
-          const disponiveis = defenseReactionsOf(tActor);
+          // De onde vem o golpe: uma magia é outra coisa, e algumas defesas
+          // só servem contra uma ou contra a outra.
+          const veioDeMagia = item?.type === "magia";
+          const disponiveis = defenseReactionsOf(tActor, { fromMagic: veioDeMagia });
           if (disponiveis.length) {
             const padraoLabel = (cfg.defenseAttrs?.[keys[0]]) || keys[0];
             const escolha = await requestDefenseReaction(tActor, {
               atacante: actor.name,
               ataque: atkTotal,
+              magia: veioDeMagia,
               defesaPadrao: padraoLabel,
               reacoes: disponiveis.map((r) => ({
                 itemId: r.itemId, index: r.index, label: r.label, kind: r.kind,

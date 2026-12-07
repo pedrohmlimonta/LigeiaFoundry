@@ -412,9 +412,41 @@ o atingiu mande rolar outra coisa — não há esquiva nem bloqueio num objeto
 parado, nem reação. Cada acerto com dano tira **1 ponto**; em 0 ele quebra, e
 o token e a ficha avulsa somem com ele.
 
-**Pegar.** Quem fica adjacente vê uma **mãozinha** sobre o equipamento. Um
-clique e ele vai para a ficha. Longe, não vai: a adjacência é conferida na
-hora de pegar, não só na hora de desenhar a mão.
+**Pegar.** Quem fica adjacente vê uma **mãozinha** sobre o equipamento no
+mapa, e o botão de pegar aparece no **HUD do token** dele, junto dos outros
+controles. Quem recebe é o token **selecionado** — é assim que o Mestre põe
+uma coisa do chão na ficha de um jogador: marca o token dele e clica. Sem
+nada selecionado, vale o token próprio que estiver ao lado. A adjacência é
+conferida na hora de pegar; só o Mestre entrega de qualquer distância.
+
+Um equipamento no chão **não entra em combate**: um Ctrl+A seguido de
+"adicionar ao combate" ignora o que é tralha do mapa.
+
+### Anti-magia
+A caixa **"Anti-magia"** numa ação não cria um efeito novo: faz o que a ação
+já faz passar a valer **contra a magia**, na forma que ela já tem — área,
+área de inimigos, área de aliados, linha, cone.
+
+Ao ser colocada, a zona:
+
+- **desfaz** as áreas mágicas dentro dela — e, com elas, a emanação e a luz
+  que seguravam;
+- **impede** magia ali enquanto durar: nenhuma magia é conjurada de dentro
+  da zona nem sobre ela, e quem está lá dentro não é alcançado por magia.
+
+O que conta como magia é a **origem**, não a aparência: uma ação é mágica
+quando o item que a carrega é uma magia. Toda área posta por uma magia nasce
+marcada, e é essa marca que a anti-magia procura — por isso ela sabe
+diferenciar um muro de pedra conjurado de um muro de pedra construído. Uma
+flecha atravessa a zona sem perceber que ela existe.
+
+A magia é barrada **antes** de a área ser colocada e antes de qualquer custo:
+barrar depois já teria gasto a mana.
+
+As reações de defesa também sabem disso. O campo **"Serve contra"** aceita
+*qualquer ataque*, *só contra magia* ou *só contra o que não é magia* — um
+escudo arcano nem é oferecido contra uma flecha, e a caixa de pergunta diz
+quando o que vem é uma magia.
 
 ### Conjurar equipamentos
 No editor de ações, ao lado da conjuração de criaturas, há a de

@@ -341,6 +341,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           if (arr[i].itemSummons === undefined) arr[i].itemSummons = cur.itemSummons || [];
           if (arr[i].itemSummonCount === undefined) arr[i].itemSummonCount = cur.itemSummonCount || "1";
           if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
+          if (arr[i].defenseVs === undefined) arr[i].defenseVs = cur.defenseVs || "any";
           if (arr[i].defenseRollTriggers === undefined) arr[i].defenseRollTriggers = false;
           if (arr[i].isDefense || arr[i].isReaction) arr[i].actionCost = "reaction";
           // "Aplicar todos os efeitos" é uma caixa: desmarcada não vem no
