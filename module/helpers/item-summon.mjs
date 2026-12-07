@@ -95,7 +95,7 @@ export async function executarConjuracaoDeItens({ actor, action, alvos = [], gas
     foundry.utils.setProperty(fonte, `flags.${FLAG}.conjurado`, marca);
 
     if (conj.where === "ground") {
-      linhas.push(await noChao(actor, base, fonte, quantas, prazo));
+      linhas.push(await noChao(actor, action, base, fonte, quantas, prazo, gasto));
       continue;
     }
     const destinos = conj.where === "target" ? alvos.filter(Boolean) : [actor];
@@ -116,21 +116,27 @@ export async function executarConjuracaoDeItens({ actor, action, alvos = [], gas
   return linhas.join("");
 }
 
-/** Conjura no chão: um token por cópia, escolhido no mapa. */
-async function noChao(actor, base, fonte, quantas, prazo) {
+/**
+ * Conjura no chão: um token por cópia, escolhido no mapa.
+ *
+ * O alcance é o DA AÇÃO, exatamente como na conjuração de criaturas — não o
+ * da Força de quem larga, que é outra coisa e vale só para arremessar o que
+ * já se tem na mão.
+ */
+async function noChao(actor, action, base, fonte, quantas, prazo, gasto = 0) {
   const cena = globalThis.canvas?.scene;
   if (!cena) return `<div class="lig-summon-line muted">${base.name}: nenhuma cena aberta.</div>`;
   const meu = tokenDoAtor(actor);
   const origem = meu ? centerOf(meu) : null;
-  // O alcance é o da ação; sem alcance declarado, qualquer ponto serve.
-  const alcanceM = Number(resolveEffectValue(fonte.system?.range ?? "", actor)) || 0;
+  const alcanceM = Number(resolveEffectValue(action?.range, actor, { gasto })) || 0;
   const maxPx = origem && alcanceM > 0 ? metersToPx(alcanceM) : 0;
 
   let feitas = 0;
   for (let n = 0; n < quantas; n++) {
     const ordem = quantas > 1 ? ` (${n + 1}/${quantas})` : "";
     const ponto = origem
-      ? await pickPoint(origem, maxPx, `Onde ${base.name} aparece${ordem}? Botão direito cancela.`)
+      ? await pickPoint(origem, maxPx,
+        `Onde ${base.name} aparece${ordem}? ${alcanceM > 0 ? `Alcance ${alcanceM}m. ` : ""}Botão direito cancela.`)
       : await pickPoint({ x: 0, y: 0 }, 0, `Onde ${base.name} aparece${ordem}?`);
     if (!ponto) break;
     const copia = foundry.utils.deepClone(fonte);

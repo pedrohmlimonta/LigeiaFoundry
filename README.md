@@ -457,7 +457,7 @@ geral ou próprio de cada um), quanto duram e **onde aparecem**:
 |---|---|
 | **Na minha ficha** | o equipamento nasce com quem conjurou |
 | **Na ficha do alvo** | vai para quem a ação atingiu |
-| **No chão** | você escolhe o ponto no mapa e ele vira um token, como um equipamento largado |
+| **No chão** | você escolhe o ponto no mapa, dentro do **alcance da ação**, e ele vira um token como um equipamento largado |
 
 O que é conjurado carrega a duração consigo. Vencido o prazo, some sozinho —
 da ficha onde estava ou do mapa, conforme onde nasceu.
