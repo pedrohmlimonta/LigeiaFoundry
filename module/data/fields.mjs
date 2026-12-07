@@ -709,6 +709,14 @@ export function actionEntryField() {
     // ANTI-MAGIA: a área desta ação desfaz o que for mágico dentro dela e
     // impede que magia aconteça ali enquanto durar (ver helpers/anti-magic.mjs).
     isAntiMagic: new fields.BooleanField({ initial: false }),
+    // ALEATÓRIO: ninguém escolhe onde isto cai.
+    //   área, aura, linha, cone — a forma é jogada num ponto sorteado
+    //                             dentro do alcance;
+    //   alvo único .............. o alvo é sorteado entre os que estão ao
+    //                             alcance;
+    //   alvo único numa área .... todos são pegos, mas só um, sorteado,
+    //                             recebe o efeito.
+    randomTarget: new fields.BooleanField({ initial: false }),
     // GATILHO POR ROLAGEM: esta ação dispara sozinha quando uma rolagem sai
     // acima ou abaixo de um número. Serve para o que acontece "quando a
     // conjuração falha": a palavra sai torta e o item reage.
@@ -727,6 +735,11 @@ export function actionEntryField() {
       // Dispara mesmo quando a rolagem é de OUTRO item? Desmarcado, só
       // quando a rolagem sai deste item mesmo.
       anyItem: new fields.BooleanField({ initial: false }),
+      // QUANDO dispara. Desmarcado (o normal), depois de a ação se resolver
+      // inteira. Marcado, logo depois da rolagem e ANTES de os alvos serem
+      // decididos — é o que permite ao gatilho mudar o alvo da ação que o
+      // acordou, virando aura, área, o que for.
+      before: new fields.BooleanField({ initial: false }),
     }),
     // Alcance e raio da área em metros: número OU fórmula com @variáveis do
     // personagem (ex.: "@nivel", "3+floor(@nivel/2)"), resolvida ao usar.

@@ -77,13 +77,17 @@ export function gatilhoCasa(gat, ctx, itemDoGatilho) {
  * Os gatilhos de uma ficha que casam com esta rolagem.
  * @returns {Array<{item:Item, action:object, index:number}>}
  */
-export function gatilhosQueCasam(actor, ctx) {
+export function gatilhosQueCasam(actor, ctx, { quando = null } = {}) {
   const out = [];
   if (!actor || disparando.has(actor.id)) return out;
   for (const item of actor.items || []) {
     if (!itemIsOn(item)) continue;
     (item.system?.actions || []).forEach((action, index) => {
       if (!action?.rollTrigger?.enabled) return;
+      // "antes" acontece logo depois da rolagem, com os alvos ainda por
+      // decidir; "depois" espera a ação terminar.
+      if (quando === "before" && !action.rollTrigger.before) return;
+      if (quando === "after" && action.rollTrigger.before) return;
       if (!actionIsAvailable(item, action)) return;
       if (!gatilhoCasa(action.rollTrigger, ctx, item)) return;
       out.push({ item, action, index });
@@ -126,7 +130,7 @@ export async function guardarUltimaRolagem(actor, ctx) {
  * @param {object} ctx {actor, item, total, attr}
  * @returns {Promise<string[]>} os rótulos do que disparou
  */
-export async function dispararGatilhos({ actor, item, total, attr }) {
+export async function dispararGatilhos({ actor, item, total, attr, quando = null }) {
   if (!actor) return [];
   const ctx = {
     actor, total, attr: String(attr || ""),
@@ -134,9 +138,10 @@ export async function dispararGatilhos({ actor, item, total, attr }) {
     magic: item?.type === "magia",
     words: arcaneWordsOf(item),
   };
-  await guardarUltimaRolagem(actor, ctx);
+  // A rolagem é guardada uma vez só, na primeira passada.
+  if (quando !== "after") await guardarUltimaRolagem(actor, ctx);
 
-  const casaram = gatilhosQueCasam(actor, ctx);
+  const casaram = gatilhosQueCasam(actor, ctx, { quando });
   if (!casaram.length) return [];
 
   const feitos = [];

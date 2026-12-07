@@ -2263,6 +2263,23 @@ function actorSide(actor) {
  * Sem conseguir classificar um dos dois lados, não bloqueia: na dúvida o
  * efeito acontece, em vez de sumir sem explicação.
  */
+export function sortearUmAlvo(affected) {
+  const lista = Array.isArray(affected) ? affected : [];
+  if (lista.length <= 1) return { escolhido: lista[0] || null, restantes: lista, sorteados: [] };
+  // Quem conjurou fica de fora da urna: se ele está na lista, é porque a
+  // ação já previa atingi-lo, e isso vale à parte do acaso. Só quando não há
+  // mais ninguém o sorteio recai sobre ele.
+  const candidatos = lista.filter((x) => !x.isSelf);
+  const urna = candidatos.length ? candidatos : lista;
+  const escolhido = urna[Math.floor(Math.random() * urna.length)];
+  return {
+    escolhido,
+    restantes: lista.filter((x) => x === escolhido || x.isSelf),
+    // Os que ficaram de fora — é com eles que o cartão conta de quantos saiu.
+    sorteados: lista.filter((x) => x !== escolhido && !x.isSelf).map((x) => x.actor),
+  };
+}
+
 export function passesAreaFilter(casterActor, targetActor, filter) {
   const f = filter || "all";
   if (f === "all") return true;
@@ -2607,6 +2624,18 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   const metaText = meta.length ? `<span class="lig-act-meta">${meta.join(" · ")}</span>` : "";
 
   // ---- Monta a lista de alvos afetados conforme o modo ----
+  // GATILHO "ANTES": acontece aqui, com a rolagem na mão e os alvos ainda
+  // por decidir. É o que permite à ação acordada mudar o alvo desta — virar
+  // aura, área, o que for — antes de os efeitos saírem.
+  if (atkRoll && !action.autoTrigger) {
+    try {
+      const { dispararGatilhos } = await import("./roll-trigger.mjs");
+      await dispararGatilhos({ actor, item, total: atkTotal, attr: atkKey, quando: "before" });
+    } catch (e) {
+      console.warn("Ligeia | falha nos gatilhos por rolagem (antes):", e);
+    }
+  }
+
   // Se overrideTargets foi passado (ex.: tokens dentro de um template de
   // área/aura), usa-o como fonte de verdade — evita corrida com a atualização
   // assíncrona de game.user.targets.
@@ -2702,6 +2731,21 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     : (isFrozen
         ? `<span class="lig-atk-attr lig-emanation-tag">Emanação · CD ${atkTotal} (ataque da criação)</span>`
         : "");
+  // ALEATÓRIO: só um, sorteado, recebe. Vale tanto para a ação de alvo
+  // único — que sorteia entre quem está ao alcance — quanto para a que pega
+  // uma área inteira e escolhe uma vítima lá dentro. Quem conjurou nunca é
+  // sorteado contra si: se ele estiver na lista, é porque a ação já previa
+  // atingi-lo, e isso continua valendo à parte.
+  if (action.randomTarget && affected.length > 1) {
+    const { escolhido, restantes, sorteados } = sortearUmAlvo(affected);
+    affected = restantes;
+    if (sorteados.length) {
+      lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><span class="lig-outcome">Sorteio</span>: entre ${
+        sorteados.length + 1
+      } ao alcance, saiu <strong>${escolhido?.actor?.name || "?"}</strong>.</div></div>`);
+    }
+  }
+
   // ANTI-MAGIA: quem está dentro de uma zona não é alcançado por magia. A
   // ação acontece do mesmo jeito para os outros — a zona protege quem está
   // nela, não desfaz o resto. Entra antes de o cartão ser montado, e por
@@ -3184,7 +3228,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   if (atkRoll && !action.autoTrigger) {
     try {
       const { dispararGatilhos } = await import("./roll-trigger.mjs");
-      await dispararGatilhos({ actor, item, total: atkTotal, attr: atkKey });
+      await dispararGatilhos({ actor, item, total: atkTotal, attr: atkKey, quando: "after" });
     } catch (e) {
       console.warn("Ligeia | falha nos gatilhos por rolagem:", e);
     }

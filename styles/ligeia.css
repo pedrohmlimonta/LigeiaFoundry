@@ -2427,6 +2427,8 @@ select.lig-xpsource:hover {
 /* A linha de configuração da reação, no editor de ações. */
 .lig-def-row { align-items: end; }
 
-/* O botão de pegar um equipamento do chão, no HUD do token. */
-.lig-pick-up.disabled { opacity: .45; }
+/* O botão de pegar um equipamento do chão, no HUD do token. Ele copia as
+   classes de um controle vizinho para sair idêntico aos outros; daqui sai
+   só o realce ao passar o mouse. */
+.lig-pick-up { cursor: pointer; }
 .lig-pick-up:hover { color: #e8c76a; }

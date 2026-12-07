@@ -374,53 +374,92 @@ export function quemPega(alvoToken) {
 }
 
 /**
- * Desenha (ou tira) a marca de "dá para pegar" sobre o token.
+ * Desenha (ou tira) a mãozinha sobre o token do equipamento.
  *
- * É só aviso: quem pega é o botão do HUD, que é HTML e responde a clique
- * como qualquer botão. Um desenho no canvas que precisasse receber cliques
- * dependeria de detalhes internos do Foundry e foi justamente o que não
- * funcionou antes.
+ * É desenhada com a MESMA CARA dos controles do HUD — quadrado escuro de
+ * cantos redondos, borda clara, símbolo no meio — porque é o que ela é: um
+ * botão. E é clicável: a área de toque é declarada à mão, que é justamente o
+ * que faltava para o clique chegar antes.
+ *
+ * Mesmo assim ela é o caminho confortável, não o único: o botão do HUD do
+ * token faz a mesma coisa e não depende do desenho dar certo.
  */
-function desenharMarca(tokenObj, mostrar) {
+function desenharMao(tokenObj, dono) {
   try {
     const velho = tokenObj.children?.find?.((c) => c?.name === MARCA);
-    if (!mostrar) {
+    if (!dono) {
       if (velho) velho.destroy({ children: true });
       return;
     }
     if (velho) return;
+
     const gs = globalThis.canvas?.grid?.size || 100;
-    const t = new PIXI.Text("✋", {
-      fontSize: Math.round(gs * 0.38),
-      fill: 0xffffff,
-      stroke: 0x000000,
-      strokeThickness: 4,
+    const lado = Math.max(24, Math.round(gs * 0.34));
+    const botao = new PIXI.Container();
+    botao.name = MARCA;
+
+    const fundo = new PIXI.Graphics();
+    fundo.beginFill(0x000000, 0.65);
+    fundo.lineStyle(2, 0xf0f0e0, 0.85);
+    fundo.drawRoundedRect(0, 0, lado, lado, 5);
+    fundo.endFill();
+    botao.addChild(fundo);
+
+    const glifo = new PIXI.Text("✋", {
+      fontSize: Math.round(lado * 0.6),
+      fill: 0xf0f0e0,
     });
-    t.name = MARCA;
-    t.eventMode = "none";
-    t.anchor?.set?.(0.5, 1);
-    t.x = (tokenObj.w ?? gs) / 2;
-    t.y = -2;
-    tokenObj.addChild(t);
+    glifo.anchor?.set?.(0.5, 0.5);
+    glifo.x = lado / 2;
+    glifo.y = lado / 2;
+    botao.addChild(glifo);
+
+    // Em cima do token, centralizado.
+    botao.x = Math.round(((tokenObj.w ?? gs) - lado) / 2);
+    botao.y = -lado - 4;
+
+    // Sem hitArea o clique não chega: um Container não tem área própria.
+    botao.hitArea = new PIXI.Rectangle(0, 0, lado, lado);
+    botao.eventMode = "static";
+    botao.cursor = "pointer";
+    const pegar = async (ev) => {
+      ev?.stopPropagation?.();
+      const r = await pegarEquipamento(dono, tokenObj.document);
+      if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
+      else if (r?.motivo) ui.notifications?.warn(r.motivo);
+    };
+    botao.on("pointerdown", pegar);
+    botao.on("click", pegar);
+
+    tokenObj.addChild(botao);
   } catch (e) {
-    // A marca é conforto, não regra: sem ela o botão do HUD continua lá.
-    console.warn("Ligeia RPG | não foi possível desenhar a marca de pegar:", e);
+    // A mãozinha é conforto: sem ela, o botão do HUD continua lá.
+    console.warn("Ligeia RPG | não foi possível desenhar a mãozinha:", e);
   }
 }
 
 /** Reavalia a marca de todos os equipamentos da cena. */
 export function atualizarMaos() {
-  const perto = new Set(aoAlcanceDaMao().map((p) => p.token.id));
+  const perto = new Map(aoAlcanceDaMao().map((p) => [p.token.id, p.dono]));
   for (const t of globalThis.canvas?.tokens?.placeables || []) {
     if (!isGroundItem(t.actor)) continue;
-    desenharMarca(t, perto.has(t.id));
+    desenharMao(t, perto.get(t.id) || null);
   }
 }
 
 /**
  * Põe o botão da mãozinha no HUD de um equipamento no chão.
  *
- * Entra como os outros botões do HUD, com a mesma classe e a mesma aparência.
+ * Duas coisas aqui são deliberadas:
+ *
+ * 1. O botão COPIA as classes de um irmão já existente no HUD. É o único
+ *    jeito de ele sair idêntico aos outros sem fixar nomes de classe que
+ *    mudam de versão para versão do Foundry.
+ * 2. NÃO leva `data-action`. O HUD é uma aplicação V2 e intercepta cliques
+ *    em elementos com esse atributo para despachá-los pela lista de ações
+ *    dela; um nome que não está nessa lista é engolido, e o clique não
+ *    chega aqui. Sem o atributo, o clique é nosso.
+ *
  * @param {TokenHUD} hud
  * @param {HTMLElement|jQuery} html
  */
@@ -432,31 +471,45 @@ export function montarBotaoDeMao(hud, html) {
     if (!raiz?.querySelector) return;
     if (raiz.querySelector(".lig-pick-up")) return;
 
-    const col = raiz.querySelector(".col.left") || raiz.querySelector(".col.right") || raiz;
-    const botao = document.createElement("button");
-    botao.type = "button";
-    botao.className = "control-icon lig-pick-up";
-    botao.dataset.action = "ligeiaPegar";
-    botao.innerHTML = '<i class="fas fa-hand-paper"></i>';
+    // Um irmão para copiar: é o que garante o mesmo tamanho, a mesma borda
+    // e o mesmo fundo dos outros controles.
+    const irmao = raiz.querySelector(".control-icon");
+    const col = irmao?.parentElement
+      || raiz.querySelector(".col.left") || raiz.querySelector(".col.right")
+      || raiz.querySelector(".col") || raiz;
+
+    const botao = document.createElement("div");
+    botao.className = irmao ? `${irmao.className} lig-pick-up` : "control-icon lig-pick-up";
+    botao.classList.remove("active");
+    botao.setAttribute("role", "button");
+    botao.innerHTML = '<i class="fa-solid fa-hand"></i>';
 
     const quem = quemPega(tokenObj);
-    botao.title = quem
+    botao.dataset.tooltip = quem
       ? `Pegar: vai para a ficha de ${quem.name}`
       : "Pegar — selecione quem vai receber, ou chegue ao lado com um token seu";
-    if (!quem) botao.classList.add("disabled");
+    botao.title = botao.dataset.tooltip;
 
-    botao.addEventListener("click", async (ev) => {
+    const pegar = async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      ev.stopImmediatePropagation();
       const dono = quemPega(tokenObj);
       if (!dono) {
-        ui.notifications?.warn("Selecione o token de quem vai receber, ou chegue ao lado.");
+        ui.notifications?.warn("Selecione o token de quem vai receber, ou chegue ao lado com um token seu.");
         return;
       }
       const r = await pegarEquipamento(dono, tokenObj.document);
-      if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
-      else if (r?.motivo) ui.notifications?.warn(r.motivo);
-    });
+      if (r?.ok) {
+        ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
+        hud?.clear?.();
+      } else if (r?.motivo) {
+        ui.notifications?.warn(r.motivo);
+      }
+    };
+    // Os dois: o HUD do Foundry responde a um ou a outro conforme a versão.
+    botao.addEventListener("click", pegar);
+    botao.addEventListener("pointerdown", (ev) => ev.stopPropagation());
     col.appendChild(botao);
   } catch (e) {
     console.warn("Ligeia RPG | não foi possível montar o botão de pegar:", e);
@@ -505,6 +558,7 @@ export function registerGroundItemHooks() {
   });
   Hooks.on("refreshToken", (tk) => {
     if (!isGroundItem(tk?.actor)) return;
-    desenharMarca(tk, aoAlcanceDaMao().some((p) => p.token.id === tk.id));
+    const perto = aoAlcanceDaMao().find((p) => p.token.id === tk.id);
+    desenharMao(tk, perto?.dono || null);
   });
 }

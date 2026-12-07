@@ -267,8 +267,18 @@
         <input type="checkbox" name="system.actions.{{i}}.rollTrigger.anyItem" {{checked act.rollTrigger.anyItem}}/>
         Qualquer item da ficha
       </label>
+      <label class="lig-inline-check" title="Desmarcado (o normal), a ação disparada acontece DEPOIS de esta se resolver inteira. Marcado, acontece logo após a rolagem e ANTES de os alvos serem decididos — é assim que a ação disparada consegue mudar o alvo desta, virando aura, área, o que for.">
+        <input type="checkbox" name="system.actions.{{i}}.rollTrigger.before" {{checked act.rollTrigger.before}}/>
+        Disparar antes de resolver os efeitos
+      </label>
     </div>
     {{/if}}
+
+    {{!-- ALEATÓRIO: ninguém escolhe onde isto cai --}}
+    <label class="lig-inline-check" title="Marcada, ninguém mira esta ação. Em área, aura, linha ou cone, a forma cai num ponto SORTEADO dentro do alcance. Em alvo único, o alvo é sorteado entre os que estão ao alcance. E quando uma área pega vários mas só um deve receber, todos são selecionados e o efeito sai em um, sorteado.">
+      <input type="checkbox" name="system.actions.{{i}}.randomTarget" {{checked act.randomTarget}}/>
+      Aleatório (alvo ou área sorteados)
+    </label>
 
     {{!-- ANTI-MAGIA: a área desta ação passa a valer contra magia --}}
     <label class="lig-inline-check" title="Marcada, a área desta ação vira uma ZONA DE ANTI-MAGIA, na forma que ela já tem — área, inimigos, aliados, linha, cone. Áreas mágicas ali dentro se desfazem na hora, e enquanto a zona durar nenhuma magia é conjurada de dentro dela nem sobre ela; quem está lá dentro também não é alcançado por magia. Só o que vem de MAGIA é afetado — uma flecha passa normalmente.">

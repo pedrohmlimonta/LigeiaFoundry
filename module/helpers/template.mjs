@@ -21,6 +21,7 @@
  */
 
 import { measuredTemplatesAvailable } from "./compat.mjs";
+import { metersToPx } from "./movement.mjs";
 import { passesAreaFilter } from "./dice.mjs";
 import { areaFilterOverrideFor, resolveEffectValue, actionIndexOf, durationFrom } from "./effects.mjs";
 
@@ -198,6 +199,51 @@ export async function placeAuraTemplate(actor, radius, persistFlags = null, filt
  * criado, ou null se cancelado.
  * @returns {Promise<MeasuredTemplateDocument|null>}
  */
+/**
+ * Um ponto SORTEADO dentro de um alcance, a partir de uma origem.
+ *
+ * O sorteio é por área, não por raio: tirar um raio uniforme amontoaria os
+ * resultados no centro, porque há muito mais chão longe do que perto. A raiz
+ * do acaso corrige isso e espalha o ponto por igual.
+ *
+ * @param {{x:number,y:number}} origem
+ * @param {number} maxPx  alcance em pixels (0 ou menos: devolve a origem)
+ */
+export function pontoAleatorio(origem, maxPx) {
+  const o = origem || { x: 0, y: 0 };
+  if (!(maxPx > 0)) return { x: o.x, y: o.y };
+  const ang = Math.random() * Math.PI * 2;
+  const r = maxPx * Math.sqrt(Math.random());
+  return { x: Math.round(o.x + Math.cos(ang) * r), y: Math.round(o.y + Math.sin(ang) * r) };
+}
+
+/**
+ * Coloca a área num ponto JÁ ESCOLHIDO, sem preview nem clique.
+ *
+ * É o caminho das ações sorteadas: ninguém mira, a forma cai onde o acaso
+ * mandou. Fora isso faz o mesmo que a colocação à mão — cria o template e
+ * devolve quem ficou dentro.
+ */
+export async function placeAreaTemplateAt(actor, radius, persistFlags, filterFn, ponto) {
+  const cls = CONFIG.MeasuredTemplate?.documentClass;
+  const dados = circleData(radius, ponto.x, ponto.y, persistFlags);
+  if (!cls) {
+    return { ok: true, actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn), templateId: null };
+  }
+  try {
+    const criado = await canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [dados]);
+    return {
+      ok: true,
+      actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn),
+      templateId: criado?.[0]?.id || null,
+    };
+  } catch (e) {
+    // Sem o círculo visual a área ainda vale: o que importa é quem está lá.
+    console.warn("Ligeia | falha ao criar a área sorteada (seguindo sem o círculo):", e);
+    return { ok: true, actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn), templateId: null };
+  }
+}
+
 export async function placeAreaTemplate(actor, radius, persistFlags = null, filterFn = null, maxRange = 0) {
   const Base = MTObjectClass();
   if (!Base) return null;
@@ -675,6 +721,18 @@ export async function placeTemplateForAction(actor, item, action) {
   // Se a ação cria emanação persistente, monta os metadados para gravar na
   // flag do template (usados para refazer a rolagem por turno).
   const persistFlags = action.persistArea ? buildEmanationFlags(actor, item, action) : null;
+
+  // ALEATÓRIO: ninguém mira. A forma cai num ponto sorteado dentro do
+  // alcance — e, sem alcance declarado, em cima do próprio conjurador.
+  if (action.randomTarget && (mode === "area" || formas.includes(mode))) {
+    const token = actor.getActiveTokens?.(true)?.[0] || actor.getActiveTokens?.()?.[0];
+    const origem = token?.center || { x: 0, y: 0 };
+    const ponto = pontoAleatorio(origem, maxRange > 0 ? metersToPx(maxRange) : 0);
+    const raio = mode === "area" ? radius : comprimento;
+    const res = await placeAreaTemplateAt(actor, raio, persistFlags, filterFn, ponto);
+    ui.notifications?.info(`${action.label || item?.name || "Ação"}: área sorteada no mapa.`);
+    return { proceed: res.ok, actors: res.actors || [], templateId: res?.templateId || null };
+  }
 
   try {
     if (formas.includes(mode)) {

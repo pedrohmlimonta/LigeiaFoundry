@@ -295,6 +295,7 @@ O gatilho olha, nesta ordem:
 | **Palavra arcana** | só quando a magia conjurada tiver aquela palavra. Em branco, qualquer magia |
 | **Só vindo de magia** | uma rolagem de Força comum passa batido |
 | **Qualquer item da ficha** | desmarcado (o normal), só dispara quando a rolagem sai **deste** item |
+| **Disparar antes de resolver os efeitos** | desmarcado (o normal), a ação disparada acontece depois de a primeira se resolver inteira. Marcado, acontece logo após a rolagem e **antes de os alvos serem decididos** — é assim que ela consegue mudar o alvo da ação que a acordou, virando aura, área, o que for |
 
 A ação disparada rola os dados dela, e esse resultado poderia acordar o mesmo
 gatilho de novo: enquanto uma ficha está resolvendo um gatilho, ela não entra
@@ -305,6 +306,24 @@ ganhou o tipo *"Resultado da última rolagem"*: um efeito pode valer enquanto
 a última conjuração tiver saído 12 ou menos, do mesmo jeito que já valia com
 PV abaixo da metade. A gravação só acontece quando alguém na ficha depende
 dela — sem interessados, nenhuma rolagem escreve nada.
+
+### Aleatório
+A caixa **"Aleatório"** na ação tira a mira de quem usa. O que ela faz depende
+do formato:
+
+- **área, linha ou cone** — a forma cai num ponto **sorteado** dentro do
+  alcance, sem clique nenhum;
+- **alvo único** — o alvo sai no sorteio entre os que estão ao alcance;
+- **vários pegos, um atingido** — a área seleciona todo mundo e o efeito sai
+  em **um**, sorteado; o cartão diz de quantos ele saiu.
+
+Quem conjurou fica de fora da urna: se ele está na lista de atingidos é
+porque a ação já previa isso, e vale à parte do acaso. Só quando não há mais
+ninguém o sorteio recai sobre ele.
+
+O ponto sorteado é tirado **por área**, não por raio — sortear o raio
+amontoaria os resultados perto do centro, porque há muito mais chão longe do
+que perto.
 
 ### Reações ao ser atacado
 Algumas ações não são usadas por vontade própria: elas esperam o ataque.
@@ -440,8 +459,10 @@ parado, nem reação. Cada acerto com dano tira **1 ponto**; em 0 ele quebra, e
 o token e a ficha avulsa somem com ele.
 
 **Pegar.** Quem fica adjacente vê uma **mãozinha** sobre o equipamento no
-mapa, e o botão de pegar aparece no **HUD do token** dele, junto dos outros
-controles. Quem recebe é o token **selecionado** — é assim que o Mestre põe
+mapa — desenhada com a cara dos controles do HUD, e clicável. O mesmo botão
+aparece também no **HUD do token** dele, junto dos outros controles e com as
+classes deles, para sair idêntico. Dois caminhos para a mesma coisa: se o
+desenho no mapa falhar numa versão do Foundry, o do HUD continua lá. Quem recebe é o token **selecionado** — é assim que o Mestre põe
 uma coisa do chão na ficha de um jogador: marca o token dele e clica. Sem
 nada selecionado, vale o token próprio que estiver ao lado. A adjacência é
 conferida na hora de pegar; só o Mestre entrega de qualquer distância.
