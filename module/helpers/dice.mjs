@@ -55,6 +55,7 @@ import { promptRollConfig, shouldPromptRoll, pedirAlvoPorClique } from "../apps/
 import { requestRollConfig, requestDefenseReaction, requestDefenseReactionRun } from "./roll-request.mjs";
 import { defenseReactionsOf } from "./defense-reaction.mjs";
 import { isGroundItem, durezaOf, gastarDureza, removerDoChao, equipmentOf } from "./ground-items.mjs";
+import { filtrarPorAntiMagia, isMagicSource } from "./anti-magic.mjs";
 
 /**
  * Executa uma rolagem do Ligeia e devolve um objeto Roll do Foundry
