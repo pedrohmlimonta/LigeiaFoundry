@@ -147,23 +147,34 @@ export async function dissiparMagiaEm(zona) {
   const alvos = (cena.templates || []).filter(
     (t) => t.id !== zona.id && isMagicArea(t) && pontoDentro(zona, { x: t.x, y: t.y }),
   );
-  if (!alvos.length) return 0;
+  // As LUZES mágicas da região também se desfazem: elas não vivem presas ao
+  // template, e sim a um efeito na ficha de quem as acendeu — sem isto, a
+  // tocha conjurada continuaria acesa depois de a área sumir.
+  let luzes = 0;
+  try {
+    const { dissiparLuzesMagicas } = await import("./vision.mjs");
+    luzes = await dissiparLuzesMagicas((p) => pontoDentro(zona, p));
+  } catch (e) {
+    console.warn("Ligeia RPG | não foi possível desfazer as luzes mágicas:", e);
+  }
+
+  if (!alvos.length) return luzes;
   if (!globalThis.game?.user?.isGM) {
     try {
       const { dissiparAreasAsGM } = await import("./gm-proxy.mjs");
       const r = await dissiparAreasAsGM({ sceneId: cena.id, ids: alvos.map((t) => t.id) });
-      return r?.ids?.length || 0;
+      return (r?.ids?.length || 0) + luzes;
     } catch (e) {
       console.warn("Ligeia RPG | não foi possível dissipar as áreas mágicas:", e);
-      return 0;
+      return luzes;
     }
   }
   try {
     await cena.deleteEmbeddedDocuments("MeasuredTemplate", alvos.map((t) => t.id));
-    return alvos.length;
+    return alvos.length + luzes;
   } catch (e) {
     console.warn("Ligeia RPG | não foi possível dissipar as áreas mágicas:", e);
-    return 0;
+    return luzes;
   }
 }
 

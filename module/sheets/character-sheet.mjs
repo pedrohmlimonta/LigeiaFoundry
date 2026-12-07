@@ -975,7 +975,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (templateId) {
       try {
         const { acenderEArrumarArea } = await import("../helpers/vision.mjs");
-        await acenderEArrumarArea(this.document, action, templateId);
+        const { isMagicSource } = await import("../helpers/anti-magic.mjs");
+        await acenderEArrumarArea(this.document, action, templateId,
+          { magica: isMagicSource(item) });
       } catch (e) {
         console.warn("Ligeia | falha ao acender a luz da área:", e);
       }

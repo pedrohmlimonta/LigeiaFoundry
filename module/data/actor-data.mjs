@@ -122,6 +122,9 @@ function appliedEffectsField() {
       areaLights: new fields.SchemaField({
         sceneId: new fields.StringField({ blank: true, initial: "" }),
         ids: new fields.ArrayField(new fields.StringField(), { initial: [] }),
+        // Nasceu de uma magia? É o que a anti-magia procura para saber se
+        // pode desfazer esta luz.
+        magica: new fields.BooleanField({ initial: false }),
       }),
       // ENCANTAR: quando marcado, este efeito não vale para o personagem —
       // ele é gravado num ITEM escolhido e passa a valer nas ações dele.

@@ -429,8 +429,13 @@ já faz passar a valer **contra a magia**, na forma que ela já tem — área,
 
 Ao ser colocada, a zona:
 
-- **desfaz** as áreas mágicas dentro dela — e, com elas, a emanação e a luz
-  que seguravam;
+- **desfaz** as áreas mágicas dentro dela — e, com elas, a emanação que
+  seguravam;
+- **apaga** a luz e a escuridão **conjuradas** que estiverem ali, mesmo as
+  que já não dependem de área nenhuma. O caminho é pelo vínculo: o efeito que
+  segura a luz sai da ficha de quem a acendeu, e a luz se apaga em seguida —
+  o mesmo caminho de quando o prazo vence. Luz que não veio de magia fica
+  onde está;
 - **impede** magia ali enquanto durar: nenhuma magia é conjurada de dentro
   da zona nem sobre ela, e quem está lá dentro não é alcançado por magia.
 

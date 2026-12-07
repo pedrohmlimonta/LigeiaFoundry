@@ -1896,7 +1896,8 @@ async function pedirAlvoDaCadeia(actor, item, action) {
     // LUZ DE ÁREA: mesmo tratamento do caminho da ficha.
     if (proceed && templateId) {
       const { acenderEArrumarArea } = await import("./vision.mjs");
-      await acenderEArrumarArea(actor, action, templateId);
+      await acenderEArrumarArea(actor, action, templateId,
+        { magica: isMagicSource(item) });
     }
     return { proceed, actors: actors ?? null, templateId: templateId ?? null };
   }

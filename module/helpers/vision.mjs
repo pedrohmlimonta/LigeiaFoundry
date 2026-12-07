@@ -497,7 +497,7 @@ export async function syncAllVision() {
  * @param {string} templateId
  * @returns {Promise<{ids:string[], sceneId:string, fxId:string}|null>}
  */
-export async function acenderLuzDeArea(actor, action, templateId) {
+export async function acenderLuzDeArea(actor, action, templateId, { magica = false } = {}) {
   if (!templateId || !actor) return null;
   const cena = globalThis.canvas?.scene;
   const tpl = cena?.templates?.get?.(templateId);
@@ -524,7 +524,7 @@ export async function acenderLuzDeArea(actor, action, templateId) {
       lightDark: fx.fxLightDark,
       lightPriority: fx.fxLightPriority,
     }, actor);
-    return areaLightData(spec, centro.x, centro.y, fxId, actor.uuid);
+    return areaLightData(spec, centro.x, centro.y, fxId, actor.uuid, magica);
   }).filter((d) => d.config.bright > 0 || d.config.dim > 0);
   if (!dados.length) return null;
 
@@ -558,7 +558,7 @@ export async function acenderLuzDeArea(actor, action, templateId) {
     appliedAt: Date.now(),
     source: actor.name || "",
     duration: { rounds: String(dur.rounds), remaining: dur.rounds, mode: dur.mode, until: dur.until },
-    areaLights: { sceneId: cena.id, ids },
+    areaLights: { sceneId: cena.id, ids, magica: !!magica },
   };
   try {
     const lista = foundry.utils.deepClone(actor.system?.appliedEffects || []);
@@ -582,9 +582,9 @@ export async function acenderLuzDeArea(actor, action, templateId) {
  *
  * @returns {Promise<boolean>} se alguma luz foi acesa
  */
-export async function acenderEArrumarArea(actor, action, templateId) {
+export async function acenderEArrumarArea(actor, action, templateId, { magica = false } = {}) {
   if (!templateId) return false;
-  const acesa = await acenderLuzDeArea(actor, action, templateId);
+  const acesa = await acenderLuzDeArea(actor, action, templateId, { magica });
   if (!acesa) return false;
   // A luz vive presa ao efeito na ficha, não ao template. Sem mais nada a
   // fazer com quem estiver dentro, a mancha sai do mapa na hora: o que
@@ -634,7 +634,7 @@ export function centroDaArea(tpl) {
  * @param {string} fxId      o efeito que a segura
  * @param {string} ownerUuid a ficha onde esse efeito mora
  */
-export function areaLightData(spec, x, y, fxId, ownerUuid = "") {
+export function areaLightData(spec, x, y, fxId, ownerUuid = "", magica = false) {
   return {
     x, y,
     rotation: 0,
@@ -658,7 +658,7 @@ export function areaLightData(spec, x, y, fxId, ownerUuid = "") {
         intensity: spec?.intensity ?? 5,
       },
     },
-    flags: { [FLAG]: { areaLightFx: fxId, areaLightOwner: ownerUuid } },
+    flags: { [FLAG]: { areaLightFx: fxId, areaLightOwner: ownerUuid, areaLightMagica: !!magica } },
   };
 }
 
@@ -789,4 +789,63 @@ export function registerVisionHooks() {
   // ficha de quem a acendeu, e quem a apaga é o reconciliador de
   // appliedEffects (snapshotAreaLightLinks / syncAreaLightLinks, ligados em
   // ligeia.mjs). A mancha do template some do mapa e a tocha fica no chão.
+}
+
+/**
+ * Desfaz as luzes de área MÁGICAS que estão dentro de uma região.
+ *
+ * O caminho é pelo VÍNCULO, não pela luz: tira-se da ficha o efeito que a
+ * segura, e o reconciliador de appliedEffects apaga a luz em seguida — o
+ * mesmo caminho de quando o prazo vence ou alguém desliga o efeito na mão.
+ * Assim não sobra efeito órfão apontando para uma luz que já não existe.
+ *
+ * @param {(ponto:{x:number,y:number}) => boolean} dentro  a região, em forma
+ *        de pergunta: este ponto está nela?
+ * @returns {Promise<number>} quantas luzes foram desfeitas
+ */
+export async function dissiparLuzesMagicas(dentro) {
+  const cena = globalThis.canvas?.scene;
+  if (!cena || typeof dentro !== "function") return 0;
+
+  // Agrupa por vínculo: um efeito pode segurar mais de uma luz, e tirar o
+  // efeito uma vez leva todas.
+  const porVinculo = new Map();
+  const soltas = [];
+  for (const l of cena.lights || []) {
+    const f = l.getFlag?.(FLAG, "areaLightFx") ?? l.flags?.[FLAG]?.areaLightFx;
+    const magica = l.getFlag?.(FLAG, "areaLightMagica") ?? l.flags?.[FLAG]?.areaLightMagica;
+    if (!f || !magica) continue;
+    if (!dentro({ x: l.x, y: l.y })) continue;
+    const dono = l.getFlag?.(FLAG, "areaLightOwner") ?? l.flags?.[FLAG]?.areaLightOwner;
+    if (!dono) { soltas.push(l.id); continue; }
+    const chave = `${dono}|${f}`;
+    if (!porVinculo.has(chave)) porVinculo.set(chave, { dono, fxId: f, ids: [] });
+    porVinculo.get(chave).ids.push(l.id);
+  }
+  if (!porVinculo.size && !soltas.length) return 0;
+
+  let desfeitas = 0;
+  for (const { dono, fxId, ids } of porVinculo.values()) {
+    const ator = await fromUuid(dono).catch(() => null);
+    if (!ator) { await apagarLuzes(cena, ids); desfeitas += ids.length; continue; }
+    const lista = (ator.system?.appliedEffects || []).filter((ae) => ae.fxId !== fxId);
+    try {
+      if (ator.isOwner) await ator.update({ "system.appliedEffects": lista });
+      else {
+        const { updateActorAsGM } = await import("./gm-proxy.mjs");
+        await updateActorAsGM(ator, { "system.appliedEffects": lista });
+      }
+      desfeitas += ids.length;
+    } catch (e) {
+      // Sem conseguir mexer na ficha, ao menos a luz se apaga.
+      await apagarLuzes(cena, ids);
+      desfeitas += ids.length;
+    }
+  }
+  // Luz sem dono conhecido (ficha apagada, por exemplo): some direto.
+  if (soltas.length) {
+    await apagarLuzes(cena, soltas);
+    desfeitas += soltas.length;
+  }
+  return desfeitas;
 }
