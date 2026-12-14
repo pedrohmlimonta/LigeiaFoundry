@@ -601,10 +601,12 @@ export function registerActionHooks() {
     }
   });
 
-  // DESLOCAMENTO: guarda de onde o token saiu — e BARRA o que não dá para
-  // pagar. Sem ação de movimento nem padrão, o personagem fica onde está;
-  // com só uma delas, anda uma faixa e para. A trava respeita a opção
-  // "Barrar ação sem a ação disponível": desligada, só avisa.
+  // DESLOCAMENTO: guarda de onde o token saiu e AVISA quando passa do que
+  // dá para pagar — mas não barra. Andar pelo mapa é também arrumar a cena,
+  // conferir distância, reposicionar depois de um empurrão; travar o boneco
+  // atrapalhava mais do que ajudava. O rastro colorido continua dizendo, a
+  // cada passo, quanto já foi gasto (helpers/token-ruler.mjs), e a cobrança
+  // na chegada continua igual: o que mudou é que ninguém fica preso.
   Hooks.on("preUpdateToken", (tokenDoc, changed, options) => {
     if (!actionEconomyOn()) return;
     if (!("x" in changed) && !("y" in changed)) return;
@@ -638,10 +640,8 @@ export function registerActionHooks() {
     const motivo = !orcamento.canMove
       ? "não tem mais ação para se deslocar"
       : `só pode andar mais ${Math.floor(sobra)}m neste turno`;
-    if (actionEconomyStrict()) {
-      ui.notifications?.warn(`${actor.name} ${motivo}.`);
-      return false; // o token fica onde está
-    }
+    // Só o aviso. A opção "Barrar ação sem a ação disponível" continua
+    // valendo para AÇÕES; o deslocamento ficou de fora dela de propósito.
     ui.notifications?.warn(`${actor.name} ${motivo} — passou mesmo assim.`);
     return undefined;
   });

@@ -128,6 +128,15 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   explicação. Vale também para o movimento das ações: um empurrão ou uma
   telecinese param nela, e o cartão diz que pararam. Porta mágica **aberta**
   é passagem; fechada, não.
+- **O deslocamento não é barrado.** Passar do que a economia permite rende um
+  aviso e a cobrança na chegada, nunca um boneco preso no lugar: andar pelo
+  mapa é também conferir distância, reposicionar depois de um empurrão,
+  arrumar a cena. O **rastro colorido** continua dizendo, a cada passo,
+  quanto já foi gasto — verde dentro da primeira faixa, amarelo na segunda,
+  vermelho além do que dá para pagar. A opção *"Barrar ação sem a ação
+  disponível"* continua valendo para **ações**; o deslocamento ficou de fora
+  dela de propósito. Paredes e barreiras mágicas são outra coisa e seguem
+  barrando.
 - **Só o arrastar do boneco é governado por isso.** O que uma AÇÃO move —
   teleporte, empurrão, puxão, deslocamento lateral, telecinese, arremesso,
   uma conjuração que reposiciona — não é barrado nem desconta deslocamento,

@@ -354,6 +354,77 @@ export function aoAlcanceDaMao() {
 const MARCA = "ligeiaMarcaPegar";
 
 /**
+ * Os candidatos a receber um equipamento do chão: todo token da cena que
+ * não seja tralha. O que está ao lado vem primeiro, e marcado como tal.
+ */
+export function candidatosParaReceber(alvoToken) {
+  const vistos = new Set();
+  const out = [];
+  for (const t of globalThis.canvas?.tokens?.placeables || []) {
+    const a = t.actor;
+    if (!a || isGroundItem(a) || vistos.has(a.id)) continue;
+    vistos.add(a.id);
+    out.push({
+      actor: a,
+      nome: t.document?.name || a.name,
+      perto: alvoToken ? tokensAdjacent(t, alvoToken) : false,
+    });
+  }
+  out.sort((x, y) => (y.perto ? 1 : 0) - (x.perto ? 1 : 0));
+  return out;
+}
+
+/**
+ * O CLIQUE NA MÃOZINHA, de ponta a ponta.
+ *
+ * Jogador: o equipamento vai para a ficha dele — a do token que ele tem ao
+ * lado da coisa no chão. Mestre: ele não está pegando, está entregando, e a
+ * caixa pergunta para quem dos tokens da cena vai.
+ *
+ * Qualquer tropeço vira aviso na tela. Um clique que não faz nada e não diz
+ * por quê é pior do que um que recusa.
+ */
+export async function cliqueDaMao(alvoToken) {
+  try {
+    const tokenDoc = alvoToken?.document || alvoToken;
+    if (!isGroundItem(tokenDoc?.actor)) {
+      ui.notifications?.warn("Isso não é um equipamento no chão.");
+      return;
+    }
+    const eq = equipmentOf(tokenDoc.actor);
+    if (!eq) {
+      ui.notifications?.warn("Não há equipamento nesta ficha para pegar.");
+      return;
+    }
+
+    let dono = null;
+    if (globalThis.game?.user?.isGM) {
+      const candidatos = candidatosParaReceber(alvoToken);
+      if (!candidatos.length) {
+        ui.notifications?.warn("Não há nenhum token na cena para receber.");
+        return;
+      }
+      const { escolherQuemRecebe } = await import("../apps/pickup-dialog.mjs");
+      dono = await escolherQuemRecebe(candidatos, eq.name);
+      if (!dono) return; // desistiu
+    } else {
+      dono = quemPega(alvoToken);
+      if (!dono) {
+        ui.notifications?.warn("Chegue ao lado com um token seu para pegar isto.");
+        return;
+      }
+    }
+
+    const r = await pegarEquipamento(dono, tokenDoc);
+    if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
+    else ui.notifications?.warn(`Não deu para pegar: ${r?.motivo || "motivo desconhecido"}.`);
+  } catch (e) {
+    console.error("Ligeia RPG | falha ao pegar o equipamento:", e);
+    ui.notifications?.error(`Falha ao pegar o equipamento: ${e?.message || e}`);
+  }
+}
+
+/**
  * Quem recebe o equipamento ao clicar na mãozinha.
  *
  * O token SELECIONADO tem a palavra final — é assim que o Mestre põe uma
@@ -384,10 +455,10 @@ export function quemPega(alvoToken) {
  * Mesmo assim ela é o caminho confortável, não o único: o botão do HUD do
  * token faz a mesma coisa e não depende do desenho dar certo.
  */
-function desenharMao(tokenObj, dono) {
+function desenharMao(tokenObj, mostrar) {
   try {
     const velho = tokenObj.children?.find?.((c) => c?.name === MARCA);
-    if (!dono) {
+    if (!mostrar) {
       if (velho) velho.destroy({ children: true });
       return;
     }
@@ -422,11 +493,9 @@ function desenharMao(tokenObj, dono) {
     botao.hitArea = new PIXI.Rectangle(0, 0, lado, lado);
     botao.eventMode = "static";
     botao.cursor = "pointer";
-    const pegar = async (ev) => {
+    const pegar = (ev) => {
       ev?.stopPropagation?.();
-      const r = await pegarEquipamento(dono, tokenObj.document);
-      if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
-      else if (r?.motivo) ui.notifications?.warn(r.motivo);
+      cliqueDaMao(tokenObj);
     };
     botao.on("pointerdown", pegar);
     botao.on("click", pegar);
@@ -441,9 +510,12 @@ function desenharMao(tokenObj, dono) {
 /** Reavalia a marca de todos os equipamentos da cena. */
 export function atualizarMaos() {
   const perto = new Map(aoAlcanceDaMao().map((p) => [p.token.id, p.dono]));
+  // O Mestre vê a mãozinha em tudo que está no chão: ele não precisa estar
+  // ao lado de nada para entregar uma coisa a alguém.
+  const mestre = !!globalThis.game?.user?.isGM;
   for (const t of globalThis.canvas?.tokens?.placeables || []) {
     if (!isGroundItem(t.actor)) continue;
-    desenharMao(t, perto.get(t.id) || null);
+    desenharMao(t, mestre || perto.has(t.id));
   }
 }
 
@@ -484,28 +556,17 @@ export function montarBotaoDeMao(hud, html) {
     botao.setAttribute("role", "button");
     botao.innerHTML = '<i class="fa-solid fa-hand"></i>';
 
-    const quem = quemPega(tokenObj);
-    botao.dataset.tooltip = quem
-      ? `Pegar: vai para a ficha de ${quem.name}`
-      : "Pegar — selecione quem vai receber, ou chegue ao lado com um token seu";
+    botao.dataset.tooltip = globalThis.game?.user?.isGM
+      ? "Entregar este equipamento a alguém da cena"
+      : "Pegar este equipamento (precisa estar ao lado)";
     botao.title = botao.dataset.tooltip;
 
     const pegar = async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       ev.stopImmediatePropagation();
-      const dono = quemPega(tokenObj);
-      if (!dono) {
-        ui.notifications?.warn("Selecione o token de quem vai receber, ou chegue ao lado com um token seu.");
-        return;
-      }
-      const r = await pegarEquipamento(dono, tokenObj.document);
-      if (r?.ok) {
-        ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
-        hud?.clear?.();
-      } else if (r?.motivo) {
-        ui.notifications?.warn(r.motivo);
-      }
+      hud?.clear?.();
+      await cliqueDaMao(tokenObj);
     };
     // Os dois: o HUD do Foundry responde a um ou a outro conforme a versão.
     botao.addEventListener("click", pegar);
@@ -558,7 +619,8 @@ export function registerGroundItemHooks() {
   });
   Hooks.on("refreshToken", (tk) => {
     if (!isGroundItem(tk?.actor)) return;
-    const perto = aoAlcanceDaMao().find((p) => p.token.id === tk.id);
-    desenharMao(tk, perto?.dono || null);
+    const pode = !!globalThis.game?.user?.isGM
+      || aoAlcanceDaMao().some((p) => p.token.id === tk.id);
+    desenharMao(tk, pode);
   });
 }

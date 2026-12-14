@@ -16,11 +16,14 @@
  *   · gastou a ação padrão → o amarelo some: ele anda a faixa verde e para;
  *   · gastou a de movimento → o verde some, e a primeira faixa vira amarela,
  *     porque quem paga agora é a ação padrão;
- *   · gastou as duas → não há faixa nenhuma, e o movimento é barrado;
+ *   · gastou as duas → não há faixa nenhuma;
  *   · com um efeito de corrida, a segunda faixa volta sem cobrar a padrão.
  *
  * O vermelho deixa de ser "além do dobro" e passa a ser "além do que dá para
- * pagar" — e esse movimento não acontece: preUpdateToken o recusa.
+ * pagar". O rastro AVISA; ele não impede. O personagem anda até onde a pessoa
+ * arrastar, e o que passou do orçamento sai no aviso e na cobrança — a trava
+ * do deslocamento foi retirada de propósito, por atrapalhar mais do que
+ * ajudar (ver o preUpdateToken em helpers/actions.mjs).
  *
  * Implementado estendendo `TokenRuler` (V13+) e sobrescrevendo os estilos do
  * segmento, do marcador de waypoint e do destaque do grid. Se a API não existir
