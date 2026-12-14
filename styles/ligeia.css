@@ -2442,11 +2442,18 @@ select.lig-xpsource:hover {
 .lig-volume input[type="range"] { flex: 1 1 auto; min-width: 90px; }
 .lig-volume output { min-width: 3.2em; text-align: right; opacity: .8; font-size: .85em; }
 
-/* O volume geral, última pílula dos atributos. */
-.lig-volume-pill .lig-sec-value {
-  display: flex;
-  align-items: center;
-  gap: .35rem;
+/* O volume geral, na página de atributos, abaixo das definições. */
+.lig-volume-section {
+  margin-top: .5rem;
+  padding: .5rem .7rem;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .15);
 }
-.lig-volume-pill input[type="range"] { width: 72px; }
-.lig-volume-pill output { font-size: .8em; opacity: .8; min-width: 3em; text-align: right; }
+.lig-volume-section .lig-volume { width: 100%; }
+.lig-volume-section .lig-volume-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+  letter-spacing: .02em;
+  opacity: .85;
+}

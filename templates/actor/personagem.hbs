@@ -479,13 +479,6 @@
       <span class="lig-sec-label">Deslocamento</span>
       <span class="lig-sec-value">{{system.secondary.deslocamento}} m</span>
     </div>
-    <div class="lig-sec-pill static lig-volume-pill" title="VOLUME GERAL das animações desta ficha. Multiplica o volume de cada ação: em zero, nenhuma animação toca som, por mais alto que esteja o volume dela.">
-      <span class="lig-sec-label">Volume</span>
-      <span class="lig-sec-value">
-        <input type="range" name="system.animVolume" value="{{system.animVolume}}" min="0" max="1" step="0.05"/>
-        <output>{{animVolumePct system.animVolume}}%</output>
-      </span>
-    </div>
   </section>
 
   {{!-- ===== Personalidade & Notas ===== --}}
@@ -742,6 +735,15 @@
       <button type="button" class="lig-mini-btn" data-action="itemCreate" data-type="organizacao">+ Organização</button>
     </div>
     {{/if}}
+  </section>
+
+  {{!-- Volume geral das animações desta ficha --}}
+  <section class="lig-volume-section">
+    <label class="lig-volume" title="VOLUME GERAL das animações desta ficha. Multiplica o volume de cada ação: em zero, nenhuma animação toca som, por mais alto que esteja o volume dela.">
+      <span class="lig-volume-label">Volume das animações</span>
+      <input type="range" name="system.animVolume" value="{{system.animVolume}}" min="0" max="1" step="0.05"/>
+      <output>{{animVolumePct system.animVolume}}%</output>
+    </label>
   </section>
 
   {{#if isGM}}

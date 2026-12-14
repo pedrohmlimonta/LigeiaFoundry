@@ -293,8 +293,8 @@ Dois controles, um dentro do outro:
 
 - **na ação**, ao lado da escala da animação, uma barra que diz quão alto
   *aquela* animação toca;
-- **na ficha**, última pílula dos atributos, o **volume geral** daquele
-  personagem.
+- **na ficha**, na página de atributos logo abaixo de *Definições & Acesso a
+  Listas*, o **volume geral** daquele personagem.
 
 Os dois se multiplicam, então **o geral manda**: em zero, nenhuma animação da
 ficha toca som, por mais alto que esteja o volume da ação. Ambos aparecem em
