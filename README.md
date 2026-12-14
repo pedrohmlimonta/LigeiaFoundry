@@ -192,7 +192,7 @@ Enquanto o efeito estiver na ficha, o personagem pode usar esses itens.
 Quando o efeito sair — pelo ✕, pela duração acabando, por uma dissipação —,
 eles saem junto.
 
-**A duração é a do efeito** — a mesma lista de sempre (rodadas, cena, horas,
+**A duração é a do efeito** — a mesma lista de sempre (rodadas, turnos, cena, horas,
 dias, semanas, meses, anos, permanente), configurada uma vez só, no efeito.
 Cada item tem apenas uma marca à parte: **permanente**, para ficar na ficha
 mesmo depois que o efeito passar.
@@ -287,6 +287,30 @@ Aliado e inimigo seguem a regra desta página: são relativos a quem rola. O
 cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
+
+### Duração em turnos
+Ao lado de *Em rodadas* há agora *Em turnos*, em toda lista de duração.
+A diferença é a unidade:
+
+- **rodada** é a volta inteira da iniciativa, e desce no começo do turno de
+  quem carrega o efeito;
+- **turno** é a vez de uma criatura, e desce **toda vez que alguém age** —
+  seja quem for. "3 turnos" acaba bem antes de "3 rodadas".
+
+Serve para o que precisa durar pouco: um escudo que aguenta até alguém agir,
+uma brecha que se fecha na vez do próximo.
+
+### Recuperar ações
+O efeito **Recuperação de recurso** ganhou, ao lado de PV, PM e Pontos
+Heroicos, as quatro ações: *ação padrão (devolver)*, *de movimento*,
+*simples* e *reação*. Ele **devolve o que já saiu** no turno, para ser usado
+de novo — o valor diz quantas. Devolver numa ficha que não é sua passa pelo
+Mestre, como todo o resto.
+
+Isso é diferente de **Ações por rodada**, o tipo que já existia: aquele sobe
+o **teto** da rodada (mais de uma ação padrão por rodada enquanto o efeito
+durar, ou até um turno inteiro a mais), enquanto este mexe no que foi gasto.
+Um dá uma ação nova; o outro perdoa a que você usou.
 
 ### Volume das animações
 Dois controles, um dentro do outro:

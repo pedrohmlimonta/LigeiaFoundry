@@ -587,7 +587,7 @@ export function actionEntryField() {
         // Duração: rodadas, até o fim da cena, um tempo do relógio do
         // mundo (hora, dia, semana, mês, ano) ou permanente.
         // Ver helpers/effects.mjs — DURATION_MODES.
-        durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+        durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
         // A QUANTIDADE da duração: "3" com o modo "dia" são três dias.
         // Cena e permanente ignoram este número.
         durationRounds: new fields.StringField({ blank: true, initial: "1" }),
@@ -835,7 +835,7 @@ export function actionEntryField() {
     ),
     // Duração da transformação: modo e quantidade (0 rodadas, cena ou
     // permanente = até ser desfeita à mão, apagando o efeito na ficha nova).
-    transformDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+    transformDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
     // ITENS CONCEDIDOS: habilidades, traços, equipamentos ou magias que esta
     // ação PÕE na ficha de quem ela atinge. Arrastados para a ação, como as
     // criaturas da conjuração e as formas da transformação.
@@ -855,7 +855,7 @@ export function actionEntryField() {
         // dele para contá-la. "permanent" é para ficar.
         durationMode: new fields.StringField({
           initial: "effect",
-          choices: ["effect", "rounds", "scene", "hour", "day", "week", "month", "year", "permanent"],
+          choices: ["effect", "rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"],
         }),
         durationRounds: new fields.StringField({ blank: true, initial: "0" }),
         // LEGADO: antes a escolha era só "fica" ou "sai com o efeito". Vira
@@ -902,7 +902,7 @@ export function actionEntryField() {
         // mapa, conforme onde tenha nascido.
         durationMode: new fields.StringField({
           initial: "scene",
-          choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"],
+          choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"],
         }),
         rounds: new fields.StringField({ blank: true, initial: "0" }),
         enabled: new fields.BooleanField({ initial: true }),
@@ -929,7 +929,7 @@ export function actionEntryField() {
         }),
         // Quanto a criatura dura: o modo e a quantidade. 0 rodadas (ou o
         // modo permanente) = fica até ser dispensada.
-        durationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+        durationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
         rounds: new fields.StringField({ blank: true, initial: "0" }),
         // Entrega o controle do token a quem conjurou.
         giveControl: new fields.BooleanField({ initial: true }),
@@ -959,7 +959,7 @@ export function actionEntryField() {
     persistArea: new fields.BooleanField({ initial: false }),
     // Duração da emanação: o modo diz se conta em rodadas, no relógio do
     // mundo (hora, dia, semana, mês, ano), até o fim da cena ou nunca.
-    persistDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+    persistDurationMode: new fields.StringField({ initial: "rounds", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
     // A QUANTIDADE da duração (rodadas, dias…). 0 = até o fim da cena.
     persistRounds: new fields.StringField({ blank: true, initial: "1" }),
     // Se a área deve afetar também quem a criou ao iniciar o turno dentro dela.

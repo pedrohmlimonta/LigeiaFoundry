@@ -411,7 +411,13 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         case "rd": case "vuln": return dmgTargets;
         case "condition": return condTargets;
         case "size": return sizeTargets;
-        case "restore": return { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" };
+        case "restore": return {
+          hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos",
+          // Recuperar AÇÃO devolve o que já foi gasto no turno. Para GANHAR
+          // ação a mais por rodada, o tipo é "Ações por rodada".
+          standard: "Ação padrão (devolver)", movement: "Ação de movimento (devolver)",
+          simple: "Ação simples (devolver)", reaction: "Reação (devolver)",
+        };
         // Filtro de área forçado: enquanto o efeito durar, TODAS as áreas e
         // auras do dono passam a pegar só um lado.
         case "areaFilter": return { enemies: "Só inimigos", allies: "Só aliados" };

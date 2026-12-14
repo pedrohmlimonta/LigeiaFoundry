@@ -1233,6 +1233,19 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         // "restore": recuperação INSTANTÂNEA de recurso ao aplicar — sobe o
         // recurso na hora (como a cura faz) e NÃO gera efeito duradouro.
         if (ae.fxType === "restore") {
+          // RECUPERAR AÇÃO: devolve o que já saiu neste turno, para ser
+          // usado de novo. É diferente de GANHAR ação (o tipo "action", que
+          // sobe o teto da rodada): aqui o teto fica igual e o gasto é que
+          // desce.
+          const acoes = { standard: "ação padrão", movement: "ação de movimento",
+                          simple: "ação simples", reaction: "reação" };
+          if (acoes[ae.fxTarget]) {
+            const quantas = Math.max(1, Math.round(resolveEffectValue(ae.fxValue, caster) || 1));
+            const { refundActions } = await import("./actions.mjs");
+            await refundActions(tActor, Array.from({ length: quantas }, () => ae.fxTarget));
+            names.push(`${ae.label || "Recuperação"} (+${quantas} ${acoes[ae.fxTarget]}${quantas > 1 ? "s" : ""})`);
+            continue;
+          }
           const rRes = ["hp", "mp", "heroic"].includes(ae.fxTarget) ? ae.fxTarget : "mp";
           const rApplied = await applyHealingToActor(tActor, resolveEffectValue(ae.fxValue, caster), rRes);
           const rShort = { hp: "PV", mp: "PM", heroic: "PH" }[rRes];

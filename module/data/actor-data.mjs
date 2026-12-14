@@ -67,7 +67,7 @@ function appliedEffectsField() {
         // semana, mês, ano) ou permanente. Ver helpers/effects.mjs.
         // O padrão é "rounds" por causa das fichas antigas: elas guardam só
         // o número, e é como rodadas que ele sempre foi lido.
-        mode: new fields.StringField({ initial: "rounds", choices: ["rounds", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+        mode: new fields.StringField({ initial: "rounds", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
         // Para as durações de TEMPO: o instante do relógio do mundo
         // (game.time.worldTime, em segundos) em que o efeito acaba.
         until: new fields.NumberField({ required: false, nullable: true, initial: null }),

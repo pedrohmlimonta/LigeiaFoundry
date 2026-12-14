@@ -1310,6 +1310,10 @@ export const REMOVE_FX_MODES = {
  */
 export const DURATION_MODES = {
   rounds: "Em rodadas",
+  // Turno é a vez de UMA criatura; rodada é a volta inteira da iniciativa.
+  // "3 turnos" acaba depois de três vezes alguém agir, seja quem for —
+  // bem mais curto que "3 rodadas", que espera três voltas completas.
+  turns: "Em turnos",
   scene: "Até o fim da cena",
   hour: "Horas",
   day: "Dias",
@@ -1349,7 +1353,7 @@ export function worldNow() {
 export function durationFrom(mode, quantidade = 1, agora = null) {
   const modo = mode && modo_valido(mode) ? mode : "scene";
   const qtd = Math.max(1, Math.round(Number(quantidade) || 0) || 1);
-  if (modo === "rounds") return { mode: "rounds", rounds: qtd, until: null };
+  if (modo === "rounds" || modo === "turns") return { mode: modo, rounds: qtd, until: null };
   if (isTimedDuration(modo)) {
     const base = agora === null ? worldNow() : Number(agora) || 0;
     return { mode: modo, rounds: 0, until: base + DURATION_SECONDS[modo] * qtd };

@@ -170,6 +170,47 @@ export async function processTickDamageAtTurnStart(actor) {
  * condições que eles marcavam). Efeitos com rounds = 0 duram até o fim da
  * cena e não são tocados.
  */
+/**
+ * Desconta UM TURNO dos efeitos que duram turnos.
+ *
+ * Diferente da contagem por rodada, esta vale para TODO MUNDO que está no
+ * combate, a cada vez que a iniciativa anda — turno é a vez de uma criatura,
+ * e ela passa para todos quando qualquer um age.
+ *
+ * @param {Combat} combat
+ * @returns {Promise<string[]>} o que acabou, com o nome de quem o carregava
+ */
+export async function processTurnsForCombat(combat) {
+  const fora = [];
+  for (const c of combat?.combatants ?? []) {
+    const actor = c?.actor;
+    if (!actor?.isOwner) continue;
+    const arr = foundry.utils.deepClone(actor.system?.appliedEffects || []);
+    if (!arr.length) continue;
+
+    const expirados = [];
+    const restantes = [];
+    for (const ae of arr) {
+      if ((ae?.duration?.mode || "rounds") !== "turns") { restantes.push(ae); continue; }
+      const turnos = resolveEffectValue(ae?.duration?.rounds, actor);
+      if (turnos <= 0) { restantes.push(ae); continue; }
+      const atual = (ae.duration.remaining > 0) ? ae.duration.remaining : turnos;
+      const remaining = Math.max(0, atual - 1);
+      ae.duration.remaining = remaining;
+      if (remaining <= 0) expirados.push(ae);
+      else restantes.push(ae);
+    }
+    if (!arr.some((ae) => (ae?.duration?.mode || "rounds") === "turns")) continue;
+    try {
+      await actor.update({ "system.appliedEffects": restantes });
+      for (const ae of expirados) fora.push(`${ae.label || "Efeito"} (${actor.name})`);
+    } catch (e) {
+      console.warn("Ligeia | falha ao descontar turnos:", e);
+    }
+  }
+  return fora;
+}
+
 export async function processDurationAtTurnStart(actor) {
   if (!actor?.isOwner) return;
   const arr = foundry.utils.deepClone(actor.system?.appliedEffects || []);
@@ -345,6 +386,16 @@ export function registerTurnEffectHooks() {
       Object.prototype.hasOwnProperty.call(changed, "turn") ||
       Object.prototype.hasOwnProperty.call(changed, "round");
     if (!turnChanged) return;
+    // TURNOS: contam para todo mundo do combate, porque a vez de qualquer
+    // um é um turno que passou. Vem antes do resto, para que um efeito de
+    // "1 turno" não chegue a agir de novo.
+    const turnosFim = await processTurnsForCombat(combat);
+    if (turnosFim.length) {
+      await ChatMessage.create({
+        content: `<div class="ligeia-roll-flavor">Passou o turno: <strong>${turnosFim.join(", ")}</strong></div>`,
+      });
+    }
+
     const actor = combat.combatant?.actor;
     if (!actor) return;
     // Ordem do início do turno: os efeitos agem (dano/cura contínuos), o

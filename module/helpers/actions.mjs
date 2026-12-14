@@ -306,14 +306,25 @@ export async function spendActions(actor, tipos, { motivo = "", force = false, q
 /** Devolve ações ao estoque (desfaz um gasto; nunca fica negativo). */
 export async function refundActions(actor, tipos) {
   const lista = (Array.isArray(tipos) ? tipos : [tipos]).filter((t) => COUNTED_ACTIONS.includes(t));
-  if (!lista.length || !actor?.isOwner) return;
+  if (!lista.length || !actor) return;
   const pool = actionPoolFor(actor);
   const update = {};
   for (const t of lista) {
     const atual = update[`system.actions.${t}`] ?? pool[t].spent;
     update[`system.actions.${t}`] = Math.max(0, atual - 1);
   }
-  await actor.update(update);
+  // Devolver ação a OUTRO personagem é coisa comum — um efeito que concede
+  // uma ação extra a um aliado. Quem não é dono da ficha pede ao Mestre.
+  if (actor.isOwner) {
+    await actor.update(update);
+    return;
+  }
+  try {
+    const { updateActorAsGM } = await import("./gm-proxy.mjs");
+    await updateActorAsGM(actor, update);
+  } catch (e) {
+    console.warn("Ligeia | não foi possível devolver a ação:", e);
+  }
 }
 
 /**
