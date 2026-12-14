@@ -342,6 +342,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           if (arr[i].itemSummonCount === undefined) arr[i].itemSummonCount = cur.itemSummonCount || "1";
           if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
           if (arr[i].defenseVs === undefined) arr[i].defenseVs = cur.defenseVs || "any";
+          if (arr[i].animVolume === undefined) arr[i].animVolume = cur.animVolume ?? 0.8;
           // O gatilho só é desenhado com a caixa marcada: trocar de aba e
           // voltar não pode perder o que estava configurado nele.
           if (arr[i].rollTrigger === undefined) arr[i].rollTrigger = cur.rollTrigger || {};

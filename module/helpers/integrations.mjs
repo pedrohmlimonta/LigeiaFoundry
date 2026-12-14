@@ -47,6 +47,30 @@ export function openSequencerDatabase() {
  *   animação configurada ou o Sequencer não está disponível (para permitir
  *   fallback para a animação geral do item via Automated Animations).
  */
+/**
+ * O volume com que a animação de uma ação deve tocar.
+ *
+ * Dois controles, um dentro do outro: o da ação diz quão alto ELA é, e o
+ * geral da ficha diz quão alto o personagem inteiro é. Multiplicam-se, então
+ * o geral manda — em zero, nada toca, por mais alto que esteja o da ação.
+ *
+ * @param {Actor} actor
+ * @param {object} action
+ * @returns {number} de 0 a 1
+ */
+export function volumeDaAnimacao(actor, action) {
+  const corta = (v, padrao) => {
+    // Ausência não é silêncio: campo vazio, nulo ou nunca gravado cai no
+    // padrão. Zero só vem de alguém ter posto zero.
+    if (v === null || v === undefined || v === "") return padrao;
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : padrao;
+  };
+  const daAcao = corta(action?.animVolume, 0.8);
+  const geral = corta(actor?.system?.animVolume, 1);
+  return corta(daAcao * geral, 0);
+}
+
 export function playSequencerAnimation({ actor, action, targetActors = [], attach = false } = {}) {
   try {
     if (!action) return false;
@@ -67,10 +91,20 @@ export function playSequencerAnimation({ actor, action, targetActors = [], attac
 
     const placement = action.animPlacement || "target";
     const scale = resolveEffectValue(action.animScale, actor) || 1;
+    // VOLUME: o da ação multiplicado pelo GERAL de quem conjura. O geral
+    // manda — em zero, nada toca, por mais alto que esteja o da ação.
+    const volume = volumeDaAnimacao(actor, action);
     // Prende o efeito ao token (acompanha o movimento) quando pedido pela ação
     // ou quando a ação move tokens.
     const doAttach = !!attach || !!action.animAttach;
     const seq = new globalThis.Sequence();
+
+    /** Põe o volume no efeito, se esta versão do Sequencer souber. */
+    const comVolume = (fx) => {
+      try { if (typeof fx.volume === "function") return fx.volume(volume); }
+      catch (e) { /* versão sem volume: segue sem mexer no som */ }
+      return fx;
+    };
 
     /** Ancora o efeito num token: preso (segue) ou fixo na posição atual. */
     const anchor = (fx, token) => {
@@ -83,21 +117,21 @@ export function playSequencerAnimation({ actor, action, targetActors = [], attac
 
     if (placement === "cast" || targets.length === 0) {
       // No conjurador (ou sem alvos, toca na origem).
-      anchor(seq.effect().file(file), sourceToken).scale(scale);
+      comVolume(anchor(seq.effect().file(file), sourceToken).scale(scale));
     } else if (placement === "ranged") {
       // Projétil do conjurador até cada alvo. Preso, as duas pontas seguem.
       for (const t of targets) {
         const fx = anchor(seq.effect().file(file), sourceToken);
         try {
-          fx.stretchTo(t, doAttach ? { attachTo: true } : {}).scale(scale);
+          comVolume(fx.stretchTo(t, doAttach ? { attachTo: true } : {}).scale(scale));
         } catch (e) {
-          fx.stretchTo(t).scale(scale);
+          comVolume(fx.stretchTo(t).scale(scale));
         }
       }
     } else {
       // "target": toca sobre cada alvo.
       for (const t of targets) {
-        anchor(seq.effect().file(file), t).scale(scale);
+        comVolume(anchor(seq.effect().file(file), t).scale(scale));
       }
     }
     seq.play();

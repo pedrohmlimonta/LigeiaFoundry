@@ -492,6 +492,12 @@ Hooks.once("init", function () {
   });
 
   // ---- Helpers Handlebars ----
+  // O volume é guardado de 0 a 1 e mostrado em porcentagem: ninguém pensa
+  // em "0,65 de volume".
+  Handlebars.registerHelper("animVolumePct", (v) => {
+    const n = Number(v);
+    return Math.round((Number.isFinite(n) ? n : 0) * 100);
+  });
   Handlebars.registerHelper("eq", (a, b) => a === b);
   Handlebars.registerHelper("ne", (a, b) => a !== b);
   Handlebars.registerHelper("lt", (a, b) => a < b);

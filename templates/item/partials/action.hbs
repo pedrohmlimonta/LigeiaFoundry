@@ -1183,6 +1183,10 @@
           <label>Escala
             <input type="text" value="{{act.animScale}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.animScale"/>
           </label>
+          <label class="lig-volume" title="Volume do som desta animação. É multiplicado pelo volume geral da ficha de quem a usa — em zero no geral, nada toca, por mais alto que esteja aqui.">Volume
+            <input type="range" name="system.actions.{{i}}.animVolume" value="{{act.animVolume}}" min="0" max="1" step="0.05"/>
+            <output>{{animVolumePct act.animVolume}}%</output>
+          </label>
           <label class="lig-inline-check">
             <input type="checkbox" name="system.actions.{{i}}.animEnabled" {{checked act.animEnabled}}/>
             Ativa

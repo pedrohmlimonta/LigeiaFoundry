@@ -2432,3 +2432,21 @@ select.lig-xpsource:hover {
    só o realce ao passar o mouse. */
 .lig-pick-up { cursor: pointer; }
 .lig-pick-up:hover { color: #e8c76a; }
+
+/* ===================================================================== */
+/*  Volume das animações                                                 */
+/* ===================================================================== */
+
+/* A barra do volume de uma ação, no editor. */
+.lig-volume { display: flex; align-items: center; gap: .4rem; }
+.lig-volume input[type="range"] { flex: 1 1 auto; min-width: 90px; }
+.lig-volume output { min-width: 3.2em; text-align: right; opacity: .8; font-size: .85em; }
+
+/* O volume geral, última pílula dos atributos. */
+.lig-volume-pill .lig-sec-value {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+.lig-volume-pill input[type="range"] { width: 72px; }
+.lig-volume-pill output { font-size: .8em; opacity: .8; min-width: 3em; text-align: right; }

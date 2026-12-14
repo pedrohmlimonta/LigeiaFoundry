@@ -770,6 +770,10 @@ export function actionEntryField() {
     // Prende o efeito ao token (acompanha o movimento). Ações que MOVEM
     // tokens já prendem automaticamente; isto força também nas demais.
     animAttach: new fields.BooleanField({ initial: false }),
+    // VOLUME da animação, de 0 a 1. É multiplicado pelo volume geral da
+    // ficha de quem usa a ação (ver helpers/integrations.mjs): o geral manda,
+    // e em zero não sai som nenhum, seja qual for o valor daqui.
+    animVolume: new fields.NumberField({ initial: 0.8, min: 0, max: 1 }),
     // Custo da ação ao ser executada (descontado do personagem). 0 = grátis.
     costMp: new fields.StringField({ blank: true, initial: "0" }),
     costHp: new fields.StringField({ blank: true, initial: "0" }),

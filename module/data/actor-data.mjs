@@ -346,6 +346,10 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
       // Bônus manuais do GM aplicados a secundários
       secondaryBonus: new fields.SchemaField({
         deslocamento: new fields.NumberField({ initial: 0, integer: true }),
+        // VOLUME GERAL das animações desta ficha, de 0 a 1. Multiplica o
+        // volume de cada ação: em zero, nenhuma animação toca som
+        // (ver helpers/integrations.mjs).
+        animVolume: new fields.NumberField({ initial: 1, min: 0, max: 1 }),
         moveBonusRace: new fields.NumberField({ initial: 0, integer: true }),
       }),
 
@@ -683,6 +687,10 @@ export class NpcData extends PersonagemData {
       // Bônus manuais do GM aplicados a secundários
       secondaryBonus: new fields.SchemaField({
         deslocamento: new fields.NumberField({ initial: 0, integer: true }),
+        // VOLUME GERAL das animações desta ficha, de 0 a 1. Multiplica o
+        // volume de cada ação: em zero, nenhuma animação toca som
+        // (ver helpers/integrations.mjs).
+        animVolume: new fields.NumberField({ initial: 1, min: 0, max: 1 }),
         moveBonusRace: new fields.NumberField({ initial: 0, integer: true }),
       }),
 

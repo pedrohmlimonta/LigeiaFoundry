@@ -288,6 +288,23 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
+### Volume das animações
+Dois controles, um dentro do outro:
+
+- **na ação**, ao lado da escala da animação, uma barra que diz quão alto
+  *aquela* animação toca;
+- **na ficha**, última pílula dos atributos, o **volume geral** daquele
+  personagem.
+
+Os dois se multiplicam, então **o geral manda**: em zero, nenhuma animação da
+ficha toca som, por mais alto que esteja o volume da ação. Ambos aparecem em
+porcentagem, embora sejam guardados de 0 a 1.
+
+Ausência não é silêncio: uma ação sem volume gravado toca a 80%, e uma ficha
+sem volume gravado vale cheia — só fica mudo quem foi posto em zero. Se a
+versão do Sequencer instalada não souber receber volume, a animação toca como
+antes, sem quebrar.
+
 ### Gatilho por rolagem
 Uma ação pode ficar **à espreita de um resultado**: a caixa *"Disparar por
 resultado de rolagem"* faz ela acontecer sozinha quando uma rolagem sai de um
