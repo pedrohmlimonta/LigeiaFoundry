@@ -1099,6 +1099,24 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
 
   _onRender(context, options) {
     super._onRender?.(context, options);
+    // A PORCENTAGEM ACOMPANHA A BARRA. O número é desenhado uma vez pelo
+    // Handlebars e congelaria ali; quem o mantém em dia enquanto se arrasta
+    // é este ouvinte. O valor só é gravado ao soltar, como qualquer campo.
+    try {
+      const raiz = this.element;
+      for (const barra of raiz?.querySelectorAll?.('input[type="range"]') || []) {
+        const saida = barra.parentElement?.querySelector?.("output");
+        if (!saida) continue;
+        const pinta = () => {
+          const n = Number(barra.value);
+          saida.textContent = `${Math.round((Number.isFinite(n) ? n : 0) * 100)}%`;
+        };
+        barra.addEventListener("input", pinta);
+        pinta();
+      }
+    } catch (e) {
+      console.warn("Ligeia | não foi possível ligar a porcentagem às barras:", e);
+    }
     const root = this.element;
     if (!root) return;
 

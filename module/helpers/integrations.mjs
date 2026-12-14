@@ -58,6 +58,13 @@ export function openSequencerDatabase() {
  * @param {object} action
  * @returns {number} de 0 a 1
  */
+export function volumeGeral(actor) {
+  const v = actor?.system?.animVolume;
+  if (v === null || v === undefined || v === "") return 1;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1;
+}
+
 export function volumeDaAnimacao(actor, action) {
   const corta = (v, padrao) => {
     // Ausência não é silêncio: campo vazio, nulo ou nunca gravado cai no
@@ -67,8 +74,7 @@ export function volumeDaAnimacao(actor, action) {
     return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : padrao;
   };
   const daAcao = corta(action?.animVolume, 0.8);
-  const geral = corta(actor?.system?.animVolume, 1);
-  return corta(daAcao * geral, 0);
+  return corta(daAcao * volumeGeral(actor), 0);
 }
 
 export function playSequencerAnimation({ actor, action, targetActors = [], attach = false } = {}) {
@@ -156,7 +162,7 @@ export function persistentFxName(chave) {
  * (usado por efeitos ativos e habilidades ligadas).
  * @returns {boolean} true se começou a tocar
  */
-export function playPersistentFx({ actor, file, scale = 1, name, persistir = true } = {}) {
+export function playPersistentFx({ actor, file, scale = 1, name, persistir = true, action = null } = {}) {
   try {
     const caminho = (file || "").trim();
     if (!caminho || !name) return false;
@@ -167,6 +173,13 @@ export function playPersistentFx({ actor, file, scale = 1, name, persistir = tru
     endPersistentFx(name);
     const seq = new globalThis.Sequence();
     const fx = seq.effect().file(caminho).scale(Number(scale) || 1);
+    // VOLUME: esta é a animação puxada do ITEM, então não há volume de ação
+    // para multiplicar — vale o geral da ficha, e em zero ela fica muda como
+    // qualquer outra. Com uma ação em mãos, os dois se multiplicam.
+    try {
+      const vol = action ? volumeDaAnimacao(actor, action) : volumeGeral(actor);
+      if (typeof fx.volume === "function") fx.volume(vol);
+    } catch (e) { /* versão do Sequencer sem volume: segue sem mexer no som */ }
     try { fx.attachTo(token); } catch (e) { fx.atLocation(token); }
     // Sem permanência, toca uma vez e some — a caixinha "manter enquanto o
     // efeito durar" vale também para o caminho digitado.

@@ -346,10 +346,6 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
       // Bônus manuais do GM aplicados a secundários
       secondaryBonus: new fields.SchemaField({
         deslocamento: new fields.NumberField({ initial: 0, integer: true }),
-        // VOLUME GERAL das animações desta ficha, de 0 a 1. Multiplica o
-        // volume de cada ação: em zero, nenhuma animação toca som
-        // (ver helpers/integrations.mjs).
-        animVolume: new fields.NumberField({ initial: 1, min: 0, max: 1 }),
         moveBonusRace: new fields.NumberField({ initial: 0, integer: true }),
       }),
 
@@ -395,6 +391,10 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
 
       // Rolagem oculta por ficha
       rollHidden: new fields.BooleanField({ initial: false }),
+      // VOLUME GERAL das animações desta ficha, de 0 a 1. Multiplica o
+      // volume de cada ação e o das animações do item (Automated
+      // Animations): em zero, nada toca (ver helpers/integrations.mjs).
+      animVolume: new fields.NumberField({ initial: 1, min: 0, max: 1 }),
       // Não abrir a caixa de configuração antes das rolagens deste ator.
       skipRollDialog: new fields.BooleanField({ initial: false }),
     };
@@ -687,10 +687,6 @@ export class NpcData extends PersonagemData {
       // Bônus manuais do GM aplicados a secundários
       secondaryBonus: new fields.SchemaField({
         deslocamento: new fields.NumberField({ initial: 0, integer: true }),
-        // VOLUME GERAL das animações desta ficha, de 0 a 1. Multiplica o
-        // volume de cada ação: em zero, nenhuma animação toca som
-        // (ver helpers/integrations.mjs).
-        animVolume: new fields.NumberField({ initial: 1, min: 0, max: 1 }),
         moveBonusRace: new fields.NumberField({ initial: 0, integer: true }),
       }),
 
@@ -741,6 +737,10 @@ export class NpcData extends PersonagemData {
 
       // NPCs rolam ocultamente por padrão
       rollHidden: new fields.BooleanField({ initial: true }),
+      // VOLUME GERAL das animações desta ficha, de 0 a 1. Multiplica o
+      // volume de cada ação e o das animações do item (Automated
+      // Animations): em zero, nada toca (ver helpers/integrations.mjs).
+      animVolume: new fields.NumberField({ initial: 1, min: 0, max: 1 }),
       // Não abrir a caixa de configuração antes das rolagens deste ator.
       skipRollDialog: new fields.BooleanField({ initial: false }),
     };
