@@ -300,9 +300,19 @@ Os dois se multiplicam, então **o geral manda**: em zero, nenhuma animação da
 ficha toca som, por mais alto que esteja o volume da ação. Ambos aparecem em
 porcentagem, embora sejam guardados de 0 a 1.
 
-O geral vale também para a **animação puxada do item** — a que fica presa ao
-portador enquanto o efeito dura. Ela não tem volume próprio para multiplicar,
-então obedece ao geral direto: em zero, fica muda como as outras.
+O geral vale também para a **animação puxada do item** — inclusive o som
+configurado na janela do Automated Animations, aquela do *Sound → File /
+Volume*. Esse som não passa pelo nosso código: quem o toca é o próprio
+módulo, lendo a configuração na flag do item. Então o sistema entrega a ele
+uma **cópia** dessa configuração com os volumes já escalados — o item de
+verdade nunca é alterado. Em zero, além do número, a caixa de som é desligada
+e o arquivo sai da cópia, porque um volume 0 ainda faria o módulo carregar e
+disparar o áudio.
+
+A varredura procura o campo `volume` em qualquer canto da configuração, em
+vez de caminhos fixos: o módulo guarda som na animação principal, na
+secundária, na do alvo e em outros lugares, e esses caminhos mudam de versão
+para versão — o nome do campo, não.
 
 Ausência não é silêncio: uma ação sem volume gravado toca a 80%, e uma ficha
 sem volume gravado vale cheia — só fica mudo quem foi posto em zero. Se a

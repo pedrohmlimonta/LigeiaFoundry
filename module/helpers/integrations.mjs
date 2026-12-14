@@ -565,6 +565,67 @@ export async function playActionAnimation({ actor, item, action = null, targetAc
  * clone do item com essa config na flag `flags.autoanimations`. Sem isso, usa
  * a animação configurada no próprio item.
  */
+/**
+ * ESCALA OS VOLUMES DE SOM de uma configuração do Automated Animations.
+ *
+ * O som daquela janela não passa pelo nosso código: quem o toca é o próprio
+ * módulo, lendo a configuração que está na flag do item. Então é a flag que
+ * precisa chegar nele já com o volume certo.
+ *
+ * A varredura é cega de propósito — desce por todo o objeto e multiplica
+ * QUALQUER `volume` numérico que encontrar, em vez de procurar caminhos
+ * fixos como `primary.sound.volume`. O módulo guarda som na animação
+ * principal, na secundária, na do alvo e em outros cantos, e esses caminhos
+ * mudam de versão para versão; o nome do campo, não.
+ *
+ * Com fator zero não basta zerar o número: a caixa de som é DESLIGADA onde
+ * houver uma, porque um volume 0 ainda faz o módulo carregar e disparar o
+ * arquivo.
+ *
+ * @param {object} cfg    conteúdo de flags.autoanimations
+ * @param {number} fator  de 0 a 1
+ * @returns {object} uma cópia com os volumes escalados
+ */
+export function escalarVolumeAA(cfg, fator) {
+  const f = Math.max(0, Math.min(1, Number(fator)));
+  if (!cfg || typeof cfg !== "object") return cfg;
+  if (!Number.isFinite(f) || f === 1) return cfg;
+
+  const copia = JSON.parse(JSON.stringify(cfg));
+  const desce = (no) => {
+    if (!no || typeof no !== "object") return;
+    if (Array.isArray(no)) { no.forEach(desce); return; }
+    for (const [k, v] of Object.entries(no)) {
+      if (k === "volume" && typeof v === "number") {
+        no[k] = Math.max(0, Math.min(1, v * f));
+        continue;
+      }
+      desce(v);
+    }
+  };
+  desce(copia);
+  // Em volume zero não basta o número: a caixa "Sound" — que vive um nível
+  // acima do volume — é desligada e o arquivo some, porque um volume 0 ainda
+  // faria o módulo carregar e disparar o arquivo.
+  if (f === 0) {
+    const apaga = (no) => {
+      if (!no || typeof no !== "object") return;
+      if (Array.isArray(no)) { no.forEach(apaga); return; }
+      const temSom = no.sound && typeof no.sound === "object";
+      if (temSom) {
+        for (const nome of ["enable", "enabled", "activate"]) {
+          if (nome in no.sound) no.sound[nome] = false;
+        }
+        no.sound.volume = 0;
+        no.sound.file = "";
+      }
+      Object.values(no).forEach(apaga);
+    };
+    apaga(copia);
+  }
+  return copia;
+}
+
 export async function playAutomatedAnimation({ actor, item, action = null, targetActors = [], allowSelfTarget = false } = {}) {
   try {
     if (!isAutomatedAnimationsActive()) return;
@@ -585,6 +646,11 @@ export async function playAutomatedAnimation({ actor, item, action = null, targe
 
     // Decide qual "item" entregar ao módulo: o item real (animação geral) ou
     // um clone carregando a animação própria da ação.
+    //
+    // O VOLUME entra aqui. Abaixo de cheio, o item precisa ser clonado de
+    // qualquer jeito, porque é na flag dele que o módulo lê o som — e o item
+    // de verdade não pode ser alterado só para tocar uma animação.
+    const fatorVolume = action ? volumeDaAnimacao(actor, action) : volumeGeral(actor);
     let aaItem = item;
     const cfg = action?.aaConfig;
     const hasOwn =
@@ -595,17 +661,39 @@ export async function playAutomatedAnimation({ actor, item, action = null, targe
       // Um clone pode perder partes da configuração — como as animações
       // secundária e no alvo —, então só clonamos quando é imprescindível.
       const atual = item.flags?.autoanimations ?? null;
-      const mesma = JSON.stringify(cfg) === JSON.stringify(atual);
+      const mesma = JSON.stringify(cfg) === JSON.stringify(atual) && fatorVolume === 1;
       if (!mesma) {
         try {
           // Item temporário com a config EXATA que foi puxada (substitui a
           // flag inteira, em vez de mesclar com a atual do item).
           const dados = item.toObject();
-          dados.flags = { ...(dados.flags || {}), autoanimations: foundry.utils.deepClone(cfg) };
+          dados.flags = {
+            ...(dados.flags || {}),
+            autoanimations: escalarVolumeAA(foundry.utils.deepClone(cfg), fatorVolume),
+          };
           aaItem = new item.constructor(dados, { parent: item.parent });
         } catch (e) {
           console.warn("Ligeia | não foi possível montar a animação própria da ação; usando a do item:", e);
           aaItem = item;
+        }
+      }
+    }
+
+    // ANIMAÇÃO GERAL DO ITEM (a puxada na janela do módulo): o item real
+    // seria entregue como está, e o som sairia no volume dele. Abaixo de
+    // cheio, entregamos um clone com os volumes já escalados.
+    if (aaItem === item && fatorVolume !== 1) {
+      const atual = item.flags?.autoanimations;
+      if (atual && typeof atual === "object") {
+        try {
+          const dados = item.toObject();
+          dados.flags = {
+            ...(dados.flags || {}),
+            autoanimations: escalarVolumeAA(foundry.utils.deepClone(atual), fatorVolume),
+          };
+          aaItem = new item.constructor(dados, { parent: item.parent });
+        } catch (e) {
+          console.warn("Ligeia | não foi possível aplicar o volume à animação do item:", e);
         }
       }
     }
