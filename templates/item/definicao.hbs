@@ -31,12 +31,12 @@
     </label>
   </div>
   {{/if}}
-  {{#if (eq itemType "vocacao")}}
+  {{#if (or (eq itemType "vocacao") (eq itemType "carreira"))}}
   <div class="lig-item-row">
-    <label>Bônus de PV
+    <label title="Pontos de Vida que esta definição concede enquanto estiver na ficha. Vocação e carreira concedem do mesmo jeito e somam-se: quem tem as duas recebe os PV das duas. Aceita fórmula com @variáveis.">Bônus de PV
       <input type="text" name="system.hpBonus" value="{{system.hpBonus}}"/>
     </label>
-    <label>Bônus de PM
+    <label title="Pontos de Magia que esta definição concede enquanto estiver na ficha. Vocação e carreira concedem do mesmo jeito e somam-se: quem tem as duas recebe os PM das duas. Aceita fórmula com @variáveis.">Bônus de PM
       <input type="text" name="system.mpBonus" value="{{system.mpBonus}}"/>
     </label>
   </div>

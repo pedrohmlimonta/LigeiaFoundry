@@ -413,6 +413,14 @@ export class OrganizacaoData extends foundry.abstract.TypeDataModel {
 
 export class CarreiraData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return { ...definitionBaseFields() };
+    return {
+      ...definitionBaseFields(),
+      // Bônus de PV e PM concedidos pela carreira, do mesmo jeito que a
+      // vocação concede os dela: entram no máximo assim que a carreira está
+      // na ficha, somam-se aos da vocação e saem junto com a carreira.
+      // Aceitam fórmula com @variáveis, como os demais campos numéricos.
+      hpBonus: new fields.StringField({ blank: true, initial: "0" }),
+      mpBonus: new fields.StringField({ blank: true, initial: "0" }),
+    };
   }
 }

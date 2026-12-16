@@ -2084,7 +2084,7 @@ export class DefinicaoSheet extends LigeiaItemSheetBase {
   async _prepareContext(options) {
     const ctx = await super._prepareContext(options);
     ctx.enrichedDescription = await foundry.applications.ux.TextEditor.implementation.enrichHTML(ctx.system.description || "", { secrets: this.document.isOwner });
-    ctx.itemType = this.document.type; // raca | heranca | vocacao | organizacao
+    ctx.itemType = this.document.type; // raca | heranca | vocacao | organizacao | carreira
     return ctx;
   }
 

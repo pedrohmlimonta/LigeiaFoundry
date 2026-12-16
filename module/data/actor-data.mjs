@@ -11,17 +11,27 @@ import { migrateEffectTargets } from "./fields.mjs";
 const fields = foundry.data.fields;
 
 /**
- * Soma os bônus concedidos pelas definições (itens) embutidas no ator:
- *  - Vocação → hpBonus (PV) e mpBonus (PM)
- *  - Raça → moveBonus (deslocamento)
- * Considera apenas a primeira vocação/raça encontrada (o personagem só pode
- * ter uma de cada). Retorna { hp, mp, move }.
+ * Definições que concedem PV e PM ao entrar na ficha. São duas, e concedem
+ * do mesmo jeito: o que está em hpBonus/mpBonus entra no máximo enquanto a
+ * definição estiver na ficha e sai junto com ela.
  */
-function definitionBonuses(actor) {
+export const RESOURCE_DEFINITIONS = ["vocacao", "carreira"];
+
+/**
+ * Soma os bônus concedidos pelas definições (itens) embutidas no ator:
+ *  - Vocação e Carreira → hpBonus (PV) e mpBonus (PM)
+ *  - Raça → moveBonus (deslocamento)
+ * Vocação e carreira SOMAM entre si: quem tem as duas recebe os PV/PM das
+ * duas. Um personagem só pode ter uma de cada (ver UNIQUE_DEFINITION_TYPES
+ * em ligeia.mjs), mas NPCs não têm essa trava, então a conta percorre tudo
+ * o que estiver na ficha em vez de parar na primeira.
+ * Retorna { hp, mp, move }.
+ */
+export function definitionBonuses(actor) {
   const out = { hp: 0, mp: 0, move: 0 };
   if (!actor?.items) return out;
   for (const item of actor.items) {
-    if (item.type === "vocacao") {
+    if (RESOURCE_DEFINITIONS.includes(item.type)) {
       out.hp += resolveEffectValue(item.system?.hpBonus, actor);
       out.mp += resolveEffectValue(item.system?.mpBonus, actor);
     } else if (item.type === "raca") {
@@ -465,7 +475,8 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
       a[k].rollDice = m.rollDice || 0;
     }
 
-    // Bônus concedidos pelas definições embutidas (vocação: PV/PM; raça: deslocamento)
+    // Bônus concedidos pelas definições embutidas (vocação e carreira:
+    // PV/PM; raça: deslocamento)
     const defBonus = definitionBonuses(this.parent);
 
     // ---- CATEGORIA DE TAMANHO ----
@@ -555,15 +566,15 @@ export class PersonagemData extends foundry.abstract.TypeDataModel {
     }
 
     // ---- Máximos de recursos ----
-    // PV = Vigor + bônus da vocação + bônus manual + nível (+ efeito stat hp)
-    // PV = Vigor + DADOS DE MELHORIA de Vigor + bônus da vocação + tamanho
-    //      + bônus manual + nível (+ efeito stat hp).
+    // PV = Vigor + DADOS DE MELHORIA de Vigor + bônus da vocação e da
+    //      carreira + tamanho + bônus manual + nível (+ efeito stat hp).
     // totalDice = dados da ficha + dados de melhoria vindos de efeitos. Os
     // "dados na rolagem" (rollDice) ficam de fora de propósito: eles valem
     // só ao rolar e não alteram o atributo.
     const hpMax = a.vigor.total + (a.vigor.totalDice || 0) + defBonus.hp + this.size.hpMod + (this.resources.hp.bonus || 0) + lvl + (mods.stat.hp || 0);
-    // PM = Mente + DADOS DE MELHORIA de Mente + bônus da vocação + bônus
-    //      manual + nível (+ efeito stat mp). Ver a nota dos PV acima.
+    // PM = Mente + DADOS DE MELHORIA de Mente + bônus da vocação e da
+    //      carreira + bônus manual + nível (+ efeito stat mp). Ver a nota
+    //      dos PV acima.
     const mpMax = a.mente.total + (a.mente.totalDice || 0) + defBonus.mp + (this.resources.mp.bonus || 0) + lvl + (mods.stat.mp || 0);
     // PH = nível (+ efeito stat heroic)
     const heroicMax = lvl + (this.resources.heroic.bonus || 0) + (mods.stat.heroic || 0);

@@ -53,8 +53,9 @@ reinicie o Foundry.
 - **Equipamento** — categoria, peso, preço, notas; opção de **arma** que
   gera ataque derivado.
 - **Traço** — origem (racial/herança/…), descrição; opção de ataque.
-- **Definições**: **Raça, Herança, Vocação, Organização** — cada uma carrega
-  uma **lista de habilidades** concedidas.
+- **Definições**: **Raça, Herança, Vocação, Carreira, Organização** — cada uma
+  carrega uma **lista de habilidades** concedidas. Vocação e carreira também
+  concedem **PV e PM**.
 
 ### Sistema de efeitos (passivo / ativo)
 Cada Item pode conceder **efeitos mecânicos** quando ativo:
@@ -71,7 +72,7 @@ Cada Item pode conceder **efeitos mecânicos** quando ativo:
 - **Custos** de recurso (PM, PV, PV temporário, Heroico) por ativação/uso.
 
 ### Listas de acesso e custo de XP
-- Raça/Herança/Vocação/Organização concedem listas de habilidades.
+- Raça/Herança/Vocação/Carreira/Organização concedem listas de habilidades.
 - Habilidade **na lista** do personagem = custo de XP normal; **fora da
   lista** = custo **dobrado (×2)**.
 - Painel de XP (gasto × disponível) e etiqueta de custo por habilidade.
@@ -625,6 +626,22 @@ aviso dizendo quanto faltou — a bolsa nunca fica negativa, e um Mestre que
 esteja dando o item de presente não é barrado por isso. Apagar o equipamento
 da ficha **não** devolve o dinheiro (jogar fora não é vender); a bolsa é
 editável à mão para quando a mesa decidir o contrário.
+
+### PV e PM da vocação e da carreira
+A **vocação** sempre concedeu **Bônus de PV** e **Bônus de PM**; a **carreira**
+agora concede do mesmo jeito. Os dois campos estão na ficha dela, logo abaixo
+da descrição. O que está ali entra no máximo assim que a carreira entra na
+ficha e sai junto com ela — tirá-la devolve o máximo ao que era, e quem
+estiver acima do novo máximo é aparado na hora.
+
+As duas **somam**: uma vocação de +3 PV com uma carreira de +2 PV dá +5 PV,
+não o maior dos dois. Os campos aceitam **fórmula com @variáveis**, como os
+demais campos numéricos — `@nivel`, por exemplo, faz a carreira render mais
+conforme o personagem sobe — e um valor **negativo** é respeitado, para a
+carreira que cobra o seu preço em carne.
+
+Raça, herança e organização seguem sem esses campos: deslocamento é assunto
+da raça, e quem não concede PV/PM não mostra campo que não usa.
 
 ### Nível pelo XP de progresso
 O nível **não se digita**: ele sobe sozinho quando o XP de progresso cruza
