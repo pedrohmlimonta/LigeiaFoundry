@@ -261,6 +261,45 @@ function geoDeDados(dados) {
   };
 }
 
+/**
+ * O CENTRO de um token, pela posição do DOCUMENTO.
+ *
+ * Nunca pela do desenho. `tokenDoc.object` é o token na tela, e durante um
+ * movimento ele está ANIMANDO: por meio segundo ele continua lá atrás, no
+ * ponto de partida, enquanto o documento já está no destino desde o primeiro
+ * instante. Perguntar ao desenho é ver o token onde ele não está mais — e era
+ * assim que um alvo recém-entrado numa aura era considerado fora dela: o
+ * gatilho de entrada olhava o documento e disparava, e o empurrão, meio
+ * segundo depois, olhava o desenho e respondia "já estava fora".
+ *
+ * O centro também não é "o canto mais meia largura": num grid hexagonal, o
+ * centro de um token grande é o centroide do hexágono. Por isso a conta do
+ * próprio Foundry (`TokenDocument#getCenterPoint`, do V13) vem primeiro, e a
+ * conta à mão fica de reserva.
+ *
+ * @param {object} tokenLike  um TokenDocument ou o Token desenhado
+ * @returns {{x:number,y:number,elevation:number}|null}
+ */
+export function centroDeToken(tokenLike) {
+  const doc = tokenLike?.document ?? tokenLike;
+  if (!doc) return null;
+  const pos = { x: Number(doc.x) || 0, y: Number(doc.y) || 0 };
+  const elevation = Number(doc.elevation) || 0;
+  try {
+    const c = doc.getCenterPoint?.(pos);
+    if (Number.isFinite(c?.x) && Number.isFinite(c?.y)) {
+      return { x: c.x, y: c.y, elevation: Number.isFinite(c.elevation) ? c.elevation : elevation };
+    }
+  } catch (e) { /* cai na conta à mão */ }
+  if (!Number.isFinite(Number(doc.x))) return null;
+  const gs = gridSize(doc.parent);
+  return {
+    x: pos.x + ((Number(doc.width) || 1) * gs) / 2,
+    y: pos.y + ((Number(doc.height) || 1) * gs) / 2,
+    elevation,
+  };
+}
+
 /** As formas que o sistema cria. Destas, a conta é nossa. */
 const NOSSAS_FORMAS = ["circle", "cone", "ray", "line"];
 

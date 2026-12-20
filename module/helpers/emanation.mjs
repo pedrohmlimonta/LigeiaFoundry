@@ -20,6 +20,7 @@ import { rollItemAction, passesAreaFilter } from "./dice.mjs";
 import { areaFilterOverrideFor, actionIsAvailable, emanationEffectsOf, normalizeKey, durationExpired } from "./effects.mjs";
 import {
   areasDaCena, pontoNaArea, geometriaDe, apagarAreas, atualizarAreas, moverAreas,
+  centroDeToken,
 } from "./areas.mjs";
 import { classeDeAnimacao } from "./compat.mjs";
 
@@ -208,6 +209,8 @@ async function handleTurnStart(combatant) {
 
   const cx = (tokenDoc.x ?? 0) + ((tokenDoc.width ?? 1) * canvas.grid.size) / 2;
   const cy = (tokenDoc.y ?? 0) + ((tokenDoc.height ?? 1) * canvas.grid.size) / 2;
+  // Mesma conta de centro do resto do sistema (hexágono incluído).
+  const centro = centroDeToken(tokenDoc) || { x: cx, y: cy };
 
   for (const template of emanationTemplates(combatant.parent?.scene)) {
     const ema = emanationOf(template);
@@ -217,7 +220,7 @@ async function handleTurnStart(combatant) {
     if (trig !== "turn" && trig !== "both") continue;
     // A fonte só é afetada se a ação marcar persistAffectsSelf.
     if (!ema.affectsSelf && ema.actorUuid === targetActor.uuid) continue;
-    if (!isPointInTemplate(cx, cy, template, tokenDoc.elevation ?? 0)) continue;
+    if (!isPointInTemplate(centro.x, centro.y, template, tokenDoc.elevation ?? 0)) continue;
     await triggerEmanationOn(ema, targetActor, template.id);
   }
 }
@@ -315,6 +318,13 @@ async function handleTokenEnter(tokenDoc, oldCenter, newCenter) {
 
 /** Centro (px) de um token a partir de uma posição (x,y) de canto. */
 function centerFromPos(tokenDoc, x, y, gridSize) {
+  // Pela conta do próprio Foundry quando ela existe: é a MESMA que o
+  // empurrão usa para saber onde o token está, e as duas precisam concordar
+  // — num grid hexagonal "canto mais meia largura" não é o centro.
+  try {
+    const c = tokenDoc?.getCenterPoint?.({ x, y });
+    if (Number.isFinite(c?.x) && Number.isFinite(c?.y)) return { x: c.x, y: c.y };
+  } catch (e) { /* cai na conta à mão */ }
   const gs = gridSize || tokenDoc.parent?.grid?.size || canvas.grid?.size || 100;
   return {
     x: (x ?? 0) + ((tokenDoc.width ?? 1) * gs) / 2,

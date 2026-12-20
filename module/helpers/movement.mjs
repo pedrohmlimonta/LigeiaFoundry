@@ -37,14 +37,19 @@ function gridDistance() { return canvas?.grid?.distance || 1; }
 /** Metros → pixels da cena. */
 
 import { resolveEffectValue } from "./effects.mjs";
+import { centroDeToken } from "./areas.mjs";
 export function metersToPx(m) { return (Number(m) || 0) / gridDistance() * gridSize(); }
 /** Pixels → metros da cena. */
 function pxToMeters(px) { return (px / gridSize()) * gridDistance(); }
 
-/** Centro (px) de um token. */
+/**
+ * Centro (px) de um token — pela posição do DOCUMENTO, nunca pela do desenho
+ * (ver centroDeToken, em areas.mjs: o desenho fica para trás durante a
+ * animação do movimento).
+ */
 export function centerOf(tokenDoc) {
-  const obj = tokenDoc?.object;
-  if (obj?.center) return { x: obj.center.x, y: obj.center.y };
+  const c = centroDeToken(tokenDoc);
+  if (c) return { x: c.x, y: c.y };
   const gs = gridSize();
   return {
     x: (tokenDoc?.x ?? 0) + ((tokenDoc?.width ?? 1) * gs) / 2,

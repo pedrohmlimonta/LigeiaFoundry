@@ -22,7 +22,7 @@
  */
 
 import {
-  areasDaCena, areaPorId, pontoNaArea, geometriaDe, apagarAreasEstrito,
+  areasDaCena, areaPorId, pontoNaArea, geometriaDe, apagarAreasEstrito, centroDeToken,
 } from "./areas.mjs";
 
 const FLAG = "ligeia-rpg";
@@ -89,9 +89,8 @@ export function zonasEm(ponto) {
 
 /** O token está dentro de alguma zona de anti-magia? */
 export function tokenEmZona(token) {
-  const c = token?.object?.center || token?.center
-    || (Number.isFinite(token?.x) ? { x: token.x, y: token.y } : null);
-  return zonasEm(c).length > 0;
+  // Pelo documento, nunca pelo desenho (ver centroDeToken).
+  return zonasEm(centroDeToken(token)).length > 0;
 }
 
 /** Algum token deste ator está numa zona de anti-magia? */

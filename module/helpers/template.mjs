@@ -23,7 +23,7 @@
 import { metersToPx } from "./movement.mjs";
 import { passesAreaFilter } from "./dice.mjs";
 import { areaFilterOverrideFor, resolveEffectValue, actionIndexOf, durationFrom } from "./effects.mjs";
-import { criarAreas, areaPorId, apagarAreas } from "./areas.mjs";
+import { criarAreas, areaPorId, apagarAreas, centroDeToken } from "./areas.mjs";
 import { PreviaDeArea } from "./area-preview.mjs";
 
 /**
@@ -38,8 +38,10 @@ export function targetTokensInCircle(cx, cy, radiusUnits, filterFn = null) {
     const radiusPx = (radiusUnits / grid.distance) * grid.size;
     let inside = [];
     for (const tk of canvas.tokens.placeables) {
-      const c = tk.center;
-      if (Math.hypot(c.x - cx, c.y - cy) <= radiusPx) inside.push(tk);
+      // Pelo documento: a mira e o teste de "está dentro" precisam olhar o
+      // token no mesmo lugar, senão divergem no meio de um movimento.
+      const c = centroDeToken(tk);
+      if (c && Math.hypot(c.x - cx, c.y - cy) <= radiusPx) inside.push(tk);
     }
     // Filtro de alvos (só aliados/só inimigos): aplicado ANTES da mira
     // visual, para que os marcadores no mapa espelhem exatamente quem a
@@ -447,7 +449,10 @@ export function targetTokensInCone(ox, oy, directionDeg, length, angleDeg, filte
  */
 function targetTokensWhere(dentro, filterFn = null, excluirId = null) {
   try {
-    let alvos = canvas.tokens.placeables.filter((tk) => dentro(tk.center));
+    let alvos = canvas.tokens.placeables.filter((tk) => {
+      const c = centroDeToken(tk);
+      return !!c && dentro(c);
+    });
     if (excluirId) alvos = alvos.filter((tk) => tk.id !== excluirId);
     if (typeof filterFn === "function") alvos = alvos.filter((tk) => tk.actor && filterFn(tk.actor));
     const ids = new Set(alvos.map((tk) => tk.id));

@@ -898,6 +898,13 @@ de Itens.
   `template.json`, porque os schemas vêm dos DataModels. As mensagens de chat
   gravam `whisper`/`blind` direto, que é o que o `ChatMessage.applyMode` do V14
   grava, em vez do `rollMode` que ele aposentou.
+- **A posição de um token é a do documento, nunca a do desenho.** Durante um
+  movimento o token desenhado fica animando por meio segundo, ainda no ponto
+  de partida, enquanto o documento já está no destino. Quem pergunta ao
+  desenho vê o token onde ele não está mais. Todo o sistema passa por
+  `centroDeToken` (em `helpers/areas.mjs`), que lê o documento e usa a conta
+  de centro do próprio Foundry (`TokenDocument#getCenterPoint`) — num grid
+  hexagonal, o centro de um token grande não é "o canto mais meia largura".
 - DataModels (`foundry.abstract.TypeDataModel`) para Ator e Item.
 - Sheets em **ApplicationV2** (`foundry.applications.*`).
 - Interface **somente em português (pt-BR)**.

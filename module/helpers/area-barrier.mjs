@@ -39,7 +39,7 @@
  * não há casca entre os dois.
  */
 
-import { areasDaCena, pontoNaArea } from "./areas.mjs";
+import { areasDaCena, pontoNaArea, centroDeToken } from "./areas.mjs";
 
 const FLAG = "ligeia-rpg";
 
@@ -85,18 +85,8 @@ export function isBarrierArea(area) {
 /** O centro do token de um ator na cena (ou null se ele não tem token aqui). */
 export function centroDoToken(actor) {
   const tks = actor?.getActiveTokens?.(true) || actor?.getActiveTokens?.() || [];
-  const tk = tks[0];
-  if (!tk) return null;
-  const doc = tk.document || tk;
-  const elevation = Number(doc?.elevation) || 0;
-  if (tk.center) return { x: tk.center.x, y: tk.center.y, elevation };
-  const gs = globalThis.canvas?.grid?.size || 100;
-  if (!Number.isFinite(doc?.x)) return null;
-  return {
-    x: doc.x + ((doc.width ?? 1) * gs) / 2,
-    y: doc.y + ((doc.height ?? 1) * gs) / 2,
-    elevation,
-  };
+  const tk = tks[0] || (actor?.getActiveTokens?.() || [])[0];
+  return tk ? centroDeToken(tk) : null;
 }
 
 /**
