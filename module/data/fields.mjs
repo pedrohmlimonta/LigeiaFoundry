@@ -22,7 +22,7 @@ export function effectField() {
         // nada, só diz o que aquele efeito é. Sem ele nesta lista o
         // DataModel recusava a gravação inteira, e o efeito nunca chegava à
         // ficha do alvo — a habilidade entrava e ficava órfã.
-        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock"],
+        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
       }),
       // CLASSIFICAÇÃO (dois eixos de polos opostos, ver helpers/effects.mjs):
       // é o que a dissipação lê para saber o que pode anular.
@@ -541,7 +541,7 @@ export function actionEntryField() {
         // Tipo do modificador (mesma lista dos efeitos de itens + condição)
         fxType: new fields.StringField({
           initial: "bonus",
-          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock"],
+          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
         }),
         // ITENS QUE ESTE EFEITO TRAZ: habilidades, traços, equipamentos ou
         // magias arrastados para dentro dele. Enquanto o efeito estiver na
@@ -706,6 +706,13 @@ export function actionEntryField() {
     defenseVs: new fields.StringField({
       initial: "any", choices: ["any", "magic", "mundane"],
     }),
+    // Esta ação é uma BARREIRA: a área dela fica entre o golpe e quem está
+    // dentro. Um ataque contra quem está lá dentro precisa vencer, com a
+    // MESMA rolagem, primeiro a rolagem da barreira e depois a defesa do
+    // alvo (ver helpers/area-barrier.mjs). A rolagem da barreira é de quem a
+    // ergueu: fixa por padrão, refeita a cada ataque se a emanação marcar
+    // "refazer a rolagem de ataque a cada vez".
+    isBarrier: new fields.BooleanField({ initial: false }),
     // ANTI-MAGIA: a área desta ação desfaz o que for mágico dentro dela e
     // impede que magia aconteça ali enquanto durar (ver helpers/anti-magic.mjs).
     isAntiMagic: new fields.BooleanField({ initial: false }),

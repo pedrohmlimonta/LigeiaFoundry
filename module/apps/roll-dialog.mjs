@@ -23,6 +23,8 @@
  * @param {number} delta        quanto adicionar (+) ou remover (−)
  * @returns {{improvement:number, baseDice:number}}
  */
+import { dialogoAntigo } from "../helpers/compat.mjs";
+
 export function applyDiceDelta(improvement, delta) {
   const imp0 = Number(improvement) || 0;
   let imp = imp0 + (Number(delta) || 0);
@@ -679,8 +681,12 @@ export async function promptRollConfig({
       return out && typeof out === "object" ? out : null;
     }
 
+    // Rede de segurança para uma build sem DialogV2 (pelo namespace: o
+    // global avisa e some no V16).
+    const DialogAntigo = dialogoAntigo();
+    if (!DialogAntigo) return null;
     return await new Promise((resolve) => {
-      const dlg = new Dialog({
+      const dlg = new DialogAntigo({
         title,
         content,
         buttons: {

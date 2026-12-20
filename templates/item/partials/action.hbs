@@ -290,6 +290,14 @@
       <input type="checkbox" name="system.actions.{{i}}.isDefense" {{checked act.isDefense}}/>
       Esta ação é uma defesa (reação)
     </label>
+    {{!-- BARREIRA: a área fica entre o golpe e quem está dentro --}}
+    <label class="lig-inline-check" title="Marcada, a área desta ação vira uma BARREIRA: quem atacar alguém que esteja dentro dela precisa vencer, com a MESMA rolagem de ataque, primeiro a rolagem da barreira e só então a defesa do alvo. Falhando na barreira, o ataque para ali e o alvo nem se defende. A rolagem da barreira é de quem a ergueu — fixa, ou refeita a cada ataque se a emanação contínua marcar &quot;refazer a rolagem de ataque a cada vez&quot;; o alvo rola a defesa dele normalmente de todo jeito. Quem está dentro junto com o alvo não é barrado, e o filtro da área decide quem ela protege.">
+      <input type="checkbox" name="system.actions.{{i}}.isBarrier" {{checked act.isBarrier}}/>
+      Esta ação é uma barreira (ataque vence a barreira e depois a defesa)
+    </label>
+    {{#if act.isBarrier}}{{#unless act.persistArea}}
+    <p class="lig-hint">A barreira precisa de uma <strong>área</strong>: marque "emanação contínua" acima e dê a ela uma forma e uma duração, senão não há casca nenhuma entre o golpe e quem está dentro.</p>
+    {{/unless}}{{/if}}
     <label class="lig-inline-check" title="Marcada, esta ação também é oferecida quando você vira alvo de um ataque — mas NÃO mexe na rolagem de defesa: ela só acontece antes dela, a tempo de o que fizer já valer na defesa e no ataque. Custa uma reação. Sem efeito se a caixa de defesa acima estiver marcada.">
       <input type="checkbox" name="system.actions.{{i}}.isReaction" {{checked act.isReaction}}/>
       Esta ação é uma reação ativável (não muda a defesa)
@@ -682,6 +690,7 @@
               <option value="condition" {{#if (eq fx.fxType "condition")}}selected{{/if}}>Condição</option>
               <option value="size" {{#if (eq fx.fxType "size")}}selected{{/if}}>Tamanho</option>
               <option value="restore" {{#if (eq fx.fxType "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
+              <option value="pushOut" {{#if (eq fx.fxType "pushOut")}}selected{{/if}}>Empurrar para fora da área</option>
               <option value="areaFilter" {{#if (eq fx.fxType "areaFilter")}}selected{{/if}}>Forçar filtro de área (só aliados / só inimigos)</option>
               <option value="adjAlliesFoe" {{#if (eq fx.fxType "adjAlliesFoe")}}selected{{/if}}>Por aliados adjacentes ao alvo</option>
               <option value="adjAlliesSelf" {{#if (eq fx.fxType "adjAlliesSelf")}}selected{{/if}}>Por aliados adjacentes a você</option>

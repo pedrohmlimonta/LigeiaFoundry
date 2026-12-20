@@ -8,6 +8,8 @@
  */
 
 /** Escapa texto que vai para dentro do HTML da caixa. */
+import { dialogoAntigo } from "../helpers/compat.mjs";
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -63,8 +65,12 @@ export async function escolherQuemRecebe(candidatos, nomeDoItem = "o equipamento
     return out?.actor || null;
   }
 
+  // Rede de segurança para uma build sem DialogV2 (pelo namespace: o global
+  // avisa e some no V16). Sem caixa, o equipamento fica no chão.
+  const DialogAntigo = dialogoAntigo();
+  if (!DialogAntigo) return null;
   return new Promise((resolve) => {
-    new Dialog({
+    new DialogAntigo({
       title: "Entregar equipamento",
       content,
       buttons: {

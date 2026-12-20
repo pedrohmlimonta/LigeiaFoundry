@@ -13,6 +13,8 @@
  */
 
 /** Escapa texto que vai para dentro do HTML da caixa. */
+import { dialogoAntigo } from "../helpers/compat.mjs";
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -112,9 +114,13 @@ export async function promptDefenseReaction(actor, opts = {}) {
     return out;
   }
 
-  // Foundry antigo: Dialog clássico.
+  // Rede de segurança para uma build sem DialogV2: a caixa do ApplicationV1,
+  // alcançada pelo namespace (o global avisa no console e some no V16). Sem
+  // ela, defende normalmente, que é o que fechar a caixa também faz.
+  const DialogAntigo = dialogoAntigo();
+  if (!DialogAntigo) return null;
   return new Promise((resolve) => {
-    new Dialog({
+    new DialogAntigo({
       title,
       content,
       buttons: {

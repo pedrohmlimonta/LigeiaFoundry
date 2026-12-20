@@ -624,6 +624,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       condition: "Condição (marca enquanto durar)",
       size: "Tamanho (muda a categoria)",
       restore: "Recuperar recurso (ao aplicar)",
+      pushOut: "Empurrar para fora da área (ao aplicar)",
       vision: "Visão (alcance e modo)",
       light: "Luz pessoal (tocha)",
       visionBlock: "Impedir um modo de visão",
@@ -851,6 +852,8 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
         // "Item aplicado" não tem alvo: o efeito só segura os itens que
         // a ação pôs na ficha, e quem os lista é o próprio efeito.
         case "granted": return { all: "—" };
+        // O empurrão também não: ele tira o alvo da área, e pronto.
+        case "pushOut": return { all: "—" };
         default: return TARGETS.roll;
       }
     };
@@ -1012,6 +1015,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       damage: "none",
       rd: "none",
       vuln: "none",
+      // O empurrão não mira nada: o que ele faz é tirar o alvo da área. O
+      // valor é a folga em metros além da borda.
+      pushOut: "none",
       reroll1: "roll",
       reroll6: "roll",
       crit: "roll",

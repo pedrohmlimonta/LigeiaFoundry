@@ -490,6 +490,17 @@ export async function criarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
   return relaySimples("areaLightRequest", pedido, timeoutMs);
 }
 
+/**
+ * Cria áreas pela mão do Mestre, a pedido de um jogador.
+ *
+ * É a saída para o V14: as Regions podem exigir permissão que o jogador não
+ * tem, e a área de uma magia conjurada por ele não pode depender disso.
+ */
+export async function criarAreasAsGM(pedido, timeoutMs = 15000) {
+  if (!pedido?.sceneId || !pedido?.dados?.length) return { ok: false };
+  return relaySimples("areaCreateRequest", pedido, timeoutMs);
+}
+
 /** Cria, pela mão do Mestre, a ficha e o token de um equipamento largado. */
 export async function criarObjetoNoChaoAsGM(pedido, timeoutMs = 15000) {
   if (!pedido?.sceneId || !pedido?.itemData) return { ok: false };
@@ -514,11 +525,27 @@ export async function apagarLuzDeAreaAsGM(pedido, timeoutMs = 15000) {
   return relaySimples("areaLightOffRequest", pedido, timeoutMs);
 }
 
+/**
+ * Cria as áreas pedidas por um jogador. O teto por pedido existe para um
+ * pedido forjado não encher o mapa de áreas.
+ */
+async function executarCriarAreas(pedido) {
+  const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
+  if (!cena) throw new Error("cena não encontrada");
+  const dados = (pedido.dados || []).slice(0, 8);
+  if (!dados.length) throw new Error("nada a criar");
+  const { criarAreas } = await import("./areas.mjs");
+  const criadas = await criarAreas(cena, dados, { semRele: true });
+  if (!criadas.length) throw new Error("não consegui criar a área");
+  return { ids: criadas.map((a) => a.id) };
+}
+
 /** Acende a luz da área, do lado do Mestre. */
 async function executarLuzDeArea(pedido) {
   const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
   if (!cena) throw new Error("cena não encontrada");
-  const tpl = cena.templates?.get?.(pedido.templateId);
+  const { areaPorId } = await import("./areas.mjs");
+  const tpl = areaPorId(cena, pedido.templateId);
   if (!tpl) throw new Error("a área não existe nesta cena");
   // Só passa o que estiver preso AO VÍNCULO deste pedido — é o que impede um
   // pedido forjado de encher o mapa de luzes que ninguém consegue apagar.
@@ -827,6 +854,7 @@ export function registerGmProxySocket() {
                               ["untransformRequest", executarDesfazer],
                               ["grantItemsRequest", executarConcessao],
                               ["ungrantItemsRequest", executarRetirada],
+                              ["areaCreateRequest", executarCriarAreas],
                               ["areaLightRequest", executarLuzDeArea],
                               ["areaLightOffRequest", executarApagarLuz],
                               ["groundItemRequest", executarObjetoNoChao],
@@ -850,6 +878,7 @@ export function registerGmProxySocket() {
     }
     for (const tipo of ["transformRequestResponse", "untransformRequestResponse",
                         "grantItemsRequestResponse", "ungrantItemsRequestResponse",
+                        "areaCreateRequestResponse",
                         "areaLightRequestResponse", "areaLightOffRequestResponse",
                         "groundItemRequestResponse", "groundItemOffRequestResponse",
                         "dispelAreaRequestResponse"]) {

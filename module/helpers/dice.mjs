@@ -56,6 +56,7 @@ import { requestRollConfig, requestDefenseReaction, requestDefenseReactionRun } 
 import { defenseReactionsOf } from "./defense-reaction.mjs";
 import { isGroundItem, durezaOf, gastarDureza, removerDoChao, equipmentOf } from "./ground-items.mjs";
 import { filtrarPorAntiMagia, isMagicSource } from "./anti-magic.mjs";
+import { areaPorId } from "./areas.mjs";
 
 /**
  * Executa uma rolagem do Ligeia e devolve um objeto Roll do Foundry
@@ -936,7 +937,7 @@ export async function applyConditionsToActor(actor, ids = []) {
  * personagem (self/area/aura com includeSelf). `acertou` indica se a defesa
  * falhou (ou se não houve defesa, em self/auto).
  */
-async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null }) {
+async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null, areaId = null }) {
   // Os efeitos que esta ação acabou de aplicar neste alvo, pelo fxId.
   const fxIdsNovos = [];
   // O que o alvo recebeu de itens — montado dentro do laço dos efeitos,
@@ -1250,6 +1251,33 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           const rApplied = await applyHealingToActor(tActor, resolveEffectValue(ae.fxValue, caster), rRes);
           const rShort = { hp: "PV", mp: "PM", heroic: "PH" }[rRes];
           names.push(`${ae.label || "Recuperação"} (+${rApplied.gained ?? 0} ${rShort})`);
+          continue;
+        }
+        // "pushOut": o alvo é posto para FORA da área, e nada mais. Não
+        // vira efeito na ficha dele — é um deslocamento, que acontece e
+        // acabou. Numa área com gatilho "ao entrar", é isto que a torna
+        // intransponível: cada entrada empurra de novo, então não há como
+        // ficar lá dentro. Parede no caminho segura o empurrão (ver
+        // empurrarParaForaDaArea): ninguém é empurrado através de pedra.
+        if (ae.fxType === "pushOut") {
+          const area = areaId ? areaPorId(globalThis.canvas?.scene, areaId) : null;
+          const tk = tActor.getActiveTokens?.(true)?.[0] || tActor.getActiveTokens?.()?.[0];
+          const nome = ae.label || "Empurrão";
+          if (!area) {
+            names.push(`${nome} (sem área de onde empurrar)`);
+          } else if (!tk?.document) {
+            names.push(`${nome} (sem token na cena)`);
+          } else {
+            const { empurrarParaForaDaArea } = await import("./movement.mjs");
+            const r = await empurrarParaForaDaArea(tk.document, area, resolveEffectValue(ae.fxValue, caster));
+            if (r.ok) {
+              const extras = [`${r.metros}m`];
+              if (r.parede) extras.push("parado na parede");
+              names.push(`${nome} (para fora da área: ${extras.join(", ")})`);
+            } else {
+              names.push(`${nome} (${r.motivo})`);
+            }
+          }
           continue;
         }
         const isCondition = ae.fxType === "condition";
@@ -1990,7 +2018,7 @@ export async function runChainActions({ actor, item, action, hidden, preChain, h
     try {
       await rollItemAction({
         actor, item: alvo.item, action: alvo.action, hidden,
-        overrideTargets: override, preChain: cadeia,
+        overrideTargets: override, preChain: cadeia, areaId: templateId,
       });
       // A área reposicionada é um retrato do momento, como nas ações
       // normais: some do mapa depois de resolver (a não ser que a ação
@@ -2319,6 +2347,84 @@ function creatureModsForRoll(actor, overrideTargets) {
   return creatureTypeMods(actor, alvos);
 }
 
+/**
+ * A ROLAGEM DE ATAQUE DE UMA AÇÃO, sozinha.
+ *
+ * Saiu de dentro de rollItemAction para poder ser chamada de fora dele. Quem
+ * precisa disso é a BARREIRA: quando ela está marcada para refazer a rolagem
+ * a cada vez, cada ataque que chega exige uma rolagem nova de quem a ergueu —
+ * e só a rolagem, sem cartão no chat, sem custo, sem efeito.
+ *
+ * Tudo o que entra na conta continua entrando: condição, categoria de
+ * rolagem, adjacência, palavra arcana, encantamento, tipagem da arma, efeito
+ * mirado no item e tipo de criatura do outro lado.
+ *
+ * @returns {Promise<{roll:object, partes:string[]}>}
+ */
+export async function rolarAtaqueDaAcao({
+  actor, item, action, atkKey = null, alvos = null, atkCond = null,
+  improvement = null, bonusExtra = 0, baseDice = 2, difficulty = null,
+}) {
+  const chave = atkKey || action.rollAttr || "forca";
+  const cond = atkCond || conditionModifiers(actor);
+  const atk = resolveAttr(actor, chave);
+  // Modificadores de categoria de rolagem do atacante: "all" + "attack" +
+  // "attackMelee" OU "attackRanged", conforme a ação seja corpo a corpo.
+  const atkCats = attackCategories(action.isMelee);
+  const rmCat = categoryMods(actor, atkCats);
+  const rmDice = rmCat.dice;
+  const rmBonus = rmCat.bonus;
+  // ADJACÊNCIA: quem está em volta de mim e em volta do alvo. Conta no
+  // momento da rolagem, e por isso não pode vir do cálculo derivado.
+  const adjAtk = adjacencyMods(actor, {
+    key: chave, category: atkCats,
+    foe: (Array.isArray(alvos) ? alvos[0] : null)
+      ?? Array.from(game.user?.targets ?? [])[0]?.actor ?? null,
+  });
+  const atkRr = rerollFor(actor, chave, atkCats);
+  const atkCrit = critFor(actor, chave, atkCats);
+  // Bônus que valem só para as palavras arcanas DESTA magia (acumulam).
+  const wordM = arcaneWordMods(actor, item, chave);
+  // O que os ENCANTAMENTOS gravados neste item somam às ações dele.
+  const enchM = enchantmentMods(item, actor, chave);
+  // O que as TIPAGENS desta arma somam (Militar, Haste, Duas Mãos...).
+  const tagM = weaponTagMods(actor, item);
+  // O que um efeito mirado NESTE ITEM soma (vale em qualquer ação dele).
+  const itemM = itemTargetMods(actor, item, action);
+  // O que vale CONTRA o tipo de criatura do outro lado — na rolagem, só
+  // quando todo o outro lado é do mesmo tipo (ver creatureTypeMods).
+  const tipoM = creatureModsForRoll(actor, alvos);
+  // Surdo: -1D em rolagens de Conjuração.
+  const attrCondDice = attributeConditionDice(actor, chave);
+  // Surpreso: +1D para o atacante se o(s) alvo(s) diretos estão surpresos.
+  const surpriseDice = surpriseDiceFor(actor, action, alvos);
+  const feita = await rollLigeia({
+    attribute: atk.value,
+    improvement: improvement != null
+      ? improvement
+      : atk.dice + (atk.rollDice || 0) + resolveEffectValue(action.rollDice, actor) + cond.atkDice + rmDice + attrCondDice + surpriseDice + wordM.dice + wordM.rollDice + enchM.dice + enchM.rollDice + tagM.dice + tagM.rollDice + itemM.dice + itemM.rollDice + tipoM.dice + tipoM.rollDice,
+    // O bônus da ação aceita fórmula com @variáveis ("2+ceil(@nivel/2)"),
+    // como os demais campos — Number() sozinho devolvia NaN → 0.
+    bonus: resolveEffectValue(action.rollBonus, actor) + rmBonus + bonusExtra + (atk.rollBonus || 0) + wordM.bonus + enchM.bonus + tagM.bonus + itemM.bonus + tipoM.bonus + adjAtk.bonus,
+    baseDice,
+    // Passa a CD fixa (quando houver) para marcar sucesso/falha e crítico.
+    difficulty,
+    // Rerrolagem: atributo/categorias + palavras arcanas + encantamentos
+    // + tipagens da arma + efeitos mirados neste item.
+    reroll1: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll1, wordM.reroll1), enchM.reroll1), tagM.reroll1), itemM.reroll1), tipoM.reroll1); return v === Infinity ? "all" : v; })(),
+    reroll6: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll6, wordM.reroll6), enchM.reroll6), tagM.reroll6), itemM.reroll6), tipoM.reroll6); return v === Infinity ? "all" : v; })(),
+    critBonus: atkCrit.critBonus + wordM.critBonus + enchM.critBonus + tagM.critBonus + itemM.critBonus + tipoM.critBonus,
+    failBonus: atkCrit.failBonus + wordM.failBonus + enchM.failBonus + tagM.failBonus + itemM.failBonus + tipoM.failBonus,
+    // CRÍTICO AUTOMÁTICO: um efeito pode garantir o crítico nesta rolagem,
+    // sem depender dos dados.
+    forceCrit: hasAutoCrit(actor, chave, atkCats),
+  });
+  // As partes da adjacência voltam junto: é delas que o cartão monta a nota
+  // de "quem estava em volta" embaixo da rolagem.
+  return { roll: feita, partes: adjAtk.partes };
+}
+
+
 /** +1D no ataque quando TODOS os alvos diretos estão Surpresos. */
 function surpriseDiceFor(actor, action, overrideTargets) {
   if (!action.canRoll || (action.targetMode || "target") !== "target") return 0;
@@ -2330,7 +2436,7 @@ function surpriseDiceFor(actor, action, overrideTargets) {
   return preTargets.every((a) => actorHasCondition(a, "surpreso")) ? 1 : 0;
 }
 
-export async function rollItemAction({ actor, item, action, hidden = false, overrideTargets = null, frozenAttackTotal = null, preChain = null }) {
+export async function rollItemAction({ actor, item, action, hidden = false, overrideTargets = null, frozenAttackTotal = null, preChain = null, areaId = null }) {
   const cfg = CONFIG.LIGEIA || {};
   // Compatibilidade: se nenhuma ação for passada, usa a primeira do item.
   if (!action) action = (item.system.actions || [])[0];
@@ -2482,59 +2588,14 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
 
   let atkRoll = null;
   if (rollsDice && !isFrozen) {
-    const atk = resolveAttr(actor, atkKey);
-    // Modificadores de categoria de rolagem do atacante: "all" + "attack" +
-    // "attackMelee" OU "attackRanged", conforme a ação seja corpo a corpo.
-    const atkCats = attackCategories(action.isMelee);
-    const rmCat = categoryMods(actor, atkCats);
-    const rmDice = rmCat.dice;
-    const rmBonus = rmCat.bonus;
-    // ADJACÊNCIA: quem está em volta de mim e em volta do alvo. Conta no
-    // momento da rolagem, e por isso não pode vir do cálculo derivado.
-    const adjAtk = adjacencyMods(actor, {
-      key: atkKey, category: atkCats,
-      foe: (Array.isArray(overrideTargets) ? overrideTargets[0] : null)
-        ?? Array.from(game.user?.targets ?? [])[0]?.actor ?? null,
-    });
-    adjPartes = adjAtk.partes;
-    const atkRr = rerollFor(actor, atkKey, atkCats);
-    const atkCrit = critFor(actor, atkKey, atkCats);
-    // Bônus que valem só para as palavras arcanas DESTA magia (acumulam).
-    const wordM = arcaneWordMods(actor, item, atkKey);
-    // O que os ENCANTAMENTOS gravados neste item somam às ações dele.
-    const enchM = enchantmentMods(item, actor, atkKey);
-    // O que as TIPAGENS desta arma somam (Militar, Haste, Duas Mãos...).
-    const tagM = weaponTagMods(actor, item);
-    // O que um efeito mirado NESTE ITEM soma (vale em qualquer ação dele).
-    const itemM = itemTargetMods(actor, item, action);
-    // O que vale CONTRA o tipo de criatura do outro lado — na rolagem, só
-    // quando todo o outro lado é do mesmo tipo (ver creatureTypeMods).
-    const tipoM = creatureModsForRoll(actor, overrideTargets);
-    // Surdo: -1D em rolagens de Conjuração.
-    const attrCondDice = attributeConditionDice(actor, atkKey);
-    // Surpreso: +1D para o atacante se o(s) alvo(s) diretos estão surpresos.
-    const surpriseDice = surpriseDiceFor(actor, action, overrideTargets);
-    atkRoll = await rollLigeia({
-      attribute: atk.value,
-      improvement: dlgImprovement != null
-        ? dlgImprovement
-        : atk.dice + (atk.rollDice || 0) + resolveEffectValue(action.rollDice, actor) + atkCond.atkDice + rmDice + attrCondDice + surpriseDice + wordM.dice + wordM.rollDice + enchM.dice + enchM.rollDice + tagM.dice + tagM.rollDice + itemM.dice + itemM.rollDice + tipoM.dice + tipoM.rollDice,
-      // O bônus da ação aceita fórmula com @variáveis ("2+ceil(@nivel/2)"),
-      // como os demais campos — Number() sozinho devolvia NaN → 0.
-      bonus: resolveEffectValue(action.rollBonus, actor) + rmBonus + dlgBonus + (atk.rollBonus || 0) + wordM.bonus + enchM.bonus + tagM.bonus + itemM.bonus + tipoM.bonus + adjAtk.bonus,
-      baseDice: dlgBaseDice,
-      // Passa a CD fixa (quando houver) para marcar sucesso/falha e crítico.
+    // A conta inteira mora em rolarAtaqueDaAcao, que a barreira também usa.
+    const feita = await rolarAtaqueDaAcao({
+      actor, item, action, atkKey, alvos: overrideTargets, atkCond,
+      improvement: dlgImprovement, bonusExtra: dlgBonus, baseDice: dlgBaseDice,
       difficulty: fixedDC,
-      // Rerrolagem: atributo/categorias + palavras arcanas + encantamentos
-      // + tipagens da arma + efeitos mirados neste item.
-      reroll1: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll1, wordM.reroll1), enchM.reroll1), tagM.reroll1), itemM.reroll1), tipoM.reroll1); return v === Infinity ? "all" : v; })(),
-      reroll6: (() => { const v = mergeReroll(mergeReroll(mergeReroll(mergeReroll(mergeReroll(atkRr.reroll6, wordM.reroll6), enchM.reroll6), tagM.reroll6), itemM.reroll6), tipoM.reroll6); return v === Infinity ? "all" : v; })(),
-      critBonus: atkCrit.critBonus + wordM.critBonus + enchM.critBonus + tagM.critBonus + itemM.critBonus + tipoM.critBonus,
-      failBonus: atkCrit.failBonus + wordM.failBonus + enchM.failBonus + tagM.failBonus + itemM.failBonus + tipoM.failBonus,
-      // CRÍTICO AUTOMÁTICO: um efeito pode garantir o crítico nesta rolagem,
-      // sem depender dos dados.
-      forceCrit: hasAutoCrit(actor, atkKey, atkCats),
     });
+    atkRoll = feita.roll;
+    adjPartes = feita.partes;
     atkRolls.push(atkRoll.roll);
   }
   const atkLabel = (cfg.attackAttrs?.[atkKey]) || atkKey;
@@ -2856,6 +2917,30 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       let acertou = true;
       let defInfo = "";
 
+      // ---- BARREIRA ----
+      // Uma área marcada como barreira fica ENTRE o golpe e quem está dentro
+      // dela. O atacante já rolou — uma vez só —, e é este mesmo total que
+      // precisa vencer primeiro a barreira. Não vencendo, o ataque para na
+      // casca e o alvo nem se defende: o golpe não chegou nele.
+      let barreiraNota = "";
+      if (needsDefense) {
+        try {
+          const { conferirBarreiras } = await import("./area-barrier.mjs");
+          const b = await conferirBarreiras({ atacante: actor, alvo: tActor, total: atkTotal });
+          if (b.bloqueou) {
+            lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><strong>${tActor.name}</strong> — barreira <strong>${b.nome}</strong>: ${b.valor} <span class="lig-outcome ko">Barrado pela barreira</span></div></div>`);
+            hits.push({ actor: tActor, acertou: false, isSelf: false, barrado: true });
+            continue;
+          }
+          if (b.notas.length) {
+            const txt = b.notas.map((n) => `${n.nome} ${n.valor}`).join(", ");
+            barreiraNota = ` <span class="lig-barrier-note">[atravessou a barreira (${txt})]</span>`;
+          }
+        } catch (e) {
+          console.warn("Ligeia | falha ao conferir a barreira:", e);
+        }
+      }
+
       // EQUIPAMENTO NO CHÃO: um objeto parado não esquiva nem bloqueia, e
       // não tem reação. Ele aguenta — 2d6 + dureza, sempre, mesmo que a ação
       // mande rolar outra coisa contra ele.
@@ -3071,7 +3156,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
 
       // O desfecho por alvo alimenta as condições das ações em cadeia.
       const outcome = { dealtDamage: false, healed: false, drainBase: 0, drainScaling: 0 };
-      const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut, fxEscolhidos, formaEscolhida });
+      const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut, fxEscolhidos, formaEscolhida, areaId });
       hits.push({ actor: tActor, acertou, isSelf, ...outcome });
       // DUREZA GASTA: o equipamento atingido perde um ponto. Em zero ele
       // quebra, e o que estava no mapa some com ele — token e ficha avulsa.
@@ -3089,7 +3174,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
           quebraInfo = `<div class="lig-atk-dmg">Dureza: <strong>${dureza}</strong> (−1).</div>`;
         }
       }
-      lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><strong>${tActor.name}</strong>${defInfo}</div>${detail}${quebraInfo}</div>`);
+      lines.push(`<div class="lig-atk-target"><div class="lig-atk-line"><strong>${tActor.name}</strong>${barreiraNota}${defInfo}</div>${detail}${quebraInfo}</div>`);
     }
   } else if (mode === "target") {
     lines.push(`<div class="lig-atk-hint">Selecione um ou mais alvos (target) para resolver a ação.</div>`);

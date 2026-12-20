@@ -14,23 +14,17 @@
  * Toda a interação com o canvas é embrulhada em try/catch pelo chamador, de
  * modo que, se a API divergir nesta build, a rolagem ainda acontece.
  *
- * COMPATIBILIDADE V14: o V14 removeu os Measured Templates. Quando eles não
- * estão disponíveis, degradamos com elegância — a ação ainda afeta os alvos
- * (aura: quem está no raio ao redor do lançador; área: os alvos mirados),
- * apenas sem o círculo visual (que dependerá de uma reescrita para Regions).
+ * V13 E V14: onde a área é GRAVADA (Region no V14, MeasuredTemplate no V13)
+ * é assunto de areas.mjs; como ela é DESENHADA enquanto o jogador a
+ * posiciona é assunto de area-preview.mjs. Aqui ficou só a interação — mover
+ * o mouse, conferir alcance, confirmar, mirar quem ficou dentro.
  */
 
-import { measuredTemplatesAvailable } from "./compat.mjs";
 import { metersToPx } from "./movement.mjs";
 import { passesAreaFilter } from "./dice.mjs";
 import { areaFilterOverrideFor, resolveEffectValue, actionIndexOf, durationFrom } from "./effects.mjs";
-
-function MTObjectClass() {
-  return (
-    foundry.canvas?.placeables?.MeasuredTemplate ||
-    CONFIG.MeasuredTemplate?.objectClass
-  );
-}
+import { criarAreas, areaPorId, apagarAreas } from "./areas.mjs";
+import { PreviaDeArea } from "./area-preview.mjs";
 
 /**
  * Mira automaticamente os tokens dentro de um círculo (centro em pixels,
@@ -114,11 +108,11 @@ export function scheduleTransientCleanup(templateId, scene = null, delayMs = 300
   if (!sc) return;
   setTimeout(async () => {
     try {
-      const tpl = sc.templates?.get?.(templateId);
+      const tpl = areaPorId(sc, templateId);
       if (!tpl) return;
       const lig = tpl.getFlag?.("ligeia-rpg") ?? tpl.flags?.["ligeia-rpg"];
       if (lig?.transient === false || lig?.emanation) return; // emanação: mantém
-      await sc.deleteEmbeddedDocuments("MeasuredTemplate", [templateId]);
+      await apagarAreas(sc, [templateId]);
     } catch (e) {
       console.warn("Ligeia | falha ao remover a área temporária:", e);
     }
@@ -140,8 +134,12 @@ function buildEmanationFlags(actor, item, action) {
     isAura: action.targetMode === "aura",
     sourceTokenId: token?.id || null,
     affectsSelf: !!action.persistAffectsSelf,
-    // Se true, refaz a rolagem de ataque a cada disparo (não congela).
+    // Se true, refaz a rolagem de ataque a cada disparo (não congela). Vale
+    // também para a barreira: com isto ligado, cada ataque que chega exige
+    // uma rolagem nova de quem a ergueu.
     rerollAttack: !!action.persistRerollAttack,
+    // BARREIRA: a área fica entre o golpe e quem está dentro dela.
+    isBarrier: !!action.isBarrier,
     // Gatilho: "turn" (início do turno dentro), "enter" (ao entrar) ou "both".
     trigger: action.persistTrigger || "both",
     // SUSTENTAÇÃO: ação cobrada de quem criou a área, a cada turno dela,
@@ -181,14 +179,7 @@ export async function placeAuraTemplate(actor, radius, persistFlags = null, filt
   }
   // A aura nasce centrada no token e passa a segui-lo (flag "follow").
   const data = circleData(radius, token.center.x, token.center.y, persistFlags, token.id);
-  let created = null;
-  try {
-    created = await canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [data]);
-  } catch (e) {
-    // No V14 os MeasuredTemplates são um shim sobre Regions e a criação pode
-    // falhar/avisar. Mesmo sem o círculo visual, a aura é resolvida.
-    console.warn("Ligeia | falha ao criar template de aura (seguindo sem o círculo):", e);
-  }
+  const created = await criarAreas(canvas.scene, [data]);
   // Mira e devolve os atores dentro da aura (já passando pelo filtro)
   const actors = targetTokensInCircle(token.center.x, token.center.y, radius, filterFn);
   return { actors, templateId: created?.[0]?.id || null };
@@ -225,64 +216,47 @@ export function pontoAleatorio(origem, maxPx) {
  * devolve quem ficou dentro.
  */
 export async function placeAreaTemplateAt(actor, radius, persistFlags, filterFn, ponto) {
-  const cls = CONFIG.MeasuredTemplate?.documentClass;
   const dados = circleData(radius, ponto.x, ponto.y, persistFlags);
-  if (!cls) {
-    return { ok: true, actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn), templateId: null };
-  }
-  try {
-    const criado = await canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [dados]);
-    return {
-      ok: true,
-      actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn),
-      templateId: criado?.[0]?.id || null,
-    };
-  } catch (e) {
-    // Sem o círculo visual a área ainda vale: o que importa é quem está lá.
-    console.warn("Ligeia | falha ao criar a área sorteada (seguindo sem o círculo):", e);
-    return { ok: true, actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn), templateId: null };
-  }
+  const criado = await criarAreas(canvas?.scene, [dados]);
+  return {
+    ok: true,
+    actors: targetTokensInCircle(ponto.x, ponto.y, radius, filterFn),
+    templateId: criado?.[0]?.id || null,
+  };
 }
 
 export async function placeAreaTemplate(actor, radius, persistFlags = null, filterFn = null, maxRange = 0) {
-  const Base = MTObjectClass();
-  if (!Base) return null;
+  if (!canvas?.scene) return { ok: false, actors: [] };
 
-  const cls = CONFIG.MeasuredTemplate.documentClass;
   // Começa perto do token do ator, se houver
   const token = actor.getActiveTokens?.(true)?.[0];
   const start = token ? { x: token.center.x, y: token.center.y } : { x: 0, y: 0 };
-  const doc = new cls(circleData(radius, start.x, start.y, persistFlags), { parent: canvas.scene });
-  const preview = new Base(doc);
 
-  const initialLayer = canvas.activeLayer;
-  await preview.draw();
-  preview.layer.activate();
-  preview.layer.preview.addChild(preview);
-
-  // Cor original da borda (o feedback de alcance restaura ao voltar).
-  const origBorder = doc.borderColor || "#ffffff";
+  const BORDA_OK = "#ffffff";
+  const BORDA_FORA = "#ff4444";
+  const previa = new PreviaDeArea(
+    { t: "circle", x: start.x, y: start.y, distance: radius },
+    { preenchimento: game.user.color?.css ?? game.user.color ?? "#ff0000", borda: BORDA_OK },
+  );
+  previa.desenhar();
+  const camada = previa.camada;
 
   return new Promise((resolve) => {
     let finished = false;
     let lastMove = 0;
     let lastInRange = true;
+    let ponto = { x: start.x, y: start.y };
 
     const getPoint = (event) => {
       // Compatibilidade entre versões de PIXI/Foundry
-      if (typeof event.getLocalPosition === "function") {
-        return event.getLocalPosition(preview.layer);
-      }
-      if (event.data?.getLocalPosition) {
-        return event.data.getLocalPosition(preview.layer);
-      }
-      return { x: doc.x, y: doc.y };
+      if (camada && typeof event.getLocalPosition === "function") return event.getLocalPosition(camada);
+      if (camada && event.data?.getLocalPosition) return event.data.getLocalPosition(camada);
+      return ponto;
     };
 
     const snap = (pt) => {
       try {
-        const mode =
-          CONST.GRID_SNAPPING_MODES?.CENTER ?? 0;
+        const mode = CONST.GRID_SNAPPING_MODES?.CENTER ?? 0;
         return canvas.grid.getSnappedPoint
           ? canvas.grid.getSnappedPoint({ x: pt.x, y: pt.y }, { mode })
           : pt;
@@ -304,19 +278,18 @@ export async function placeAreaTemplate(actor, radius, persistFlags = null, filt
       const now = Date.now();
       if (now - lastMove < 20) return;
       lastMove = now;
-      const pt = snap(getPoint(event));
-      doc.updateSource({ x: pt.x, y: pt.y });
+      ponto = snap(getPoint(event));
+      previa.mover(ponto.x, ponto.y);
       // Feedback de ALCANCE: borda vermelha quando o centro passa do limite.
       if (maxRange > 0 && token?.center) {
         try {
-          const inRange = distFromCaster(pt) <= maxRange + 0.001;
+          const inRange = distFromCaster(ponto) <= maxRange + 0.001;
           if (inRange !== lastInRange) {
             lastInRange = inRange;
-            doc.updateSource({ borderColor: inRange ? origBorder : "#ff4444" });
+            previa.corDaBorda(inRange ? BORDA_OK : BORDA_FORA);
           }
         } catch (e) { /* cosmético — ignora */ }
       }
-      preview.refresh();
     };
 
     const cleanup = () => {
@@ -324,8 +297,7 @@ export async function placeAreaTemplate(actor, radius, persistFlags = null, filt
       canvas.stage.off("mousemove", onMove);
       canvas.stage.off("mousedown", onConfirm);
       if (canvas.app?.view) canvas.app.view.oncontextmenu = null;
-      try { preview.destroy(); } catch (e) {}
-      initialLayer?.activate();
+      previa.destruir();
     };
 
     const onConfirm = async (event) => {
@@ -347,22 +319,10 @@ export async function placeAreaTemplate(actor, radius, persistFlags = null, filt
           return;
         }
       }
-      const finalData = doc.toObject();
-      finalData.x = pt.x;
-      finalData.y = pt.y;
       cleanup();
-      try {
-        const created = await canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [finalData]);
-        const actors = targetTokensInCircle(finalData.x, finalData.y, radius, filterFn);
-        resolve({ ok: true, actors, templateId: created?.[0]?.id || null });
-      } catch (e) {
-        // No V14 os MeasuredTemplates são um shim sobre Regions e a criação
-        // pode falhar/avisar. Mesmo sem o círculo visual, a área é resolvida
-        // nos tokens do local escolhido.
-        console.warn("Ligeia | falha ao criar template de área (seguindo sem o círculo):", e);
-        const actors = targetTokensInCircle(finalData.x, finalData.y, radius, filterFn);
-        resolve({ ok: true, actors, templateId: null });
-      }
+      const criados = await criarAreas(canvas.scene, [circleData(radius, pt.x, pt.y, persistFlags)]);
+      const actors = targetTokensInCircle(pt.x, pt.y, radius, filterFn);
+      resolve({ ok: true, actors, templateId: criados?.[0]?.id || null });
     };
 
     const onCancel = (event) => {
@@ -515,10 +475,7 @@ function targetTokensWhere(dentro, filterFn = null, excluirId = null) {
  * confirma (o botão direito cancela em qualquer fase).
  */
 export async function placeShapeTemplate(actor, spec, persistFlags = null, filterFn = null, maxRange = 0) {
-  const Base = MTObjectClass();
-  if (!Base) return { ok: true, actors: [], templateId: null };
-  const cls = CONFIG.MeasuredTemplate?.documentClass;
-  if (!cls) return { ok: true, actors: [], templateId: null };
+  if (!canvas?.scene) return { ok: true, actors: [], templateId: null };
 
   const token = actor.getActiveTokens?.(true)?.[0] || actor.getActiveTokens?.()?.[0];
   const centro = token?.center || { x: 0, y: 0 };
@@ -531,12 +488,16 @@ export async function placeShapeTemplate(actor, spec, persistFlags = null, filte
     ? coneData(spec.length, spec.angle, origem.x, origem.y, direcao, persistFlags, seguir)
     : rayData(spec.length, spec.width, origem.x, origem.y, direcao, persistFlags, seguir));
 
-  const doc = new cls(montaDados(), { parent: canvas.scene });
-  const preview = new Base(doc);
-  const initialLayer = canvas.activeLayer;
-  await preview.draw();
-  preview.layer.activate();
-  preview.layer.preview.addChild(preview);
+  const geoDaForma = () => (spec.kind === "cone"
+    ? { t: "cone", x: origem.x, y: origem.y, distance: spec.length, angle: spec.angle, direction: direcao }
+    : { t: "ray", x: origem.x, y: origem.y, distance: spec.length, width: spec.width, direction: direcao });
+
+  const previa = new PreviaDeArea(geoDaForma(), {
+    preenchimento: game.user.color?.css ?? game.user.color ?? "#ff9900",
+    borda: "#ffffff",
+  });
+  previa.desenhar();
+  const camada = previa.camada;
 
   const nomeForma = spec.kind === "cone" ? "cone" : "linha";
 
@@ -547,8 +508,8 @@ export async function placeShapeTemplate(actor, spec, persistFlags = null, filte
     let fase = spec.freeOrigin ? "posicao" : "direcao";
 
     const getPoint = (event) => {
-      if (typeof event.getLocalPosition === "function") return event.getLocalPosition(preview.layer);
-      if (event.data?.getLocalPosition) return event.data.getLocalPosition(preview.layer);
+      if (camada && typeof event.getLocalPosition === "function") return event.getLocalPosition(camada);
+      if (camada && event.data?.getLocalPosition) return event.data.getLocalPosition(camada);
       return { x: origem.x, y: origem.y };
     };
 
@@ -571,16 +532,15 @@ export async function placeShapeTemplate(actor, spec, persistFlags = null, filte
       const pt = getPoint(event);
       if (fase === "posicao") {
         origem = snap(pt);
-        doc.updateSource({ x: origem.x, y: origem.y });
+        previa.mover(origem.x, origem.y);
       } else {
         const dx = pt.x - origem.x;
         const dy = pt.y - origem.y;
         if (dx || dy) {
           direcao = Math.atan2(dy, dx) * 180 / Math.PI;
-          doc.updateSource({ direction: direcao });
+          previa.girar(direcao);
         }
       }
-      preview.refresh();
     };
 
     const cleanup = () => {
@@ -588,8 +548,7 @@ export async function placeShapeTemplate(actor, spec, persistFlags = null, filte
       canvas.stage.off("mousemove", onMove);
       canvas.stage.off("mousedown", onClick);
       if (canvas.app?.view) canvas.app.view.oncontextmenu = null;
-      try { preview.destroy(); } catch (e) {}
-      initialLayer?.activate();
+      previa.destruir();
     };
 
     // O cone e a linha PARTEM do token de quem age: ele está na origem, e
@@ -616,27 +575,17 @@ export async function placeShapeTemplate(actor, spec, persistFlags = null, filte
           }
         }
         origem = pt;
-        doc.updateSource({ x: origem.x, y: origem.y });
-        preview.refresh();
+        previa.mover(origem.x, origem.y);
         fase = "direcao";
         ui.notifications?.info("Agora gire a linha e clique para confirmar (botão direito cancela).");
         return;
       }
 
       // Fase final: confirma a forma.
-      const finalData = doc.toObject();
-      finalData.x = origem.x;
-      finalData.y = origem.y;
-      finalData.direction = direcao;
+      const finalData = montaDados();
       cleanup();
-      let templateId = null;
-      try {
-        const created = await canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [finalData]);
-        templateId = created?.[0]?.id || null;
-      } catch (e) {
-        console.warn(`Ligeia | falha ao criar template de ${nomeForma} (seguindo sem o desenho):`, e);
-      }
-      resolve({ ok: true, actors: mirar(finalData), templateId });
+      const criados = await criarAreas(canvas.scene, [finalData]);
+      resolve({ ok: true, actors: mirar(finalData), templateId: criados?.[0]?.id || null });
     };
 
     const onCancel = (event) => {
@@ -688,35 +637,6 @@ export async function placeTemplateForAction(actor, item, action) {
   // Alcance da ação (fórmula resolvida com o conjurador): em ÁREA, limita a
   // distância máxima do CENTRO do círculo até o token (0 = ilimitado).
   const maxRange = resolveEffectValue(action.range, actor);
-
-  // --- Compatibilidade V14: sem Measured Templates ---
-  // Não há como desenhar o círculo (o documento foi removido). Degradamos:
-  //  - aura: mira quem está no raio ao redor do token do lançador;
-  //  - área: usa os alvos atualmente mirados (o jogador seleciona os alvos).
-  if (!measuredTemplatesAvailable()) {
-    if (action.persistArea) {
-      ui.notifications?.warn("Emanação persistente (área/aura contínua) ainda não é suportada no Foundry V14 — os templates visuais serão reescritos para Regions. A ação será resolvida uma vez.");
-    }
-    if (mode === "aura") {
-      const token = actor.getActiveTokens?.(true)?.[0] || actor.getActiveTokens?.()?.[0];
-      if (token?.center) {
-        const actors = targetTokensInCircle(token.center.x, token.center.y, radius, filterFn);
-        ui.notifications?.info(`Aura de ${radius}m resolvida ao redor de ${actor.name} (sem círculo visual no V14).`);
-        return { proceed: true, actors, templateId: null };
-      }
-      return { proceed: true, actors: [], templateId: null };
-    }
-    // linha/cone/área: usa os alvos mirados (aplicando o filtro de alvos)
-    let targeted = Array.from(game.user?.targets ?? []).map((t) => t.actor).filter(Boolean);
-    if (filterFn) targeted = targeted.filter(filterFn);
-    // Cone e linha partem de quem age: ele não entra na própria forma,
-    // mesmo que esteja mirado por engano.
-    if (mode === "line" || mode === "cone" || mode === "lineCustom") {
-      targeted = targeted.filter((a) => a !== actor);
-    }
-    ui.notifications?.info(`Área de ${radius}m: usando os alvos mirados (sem círculo visual no V14). Mire os alvos atingidos.`);
-    return { proceed: true, actors: targeted, templateId: null };
-  }
 
   // Se a ação cria emanação persistente, monta os metadados para gravar na
   // flag do template (usados para refazer a rolagem por turno).

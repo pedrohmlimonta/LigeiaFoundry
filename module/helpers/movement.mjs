@@ -238,6 +238,46 @@ async function moveToken(tokenDoc, centerDest, teleport, ignoreWalls = false) {
   return "relayed";
 }
 
+/**
+ * PÕE O TOKEN PARA FORA DE UMA ÁREA.
+ *
+ * Quem calcula por onde se sai é areas.mjs (`pontoForaDaArea`): num círculo
+ * é a reta do centro para fora, num cone ou numa linha é o lado mais curto.
+ * Aqui é o movimento em si — e ele respeita parede: se houver uma entre o
+ * token e a saída, ele para nela em vez de atravessá-la, mesmo que isso o
+ * deixe ainda dentro da área. Empurrão não é teleporte.
+ *
+ * O encaixe no grid é conferido: encaixar pode jogar o token de volta para
+ * dentro, e nesse caso vale o ponto cru, fora da casa certinha, porque
+ * estar fora é o que o efeito promete.
+ *
+ * @param {TokenDocument} tokenDoc
+ * @param {object} area        o documento da área (region ou template)
+ * @param {number} margemM     metros a mais, além da borda
+ * @returns {Promise<{ok:boolean, motivo?:string, metros?:number, parede?:boolean}>}
+ */
+export async function empurrarParaForaDaArea(tokenDoc, area, margemM = 0) {
+  if (!tokenDoc || !area) return { ok: false, motivo: "sem área" };
+  const { pontoForaDaArea, pontoNaArea } = await import("./areas.mjs");
+  const de = centerOf(tokenDoc);
+  const saida = pontoForaDaArea(area, de, metersToPx(margemM));
+  if (!saida) return { ok: false, motivo: "já estava fora" };
+
+  // Parede no caminho: o empurrão para nela.
+  const { point, blocked } = clampToWalls(de, saida);
+  let destino = snapCenter(point);
+  // Encaixar no grid pode devolver o token para dentro: então não encaixa.
+  if (pontoNaArea(area, destino) && !pontoNaArea(area, point)) destino = point;
+
+  const movido = await moveToken(tokenDoc, destino, false, false);
+  if (!movido) return { ok: false, motivo: "não foi possível mover" };
+  return {
+    ok: true,
+    parede: !!blocked,
+    metros: Math.round(pxToMeters(Math.hypot(destino.x - de.x, destino.y - de.y)) * 10) / 10,
+  };
+}
+
 /** Apenas UM GM processa os pedidos (evita movimento duplicado). */
 function isResponsibleGM() {
   const gms = game.users.filter((u) => u.isGM && u.active);

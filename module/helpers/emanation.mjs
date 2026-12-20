@@ -4,7 +4,10 @@
  * dentro delas.
  *
  * - Uma "área" é fixa num ponto; uma "aura" segue o token de origem.
- * - Os metadados ficam na flag `ligeia-rpg.emanation` do MeasuredTemplate.
+ * - Os metadados ficam na flag `ligeia-rpg.emanation` da área. Onde a área
+ *   mora (Region no V14, MeasuredTemplate no V13) é assunto de areas.mjs:
+ *   aqui ninguém toca em `Scene#templates`, que no V14 é atalho obsoleto e
+ *   gritava no console a cada passo do token.
  * - O disparo acontece no início do turno de cada combatente (hook de
  *   atualização do combate). A duração é controlada por rodadas (ou até o
  *   fim da cena) e os templates expirados são removidos.
@@ -15,6 +18,10 @@
 
 import { rollItemAction, passesAreaFilter } from "./dice.mjs";
 import { areaFilterOverrideFor, actionIsAvailable, emanationEffectsOf, normalizeKey, durationExpired } from "./effects.mjs";
+import {
+  areasDaCena, pontoNaArea, geometriaDe, apagarAreas, atualizarAreas, moverAreas,
+} from "./areas.mjs";
+import { classeDeAnimacao } from "./compat.mjs";
 
 const FLAG_SCOPE = "ligeia-rpg";
 const FLAG_KEY = "emanation";
@@ -24,14 +31,11 @@ export function emanationOf(template) {
   return template?.flags?.[FLAG_SCOPE]?.[FLAG_KEY] || null;
 }
 
-/** Todos os templates de emanação da cena ativa. */
+/** Todas as áreas de emanação da cena ativa. */
 export function emanationTemplates(scene) {
   const sc = scene || canvas?.scene;
   if (!sc) return [];
-  // V14 removeu os Measured Templates: scene.templates pode não existir.
-  const templates = sc.templates;
-  if (!templates?.filter) return [];
-  return templates.filter((t) => !!emanationOf(t));
+  return areasDaCena(sc).filter((t) => !!emanationOf(t));
 }
 
 /**
@@ -39,13 +43,12 @@ export function emanationTemplates(scene) {
  * "follow" (auras simples e emanações novas) e — por compatibilidade com
  * áreas já colocadas antes desta versão — emanações de aura cujo
  * sourceTokenId aponte para o token.
- * @returns {Array} documentos de MeasuredTemplate
+ * @returns {Array} documentos de área
  */
 function templatesFollowing(scene, tokenId) {
   const sc = scene || canvas?.scene;
-  const templates = sc?.templates;
-  if (!templates?.filter || !tokenId) return [];
-  return templates.filter((t) => {
+  if (!sc || !tokenId) return [];
+  return areasDaCena(sc).filter((t) => {
     const lig = t.getFlag?.("ligeia-rpg") ?? t.flags?.["ligeia-rpg"];
     if (lig?.follow === tokenId) return true;
     const ema = lig?.emanation;
@@ -64,30 +67,27 @@ function shouldHandleFor(doc) {
 }
 const shouldMoveAuras = shouldHandleFor;
 
-/** Remove templates de uma cena, ignorando erros de permissão. */
+/** Remove áreas de uma cena, ignorando erros de permissão. */
 async function deleteTemplates(scene, ids) {
-  if (!scene || !ids?.length) return;
-  try { await scene.deleteEmbeddedDocuments("MeasuredTemplate", ids); }
-  catch (e) { console.warn("Ligeia | falha ao remover área de aura:", e); }
+  await apagarAreas(scene, ids);
 }
 
-/** Converte raio (unidades do grid) para pixels. */
-function radiusToPx(radiusUnits) {
-  const grid = canvas.grid;
-  return (radiusUnits / grid.distance) * grid.size;
-}
-
-/** Um ponto (px) está dentro do círculo do template? */
+/**
+ * Um ponto (px) está dentro da área?
+ *
+ * Quem responde é a própria área (ver areas.mjs). Antes isto era um círculo
+ * na marra, o que tratava cone e linha como círculo — agora cada forma é
+ * testada como ela é.
+ */
 function isPointInTemplate(px, py, template) {
-  const r = radiusToPx(template.distance || 0);
-  return Math.hypot(px - template.x, py - template.y) <= r + 0.5;
+  return pontoNaArea(template, { x: px, y: py });
 }
 
 /**
  * Resolve a ação associada a uma emanação a partir das flags.
  * @returns {{actor, item, action}|null}
  */
-async function resolveEmanationAction(ema) {
+export async function resolveEmanationAction(ema) {
   let item = null;
   let action = null;
   let actor = null;
@@ -137,7 +137,7 @@ export function emanationHasTurnContent(a) {
  * Dispara a rolagem/efeito de uma emanação contra UM ator-alvo (o que iniciou
  * o turno dentro da área). Reaproveita rollItemAction com override de alvo.
  */
-async function triggerEmanationOn(ema, targetActor) {
+async function triggerEmanationOn(ema, targetActor, templateId = null) {
   const resolved = await resolveEmanationAction(ema);
   if (!resolved) return;
   const { actor, item, action } = resolved;
@@ -190,6 +190,8 @@ async function triggerEmanationOn(ema, targetActor) {
     overrideTargets: [targetActor],
     hidden: actor.system?.rollHidden ?? false,
     frozenAttackTotal: frozen,
+    // Qual área disparou: é dela que o efeito de empurrão tira o alvo.
+    areaId: templateId,
   });
 }
 
@@ -216,7 +218,7 @@ async function handleTurnStart(combatant) {
     // A fonte só é afetada se a ação marcar persistAffectsSelf.
     if (!ema.affectsSelf && ema.actorUuid === targetActor.uuid) continue;
     if (!isPointInTemplate(cx, cy, template)) continue;
-    await triggerEmanationOn(ema, targetActor);
+    await triggerEmanationOn(ema, targetActor, template.id);
   }
 }
 
@@ -242,9 +244,9 @@ async function handleRoundAdvance(combat) {
       updates.push({ _id: template.id, [`flags.${FLAG_SCOPE}.${FLAG_KEY}.remaining`]: remaining });
     }
   }
-  if (updates.length) await scene.updateEmbeddedDocuments("MeasuredTemplate", updates);
+  if (updates.length) await atualizarAreas(scene, updates);
   if (toDelete.length) {
-    await scene.deleteEmbeddedDocuments("MeasuredTemplate", toDelete);
+    await apagarAreas(scene, toDelete);
     ui.notifications?.info(`${toDelete.length} emanação(ões) expiraram.`);
   }
 }
@@ -270,45 +272,15 @@ async function handleTokenMove(tokenDoc, dest) {
   const following = templatesFollowing(scene, tokenDoc.id);
   if (!following.length) return;
 
-  // A área é REFEITA (some e reaparece no destino) em vez de movida.
-  // Motivo: no V14 os Measured Templates são um shim sobre Template Regions
-  // e atualizar x/y do documento NÃO reposiciona a área desenhada — a aura
-  // ficava para trás. Recriar funciona no V13 e no V14; o custo é um piscar
-  // no momento em que o token para.
-  const ids = [];
-  const creations = [];
-  for (const t of following) {
-    // Flags lidas do documento vivo: no V14 o template vem de uma Region e o
-    // toObject() pode não trazê-las de volta, então reanexamos explicitamente.
-    const lig = t.getFlag?.("ligeia-rpg") ?? t.flags?.["ligeia-rpg"] ?? null;
-    let data;
-    try { data = t.toObject ? t.toObject() : foundry.utils.deepClone(t); }
-    catch (e) { data = null; }
-    // Reconstrução mínima caso o toObject não sirva como dado de criação.
-    if (!data || typeof data !== "object") data = {};
-    data.t = data.t || "circle";
-    data.distance = data.distance ?? t.distance ?? lig?.emanation?.radius ?? 0;
-    data.direction = data.direction ?? 0;
-    data.user = data.user || t.user || game.user.id;
-    if (data.fillColor === undefined && t.fillColor !== undefined) data.fillColor = t.fillColor;
-    // Sem _id (é uma criação nova) e no centro do token no destino.
-    delete data._id;
-    delete data.id;
-    data.x = cx;
-    data.y = cy;
-    // Preserva TODAS as flags (dados da emanação: ataque congelado, rodadas
-    // restantes, item de origem, âncora do token...).
-    if (lig) data.flags = { ...(data.flags || {}), "ligeia-rpg": foundry.utils.deepClone(lig) };
-    creations.push(data);
-    ids.push(t.id);
-  }
-
-  try {
-    await scene.deleteEmbeddedDocuments("MeasuredTemplate", ids);
-    await scene.createEmbeddedDocuments("MeasuredTemplate", creations);
-  } catch (e) {
-    console.warn("Ligeia | falha ao reposicionar a área da aura:", e);
-  }
+  // A aura é MOVIDA, não refeita.
+  //
+  // Durante um tempo ela foi apagada e recriada no destino, porque mexer em
+  // x/y do template no V14 não reposicionava nada: o template era um atalho
+  // sobre uma region, e o atalho não repassava a mudança para a forma. Agora
+  // que areas.mjs mexe na region de verdade, mover funciona nas duas
+  // gerações — e some o piscar, some a troca de id a cada passo e some a
+  // enxurrada de criação/remoção no log.
+  await moverAreas(scene, following.map((t) => ({ id: t.id, x: cx, y: cy })));
 }
 
 /**
@@ -335,7 +307,7 @@ async function handleTokenEnter(tokenDoc, oldCenter, newCenter) {
     const nowInside = isPointInTemplate(newCenter.x, newCenter.y, template);
     // Só dispara na TRANSIÇÃO de fora → dentro (não a cada passo dentro).
     if (!wasInside && nowInside) {
-      await triggerEmanationOn(ema, targetActor);
+      await triggerEmanationOn(ema, targetActor, template.id);
     }
   }
 }
@@ -454,9 +426,10 @@ export async function resyncEffectAuras(actor) {
       // Aura de efeito não se sustenta por ação: quem paga é o efeito.
       sustain: "",
     };
+    const raioAtual = Number(geometriaDe(antiga)?.distance);
     if (!antiga) {
       paraCriar.push({ pedida, flags });
-    } else if (Number(antiga.distance) !== Number(pedida.radius)) {
+    } else if (raioAtual !== Number(pedida.radius)) {
       paraAtualizar.push({
         _id: antiga.id,
         distance: pedida.radius,
@@ -466,10 +439,7 @@ export async function resyncEffectAuras(actor) {
   }
 
   if (paraApagar.length) await deleteTemplates(scene, paraApagar);
-  if (paraAtualizar.length) {
-    try { await scene.updateEmbeddedDocuments("MeasuredTemplate", paraAtualizar); }
-    catch (e) { console.warn("Ligeia | falha ao ajustar a aura de efeito:", e); }
-  }
+  if (paraAtualizar.length) await atualizarAreas(scene, paraAtualizar);
   for (const { pedida, flags } of paraCriar) {
     try {
       const { placeAuraTemplate } = await import("./template.mjs");
@@ -555,9 +525,12 @@ export function registerEmanationHooks() {
     if (followsThis) {
       try {
         const obj = tokenDoc.object;
-        if (obj && options?.animate !== false && typeof CanvasAnimation !== "undefined") {
+        // A classe vem do namespace, não do global: tocar o global
+        // `CanvasAnimation` avisa no console a cada passo do token.
+        const Anim = classeDeAnimacao();
+        if (obj && options?.animate !== false && Anim) {
           const name = obj.animationName || `Token.${tokenDoc.id}.animate`;
-          const anim = CanvasAnimation.getAnimation?.(name);
+          const anim = Anim.getAnimation?.(name);
           if (anim?.promise) await anim.promise;
         }
       } catch (e) { /* sem animação disponível; segue */ }
@@ -602,6 +575,6 @@ export function registerEmanationHooks() {
     const ids = emanationTemplates(scene)
       .filter((t) => (emanationOf(t)?.rounds || 0) > 0)
       .map((t) => t.id);
-    if (ids.length) await scene.deleteEmbeddedDocuments("MeasuredTemplate", ids);
+    if (ids.length) await apagarAreas(scene, ids);
   });
 }

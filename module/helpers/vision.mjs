@@ -50,6 +50,7 @@
  */
 
 import { effectIsActive, resolveEffectValue, durationFrom } from "./effects.mjs";
+import { areaPorId, geometriaDe, apagarAreas } from "./areas.mjs";
 
 /** Tipos de efeito tratados aqui. */
 export const VISION_TYPES = new Set(["vision", "light", "visionBlock"]);
@@ -500,7 +501,7 @@ export async function syncAllVision() {
 export async function acenderLuzDeArea(actor, action, templateId, { magica = false } = {}) {
   if (!templateId || !actor) return null;
   const cena = globalThis.canvas?.scene;
-  const tpl = cena?.templates?.get?.(templateId);
+  const tpl = areaPorId(cena, templateId);
   if (!tpl) return null;
 
   const luzes = (action?.appliesEffects || []).filter(
@@ -598,7 +599,7 @@ export async function acenderEArrumarArea(actor, action, templateId, { magica = 
       ),
     };
     if (!emanationHasTurnContent(semLuz)) {
-      await globalThis.canvas?.scene?.deleteEmbeddedDocuments("MeasuredTemplate", [templateId]);
+      await apagarAreas(globalThis.canvas?.scene, [templateId]);
     }
   } catch (e) {
     // Sem permissão para apagar: a mancha fica, e a luz não depende dela.
@@ -614,14 +615,18 @@ export async function acenderEArrumarArea(actor, action, templateId, { magica = 
  * conjurou. Nesses, a luz vai para o meio do alcance, na direção da forma.
  */
 export function centroDaArea(tpl) {
-  const x = Number(tpl?.x) || 0;
-  const y = Number(tpl?.y) || 0;
-  const tipo = tpl?.t || tpl?.type;
-  if (tipo !== "cone" && tipo !== "ray") return { x, y };
+  // A geometria sai normalizada de areas.mjs: no V14 a área é uma region e
+  // ler `tpl.x` direto devolveria undefined — a luz nasceria no canto do
+  // mapa em vez do meio da área.
+  const g = geometriaDe(tpl) || { x: Number(tpl?.x) || 0, y: Number(tpl?.y) || 0 };
+  const x = Number(g.x) || 0;
+  const y = Number(g.y) || 0;
+  const tipo = g.t;
+  if (tipo !== "cone" && tipo !== "ray" && tipo !== "line") return { x, y };
   const gs = globalThis.canvas?.grid?.size || 100;
   const uni = globalThis.canvas?.grid?.distance || 1;
-  const metade = ((Number(tpl?.distance) || 0) / 2) * (gs / uni);
-  const rad = ((Number(tpl?.direction) || 0) * Math.PI) / 180;
+  const metade = ((Number(g.distance) || 0) / 2) * (gs / uni);
+  const rad = ((Number(g.direction) || 0) * Math.PI) / 180;
   return { x: x + Math.cos(rad) * metade, y: y + Math.sin(rad) * metade };
 }
 

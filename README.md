@@ -401,8 +401,12 @@ delas. São duas espécies, cada uma com a sua caixa no editor de ações:
 | **Esta ação é uma defesa (reação)** | toma o lugar da esquiva ou do bloqueio; pode trocar o atributo da rolagem e essa mesma rolagem pode disparar os efeitos. Resolvida **depois** da rolagem, que ela precisa. |
 | **Esta ação é uma reação ativável (não muda a defesa)** | não encosta na rolagem de defesa: acontece **antes** dela, a tempo de o que fizer já valer na defesa e no ataque — um escudo que some +1D, um passo que sai do alcance, uma redução de dano. |
 
-As duas custam obrigatoriamente uma reação — o seletor de custo é imposto — e
-só uma é usada por ataque. Marcar as duas na mesma ação não cria uma terceira
+Entre as duas caixas, no editor da ação, mora uma terceira — **"esta ação é
+uma barreira"** — que não é uma reação e não pede nada de ninguém na hora:
+ela é uma área que fica de pé esperando (ver *Barreira*, mais abaixo).
+
+As duas reações custam obrigatoriamente uma reação — o seletor de custo é
+imposto — e só uma é usada por ataque. Marcar as duas na mesma ação não cria uma terceira
 espécie: a defesa manda. Não responder a tempo, ou fechar a caixa, é defender
 normalmente: ninguém perde a defesa por não ter visto a pergunta.
 
@@ -608,6 +612,47 @@ uma aura em volta de quem o carrega: o valor do efeito é o raio, e o texto ao
 lado nomeia a ação que a aura dispara a cada turno (vazio = só o círculo). A
 aura nasce quando o efeito fica ativo e some quando ele sai.
 
+### Barreira
+A caixa **"esta ação é uma barreira"**, logo abaixo da de defesa, faz a área
+da ação ficar **entre o golpe e quem está dentro dela**. Quem ataca alguém lá
+dentro rola **uma vez só**, e esse mesmo total precisa vencer duas coisas, em
+ordem: primeiro a rolagem da barreira e, se passar, a defesa do alvo. Falhando
+na barreira, o ataque para ali — o alvo nem chega a se defender, porque o
+golpe não chegou nele.
+
+A rolagem da barreira é de **quem a ergueu**, nunca do alvo:
+
+| "Refazer a rolagem de ataque a cada vez" | A barreira vale |
+|---|---|
+| desmarcada (padrão) | o total rolado quando ela subiu, congelado |
+| marcada | uma rolagem nova de quem a ergueu, a cada ataque que chega |
+
+O alvo, de um jeito ou de outro, rola a defesa dele normalmente — o que muda
+é só o número da casca.
+
+A barreira precisa de **emanação contínua** marcada: sem área não há casca.
+Quem está dentro junto com o alvo **não** é barrado (de dentro não há casca
+entre os dois), e o **filtro da área** decide quem ela protege — uma barreira
+"só aliados" deixa o inimigo que entrou nela à própria sorte. Havendo mais de
+uma barreira entre o golpe e o alvo, o ataque precisa vencer todas.
+
+### Empurrar para fora da área
+Um tipo de efeito que não modifica nada: ele tira o alvo de dentro da área.
+Quem é afetado é posto **para fora**, pelo caminho mais curto — num círculo,
+pela reta que sai do centro; num cone ou numa linha, pelo lado. O valor do
+efeito é a **folga em metros** além da borda (0 = encostado nela, do lado de
+fora).
+
+Juntando-o a uma emanação contínua com gatilho **"ao entrar"**, a área vira
+intransponível: cada entrada empurra de novo, e ninguém consegue ficar lá
+dentro. Serve de aura de repulsa, de muro de vento, de campo que não deixa
+ninguém encostar.
+
+**Parede segura o empurrão.** Havendo uma entre o alvo e a saída, ele para
+nela em vez de atravessá-la — e nesse caso continua dentro da área, porque
+pedra é pedra. O cartão da ação diz quantos metros ele andou e se parou numa
+parede.
+
 ### Moedas e o preço dos equipamentos
 A bolsa fica no topo dos **Equipamentos**, com as quatro peças: **PL** platina,
 **PO** ouro, **PP** prata e **PC** cobre. Cada uma vale dez da seguinte —
@@ -794,11 +839,40 @@ de Itens.
 ---
 
 ## Notas técnicas
-- Foundry **V13 e V14** (compatibilidade declarada até a geração 14).
-- **Nota V14:** o Foundry V14 removeu os *Measured Templates*. Enquanto a
-  área/aura visual não é reescrita para *Template Regions*, no V14 as ações de
-  área/aura ainda funcionam (afetam os alvos), porém sem o círculo visual, e a
-  emanação persistente fica desativada. No V13 tudo funciona normalmente.
+- Foundry **V13 e V14**, verificado em **14.370** (Stable 12) e declarado até
+  a geração 14. A única mudança quebrada dessa versão é o `deltaTime` do
+  `CalendarData#onUpdateWorldTime`, que o sistema não usa: o que ele escuta é
+  o gancho `updateWorldTime`, em quatro lugares (efeitos por tempo, criaturas
+  e equipamentos conjurados, e áreas de duração em horas ou mais).
+- **Áreas no V14.** O V14 apagou o documento *MeasuredTemplate* — foi a
+  primeira vez que o Foundry tirou um tipo de documento do core — e o que era
+  um template passou a ser uma **Region** da cena. `Scene#templates` ainda
+  existe, mas só como atalho de compatibilidade: a cada leitura ele
+  reconstrói um template para cada region, e cada reconstrução dessas cospe um
+  aviso de API obsoleta no console (com uma aura no mapa isso virava
+  enxurrada, porque a aura confere as áreas a cada passo do token).
+  `module/helpers/areas.mjs` é o **único** lugar do sistema que fala com
+  qualquer uma das duas APIs: ele grava, lê, move e apaga na coleção certa de
+  cada geração, e entrega sempre a mesma geometria
+  (`t, x, y, distance, direction, angle, width`) para o resto do sistema. O
+  desenho da área enquanto ela é posicionada é nosso, em PIXI
+  (`module/helpers/area-preview.mjs`), pela mesma conta de geometria que cria
+  a área de verdade e que decide quem é atingido — assim o que aparece na tela
+  é exatamente o que vai pegar. Ganhos de caminho: a aura agora é **movida**
+  em vez de apagada e recriada a cada passo, e cone e linha passaram a ser
+  testados como a forma que são, em vez de como um círculo.
+- **Nada de API aposentada.** As classes que o V13 tirou do escopo global
+  (`Dialog`, `FilePicker`, `CanvasAnimation`, `TextEditor`, `DragDrop`…) são
+  alcançadas pelo namespace em que elas moram hoje, e não pelo global antigo:
+  o global ainda funciona no V14, mas cospe um aviso no console a cada uso e
+  some no V15/V16. `helpers/compat.mjs` é quem resolve isso num lugar só
+  (`classeDeAnimacao`, `classeDeArquivos`, `dialogoAntigo`). O sistema também
+  não usa nada do que o V14 removeu de vez — o helper `{{select}}` do
+  Handlebars, os utilitários globais (`mergeObject`, `deepClone`, `randomID`…),
+  `Math.clamped`, `game.template`, `Die`, `ActiveEffect#apply` — nem o
+  `template.json`, porque os schemas vêm dos DataModels. As mensagens de chat
+  gravam `whisper`/`blind` direto, que é o que o `ChatMessage.applyMode` do V14
+  grava, em vez do `rollMode` que ele aposentou.
 - DataModels (`foundry.abstract.TypeDataModel`) para Ator e Item.
 - Sheets em **ApplicationV2** (`foundry.applications.*`).
 - Interface **somente em português (pt-BR)**.

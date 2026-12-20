@@ -21,6 +21,10 @@
  * um muro de pedra conjurado de um muro de pedra construído.
  */
 
+import {
+  areasDaCena, areaPorId, pontoNaArea, geometriaDe, apagarAreasEstrito,
+} from "./areas.mjs";
+
 const FLAG = "ligeia-rpg";
 
 /** A marca que uma área mágica carrega. */
@@ -64,26 +68,13 @@ export function isAntiMagicZone(tpl) {
 }
 
 /**
- * O ponto está dentro de um template?
+ * O ponto está dentro de uma área?
  *
- * Usa a forma de verdade quando o Foundry a oferece (o objeto do template
- * sabe dizer); na falta dela, cai no raio, que é o bastante para círculo e
- * aura — as formas em que a anti-magia é usada quase sempre.
+ * Quem sabe a forma de verdade é a própria área (ver areas.mjs) — inclusive
+ * cone e linha, que antes eram tratados como círculo aqui.
  */
 export function pontoDentro(tpl, ponto) {
-  if (!tpl || !ponto) return false;
-  const obj = tpl.object || tpl;
-  try {
-    if (typeof obj.testPoint === "function") return obj.testPoint(ponto);
-    const forma = obj.shape;
-    if (forma && typeof forma.contains === "function") {
-      return forma.contains(ponto.x - tpl.x, ponto.y - tpl.y);
-    }
-  } catch (e) { /* cai no raio */ }
-  const gs = globalThis.canvas?.grid?.size || 100;
-  const uni = globalThis.canvas?.grid?.distance || 1;
-  const raio = ((Number(tpl.distance) || 0) * gs) / uni;
-  return Math.hypot(ponto.x - tpl.x, ponto.y - tpl.y) <= raio;
+  return pontoNaArea(tpl, ponto);
 }
 
 /**
@@ -93,7 +84,7 @@ export function pontoDentro(tpl, ponto) {
 export function zonasEm(ponto) {
   const cena = globalThis.canvas?.scene;
   if (!cena || !ponto) return [];
-  return (cena.templates || []).filter((t) => isAntiMagicZone(t) && pontoDentro(t, ponto));
+  return areasDaCena(cena).filter((t) => isAntiMagicZone(t) && pontoDentro(t, ponto));
 }
 
 /** O token está dentro de alguma zona de anti-magia? */
@@ -144,9 +135,13 @@ export function magiaPermitida(item, actor, { ponto = null } = {}) {
 export async function dissiparMagiaEm(zona) {
   const cena = globalThis.canvas?.scene;
   if (!cena || !zona) return 0;
-  const alvos = (cena.templates || []).filter(
-    (t) => t.id !== zona.id && isMagicArea(t) && pontoDentro(zona, { x: t.x, y: t.y }),
-  );
+  // O centro de cada área sai da geometria normalizada: no V14 a área é uma
+  // region e `t.x` simplesmente não existe nela.
+  const alvos = areasDaCena(cena).filter((t) => {
+    if (t.id === zona.id || !isMagicArea(t)) return false;
+    const g = geometriaDe(t);
+    return !!g && pontoDentro(zona, { x: g.x, y: g.y });
+  });
   // As LUZES mágicas da região também se desfazem: elas não vivem presas ao
   // template, e sim a um efeito na ficha de quem as acendeu — sem isto, a
   // tocha conjurada continuaria acesa depois de a área sumir.
@@ -170,7 +165,7 @@ export async function dissiparMagiaEm(zona) {
     }
   }
   try {
-    await cena.deleteEmbeddedDocuments("MeasuredTemplate", alvos.map((t) => t.id));
+    await apagarAreasEstrito(cena, alvos.map((t) => t.id));
     return alvos.length + luzes;
   } catch (e) {
     console.warn("Ligeia RPG | não foi possível dissipar as áreas mágicas:", e);
@@ -185,9 +180,9 @@ export async function dissiparMagiaEm(zona) {
 export async function dissiparComoGM(pedido) {
   const cena = globalThis.game?.scenes?.get?.(pedido.sceneId);
   if (!cena) throw new Error("cena não encontrada");
-  const ids = (pedido.ids || []).filter((id) => isMagicArea(cena.templates?.get?.(id)));
+  const ids = (pedido.ids || []).filter((id) => isMagicArea(areaPorId(cena, id)));
   if (!ids.length) return { ids: [] };
-  await cena.deleteEmbeddedDocuments("MeasuredTemplate", ids);
+  await apagarAreasEstrito(cena, ids);
   return { ids };
 }
 
@@ -199,7 +194,7 @@ export async function dissiparComoGM(pedido) {
  */
 export async function arrumarAreaMagica(item, action, templateId) {
   const cena = globalThis.canvas?.scene;
-  const tpl = cena?.templates?.get?.(templateId);
+  const tpl = areaPorId(cena, templateId);
   if (!tpl) return 0;
   const marcas = marcasDoTemplate(item, action);
   if (marcas) {

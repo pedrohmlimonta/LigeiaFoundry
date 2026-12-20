@@ -7,6 +7,7 @@ import { rollSingleEndEffect } from "../helpers/turn-effects.mjs";
 import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp } from "../apps/roll-dialog.mjs";
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
+import { classeDeArquivos } from "../helpers/compat.mjs";
 import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabel,
          XP_SOURCES, nextLevelAt, heritageCost } from "../helpers/xp.mjs";
 import { purseOf, itemPriceInCopper, spendCopper, copperLabel, coinLabel,
@@ -428,6 +429,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         // "Item aplicado" não tem alvo: o efeito só segura os itens que
         // a ação pôs na ficha, e quem os lista é o próprio efeito.
         case "granted": return { all: "—" };
+        // Nem o empurrão: ele tira o alvo da área, e o valor é a folga.
+        case "pushOut": return { all: "—" };
         default: return rollTargets;
       }
     };
@@ -558,6 +561,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       dice: "Dados", rollDice: "Dados (rolagem)", bonus: "Bônus", stat: "Modifica", set: "Define",
       attr: "Atributo", damage: "Dano", rd: "Red. Dano", vuln: "Vulnerab.", tempHp: "Sobrevida", areaFilter: "Filtro de área", info: "Condição",
       vision: "Visão", light: "Luz", visionBlock: "Visão proibida",
+      restore: "Recuperação", pushOut: "Empurrão",
     };
     context.effectTargetLabels = {
       all: "todas", forca: "Força", agilidade: "Agilidade", vigor: "Vigor",
@@ -935,7 +939,13 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const current = foundry.utils.getProperty(this.document, attr);
     const defaultArtwork = this.document.constructor.getDefaultArtwork?.(this.document.toObject()) || {};
     const fallback = attr === "img" ? defaultArtwork.img : defaultArtwork.texture?.src;
-    const FP = foundry.applications.apps.FilePicker?.implementation || FilePicker;
+    // Pelo namespace, nunca pelo global: o global `FilePicker` avisa no
+    // console e some no V15.
+    const FP = classeDeArquivos();
+    if (!FP) {
+      ui.notifications?.warn("Esta versão do Foundry não oferece o seletor de arquivos.");
+      return;
+    }
     // Imagens de TOKEN aceitam vídeo (webm animado); o retrato da ficha, não.
     const ehToken = attr.startsWith("prototypeToken") || attr.startsWith("system.tokenArt");
     const fp = new FP({
@@ -992,6 +1002,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       action,
       overrideTargets: actors, // null em modos sem template (usa targeting normal)
       hidden: this.document.system.rollHidden ?? false,
+      // De onde o efeito de empurrão vai jogar quem for afetado para fora.
+      areaId: templateId,
     });
 
     // LUZ NA ÁREA: efeitos de luz marcados como "na área" acendem no centro
@@ -1013,7 +1025,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     // CD fixa pura a dificuldade já é constante e não precisa congelar.
     if (templateId && action.persistArea && action.canRoll && result?.atkRolled && canvas?.scene) {
       try {
-        const tpl = canvas.scene.templates.get(templateId);
+        const { areaPorId } = await import("../helpers/areas.mjs");
+        const tpl = areaPorId(canvas.scene, templateId);
         if (tpl) {
           await tpl.setFlag("ligeia-rpg", "emanation.attackTotal", Number(result.atkTotal) || 0);
         }

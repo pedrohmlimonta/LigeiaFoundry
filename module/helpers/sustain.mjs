@@ -144,8 +144,8 @@ export async function undoSustainLink(actor, ae) {
   if (s.kind === "template") {
     const cena = globalThis.game?.scenes?.get?.(s.sceneId) || globalThis.canvas?.scene;
     if (cena && s.templateId) {
-      try { await cena.deleteEmbeddedDocuments("MeasuredTemplate", [s.templateId]); }
-      catch (e) { console.warn("Ligeia | falha ao remover a área sustentada:", e); }
+      const { apagarAreas } = await import("./areas.mjs");
+      await apagarAreas(cena, [s.templateId]);
     }
     return nome;
   }

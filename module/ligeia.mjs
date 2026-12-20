@@ -2,6 +2,7 @@
  * Ligeia RPG — Sistema para Foundry VTT V13
  * Ponto de entrada (ES module).
  */
+import { dialogoAntigo } from "./helpers/compat.mjs";
 import { LigeiaActor } from "./documents/actor.mjs";
 import { LigeiaItem } from "./documents/item.mjs";
 import { LigeiaCombatant } from "./documents/combatant.mjs";
@@ -635,12 +636,14 @@ async function promptReplaceUniqueDefinition(actor, item, data, existing, label)
         modal: true,
       });
     } else {
-      // Fallback para o Dialog clássico.
-      confirmed = await Dialog.confirm({
+      // Rede de segurança: a caixa do ApplicationV1 pelo namespace (o global
+      // avisa no console e some no V16). Sem ela, não substitui.
+      const DialogAntigo = dialogoAntigo();
+      confirmed = DialogAntigo ? await DialogAntigo.confirm({
         title: `Substituir ${label}?`,
         content: `<p>${actor.name} já tem a ${label} <strong>${currentName}</strong>.</p>
                   <p>Deseja substituí-la por <strong>${newName}</strong>?</p>`,
-      });
+      }) : false;
     }
   } catch (e) {
     confirmed = false; // se o diálogo for fechado/cancelado, não substitui
