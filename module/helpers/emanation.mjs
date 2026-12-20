@@ -138,7 +138,7 @@ export function emanationHasTurnContent(a) {
  * Dispara a rolagem/efeito de uma emanação contra UM ator-alvo (o que iniciou
  * o turno dentro da área). Reaproveita rollItemAction com override de alvo.
  */
-async function triggerEmanationOn(ema, targetActor, templateId = null) {
+async function triggerEmanationOn(ema, targetActor, templateId = null, ponto = null) {
   const resolved = await resolveEmanationAction(ema);
   if (!resolved) return;
   const { actor, item, action } = resolved;
@@ -193,6 +193,12 @@ async function triggerEmanationOn(ema, targetActor, templateId = null) {
     frozenAttackTotal: frozen,
     // Qual área disparou: é dela que o efeito de empurrão tira o alvo.
     areaId: templateId,
+    // E ONDE o gatilho viu o token. Quem empurra usa este ponto em vez de
+    // perguntar de novo "ele está dentro?": a pergunta já foi respondida
+    // aqui, e refazê-la instantes depois dava respostas diferentes.
+    areaPonto: ponto && Number.isFinite(ponto.x)
+      ? { uuid: targetActor.uuid, x: ponto.x, y: ponto.y }
+      : null,
   });
 }
 
@@ -221,7 +227,7 @@ async function handleTurnStart(combatant) {
     // A fonte só é afetada se a ação marcar persistAffectsSelf.
     if (!ema.affectsSelf && ema.actorUuid === targetActor.uuid) continue;
     if (!isPointInTemplate(centro.x, centro.y, template, tokenDoc.elevation ?? 0)) continue;
-    await triggerEmanationOn(ema, targetActor, template.id);
+    await triggerEmanationOn(ema, targetActor, template.id, centro);
   }
 }
 
@@ -311,7 +317,8 @@ async function handleTokenEnter(tokenDoc, oldCenter, newCenter) {
     const nowInside = isPointInTemplate(newCenter.x, newCenter.y, template, alt);
     // Só dispara na TRANSIÇÃO de fora → dentro (não a cada passo dentro).
     if (!wasInside && nowInside) {
-      await triggerEmanationOn(ema, targetActor, template.id);
+      // `newCenter` é exatamente o ponto que acabou de ser julgado DENTRO.
+      await triggerEmanationOn(ema, targetActor, template.id, newCenter);
     }
   }
 }

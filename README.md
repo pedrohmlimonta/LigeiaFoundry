@@ -663,6 +663,11 @@ conjurador sair da área que acabou de criar.
 A ação precisa ter uma área: modo área, aura, cone ou linha (ou emanação
 contínua). Sem isso o sistema avisa e não move ninguém.
 
+Quando o empurrão vem do gatilho **"ao entrar"** de uma emanação, quem decide
+que o alvo entrou é o gatilho, e o empurrão parte do **ponto em que ele o
+viu** — não reabre a pergunta. Foi por reabri-la, instantes depois, que um
+alvo recém-entrado aparecia no cartão como "já estava fora".
+
 > O mesmo existe também como **tipo de efeito** ("Empurrar para fora da área",
 > ao aplicar), para quem quiser o empurrão como um entre vários efeitos
 > aplicados. Os dois fazem a mesma coisa; o do bloco de movimento é o caminho

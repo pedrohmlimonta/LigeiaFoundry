@@ -937,7 +937,7 @@ export async function applyConditionsToActor(actor, ids = []) {
  * personagem (self/area/aura com includeSelf). `acertou` indica se a defesa
  * falhou (ou se não houve defesa, em self/auto).
  */
-async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null, areaId = null }) {
+async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null, areaId = null, areaPonto = null }) {
   // Os efeitos que esta ação acabou de aplicar neste alvo, pelo fxId.
   const fxIdsNovos = [];
   // O que o alvo recebeu de itens — montado dentro do laço dos efeitos,
@@ -1269,7 +1269,10 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
             names.push(`${nome} (sem token na cena)`);
           } else {
             const { empurrarParaForaDaArea } = await import("./movement.mjs");
-            const r = await empurrarParaForaDaArea(tk.document, area, resolveEffectValue(ae.fxValue, caster));
+            // O ponto em que o gatilho viu este token, quando foi ele que
+            // disparou a área: é dali que o empurrão sai.
+            const de = (areaPonto && areaPonto.uuid === tActor.uuid) ? areaPonto : null;
+            const r = await empurrarParaForaDaArea(tk.document, area, resolveEffectValue(ae.fxValue, caster), { de });
             if (r.ok) {
               const extras = [`${r.metros}m`];
               if (r.parede) extras.push("parado na parede");
@@ -2436,7 +2439,7 @@ function surpriseDiceFor(actor, action, overrideTargets) {
   return preTargets.every((a) => actorHasCondition(a, "surpreso")) ? 1 : 0;
 }
 
-export async function rollItemAction({ actor, item, action, hidden = false, overrideTargets = null, frozenAttackTotal = null, preChain = null, areaId = null }) {
+export async function rollItemAction({ actor, item, action, hidden = false, overrideTargets = null, frozenAttackTotal = null, preChain = null, areaId = null, areaPonto = null }) {
   const cfg = CONFIG.LIGEIA || {};
   // Compatibilidade: se nenhuma ação for passada, usa a primeira do item.
   if (!action) action = (item.system.actions || [])[0];
@@ -3156,7 +3159,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
 
       // O desfecho por alvo alimenta as condições das ações em cadeia.
       const outcome = { dealtDamage: false, healed: false, drainBase: 0, drainScaling: 0 };
-      const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut, fxEscolhidos, formaEscolhida, areaId });
+      const detail = await resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls, healRoll, atkTotal, defTotal, dcTotal: effectiveDCFor(tActor), acertou, cfg, attackerMods: atkCond, caster: actor, item, outcome, isCrit: !!atkRoll?.isCritSuccess, sustainOut, removeOut, fxEscolhidos, formaEscolhida, areaId, areaPonto });
       hits.push({ actor: tActor, acertou, isSelf, ...outcome });
       // DUREZA GASTA: o equipamento atingido perde um ponto. Em zero ele
       // quebra, e o que estava no mapa some com ele — token e ficha avulsa.
@@ -3253,8 +3256,10 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         hits,
         actionOk,
         // De qual área o tipo "para fora da área" vai expulsar quem foi
-        // atingido: a que esta ação acabou de pôr no mapa.
+        // atingido: a que esta ação acabou de pôr no mapa, e o ponto em que
+        // o gatilho viu o alvo.
         areaId,
+        areaPonto,
         // Toca a animação PRESA aos tokens no instante do movimento, para que
         // ela acompanhe o deslize / vá junto no teleporte.
         onBeforeMove: () => playActionAnimation({ actor, item, action, targetActors: animTargets, attach: true }),

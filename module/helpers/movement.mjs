@@ -37,7 +37,7 @@ function gridDistance() { return canvas?.grid?.distance || 1; }
 /** Metros → pixels da cena. */
 
 import { resolveEffectValue } from "./effects.mjs";
-import { centroDeToken } from "./areas.mjs";
+import { centroDeToken, geometriaDe, pontoNaArea, pontoForaDaArea } from "./areas.mjs";
 export function metersToPx(m) { return (Number(m) || 0) / gridDistance() * gridSize(); }
 /** Pixels → metros da cena. */
 function pxToMeters(px) { return (px / gridSize()) * gridDistance(); }
@@ -256,20 +256,45 @@ async function moveToken(tokenDoc, centerDest, teleport, ignoreWalls = false) {
  * dentro, e nesse caso vale o ponto cru, fora da casa certinha, porque
  * estar fora é o que o efeito promete.
  *
+ * QUEM MANDA É QUEM CHAMOU. Se vier um ponto de partida (`de`), é dele que o
+ * empurrão sai, sem reabrir a pergunta "mas ele está mesmo dentro?". Isso
+ * existe porque o gatilho de ENTRADA da emanação já respondeu essa pergunta:
+ * ele viu o token cruzar a borda e foi por isso que a ação aconteceu. Deixar
+ * o empurrão perguntar de novo, alguns instantes depois, era deixar duas
+ * respostas diferentes para a mesma coisa — e a segunda chegava quando o
+ * token já havia andado mais um pedaço do caminho.
+ *
  * @param {TokenDocument} tokenDoc
  * @param {object} area        o documento da área (region ou template)
  * @param {number} margemM     metros a mais, além da borda
+ * @param {{x,y}|null} de      o ponto em que quem chamou viu o token
  * @returns {Promise<{ok:boolean, motivo?:string, metros?:number, parede?:boolean}>}
  */
-export async function empurrarParaForaDaArea(tokenDoc, area, margemM = 0) {
+export async function empurrarParaForaDaArea(tokenDoc, area, margemM = 0, { de = null } = {}) {
   if (!tokenDoc || !area) return { ok: false, motivo: "sem área" };
-  const { pontoForaDaArea, pontoNaArea } = await import("./areas.mjs");
-  const de = centerOf(tokenDoc);
-  const saida = pontoForaDaArea(area, de, metersToPx(margemM));
-  if (!saida) return { ok: false, motivo: "já estava fora" };
+  const g = geometriaDe(area);
+  // Uma recusa precisa dizer o que de fato houve: "já estava fora" para
+  // tudo escondia o caso em que a área não pôde sequer ser lida.
+  if (!g) return { ok: false, motivo: "não consegui ler a forma da área" };
+  const origem = (Number.isFinite(de?.x) && Number.isFinite(de?.y))
+    ? { x: de.x, y: de.y }
+    : centerOf(tokenDoc);
+  const emMetros = (px) => Math.round(pxToMeters(px) * 10) / 10;
+  const saida = pontoForaDaArea(area, origem, metersToPx(margemM));
+  if (!saida) {
+    // Os números vão na mensagem: quando isto reaparecer, o cartão já diz
+    // por quê, em vez de só dizer que não.
+    const dist = emMetros(Math.hypot(origem.x - (g.x || 0), origem.y - (g.y || 0)));
+    if (!pontoNaArea(area, origem)) {
+      return { ok: false, motivo: `já estava fora (${dist}m do centro, área de ${arredonda(g.distance)}m)` };
+    }
+    return { ok: false, motivo: `estava dentro (${dist}m do centro) mas não achei saída` };
+  }
 
-  // Parede no caminho: o empurrão para nela.
-  const { point, blocked } = clampToWalls(de, saida);
+  // A GEOMETRIA saiu de `origem` (onde quem chamou viu o token); o CAMINHO
+  // sai de onde o token está de fato, porque é por ele que a parede passa.
+  const real = centerOf(tokenDoc);
+  const { point, blocked } = clampToWalls(real, saida);
   let destino = snapCenter(point);
   // Encaixar no grid pode devolver o token para dentro: então não encaixa.
   if (pontoNaArea(area, destino) && !pontoNaArea(area, point)) destino = point;
@@ -279,8 +304,25 @@ export async function empurrarParaForaDaArea(tokenDoc, area, margemM = 0) {
   return {
     ok: true,
     parede: !!blocked,
-    metros: Math.round(pxToMeters(Math.hypot(destino.x - de.x, destino.y - de.y)) * 10) / 10,
+    metros: Math.round(pxToMeters(Math.hypot(destino.x - real.x, destino.y - real.y)) * 10) / 10,
   };
+}
+
+/**
+ * Por que ninguém foi empurrado — com os números, para a recusa poder ser
+ * conferida em vez de apenas acreditada.
+ */
+const arredonda = (n) => Math.round((Number(n) || 0) * 10) / 10;
+
+function motivoSemSaida(area, origem) {
+  const g = geometriaDe(area);
+  if (!g) return "não consegui ler a forma da área.";
+  const metros = (px) => Math.round(pxToMeters(px) * 10) / 10;
+  const dist = metros(Math.hypot(origem.x - (g.x || 0), origem.y - (g.y || 0)));
+  if (!pontoNaArea(area, origem)) {
+    return `já estava fora da área (${dist}m do centro, área de ${arredonda(g.distance)}m).`;
+  }
+  return `estava dentro (${dist}m do centro), mas não achei saída.`;
 }
 
 /** Apenas UM GM processa os pedidos (evita movimento duplicado). */
@@ -448,7 +490,7 @@ function directionalDestination(mv, moverC, refC) {
  *   animação presa ao token, de modo que ela acompanhe o deslocamento.
  * @returns {Promise<string>} HTML com as linhas para o chat
  */
-export async function executeActionMovement({ caster, action, hits = [], actionOk = true, onBeforeMove = null, areaId = null }) {
+export async function executeActionMovement({ caster, action, hits = [], actionOk = true, onBeforeMove = null, areaId = null, areaPonto = null }) {
   const mvRaw = action?.movement;
   if (!mvRaw?.enabled) return "";
   // A distância aceita fórmula com @variáveis, como os demais campos da ação;
@@ -548,9 +590,10 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
     let dest = null;
 
     if (foraDaArea) {
-      dest = pontoForaDaArea(areaDoc, originC, metersToPx(mv.distance));
+      const origem = (areaPonto && areaPonto.uuid === caster.uuid) ? areaPonto : originC;
+      dest = pontoForaDaArea(areaDoc, origem, metersToPx(mv.distance));
       if (!dest) {
-        lines.push(`<div class="lig-move-line muted"><strong>${caster.name}</strong>: já estava fora da área.</div>`);
+        lines.push(`<div class="lig-move-line muted"><strong>${caster.name}</strong>: ${motivoSemSaida(areaDoc, origem)}</div>`);
         return lines.join("");
       }
     } else if (mv.kind === "teleport" || mv.kind === "place") {
@@ -580,9 +623,12 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
     let dest = null;
 
     if (foraDaArea) {
-      dest = pontoForaDaArea(areaDoc, tCenter, metersToPx(mv.distance));
+      // O ponto em que o gatilho viu este alvo manda sobre a leitura de
+      // agora: foi aquele que decidiu que ele entrou.
+      const origem = (areaPonto && areaPonto.uuid === tActor.uuid) ? areaPonto : tCenter;
+      dest = pontoForaDaArea(areaDoc, origem, metersToPx(mv.distance));
       if (!dest) {
-        lines.push(`<div class="lig-move-line muted"><strong>${tActor.name}</strong>: já estava fora da área.</div>`);
+        lines.push(`<div class="lig-move-line muted"><strong>${tActor.name}</strong>: ${motivoSemSaida(areaDoc, origem)}</div>`);
         continue;
       }
     } else if (mv.kind === "teleport" || mv.kind === "place") {
