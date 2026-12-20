@@ -394,6 +394,7 @@ const KIND_LABEL = {
   pull: "puxado",
   lateral: "deslocado lateralmente",
   place: "movido (telecinese)",
+  outOfArea: "empurrado para fora da área",
 };
 
 /**
@@ -442,7 +443,7 @@ function directionalDestination(mv, moverC, refC) {
  *   animação presa ao token, de modo que ela acompanhe o deslocamento.
  * @returns {Promise<string>} HTML com as linhas para o chat
  */
-export async function executeActionMovement({ caster, action, hits = [], actionOk = true, onBeforeMove = null }) {
+export async function executeActionMovement({ caster, action, hits = [], actionOk = true, onBeforeMove = null, areaId = null }) {
   const mvRaw = action?.movement;
   if (!mvRaw?.enabled) return "";
   // A distância aceita fórmula com @variáveis, como os demais campos da ação;
@@ -457,6 +458,26 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
   const teleport = mv.kind === "teleport";
   const ignoreWalls = teleport || !!mv.ignoreWalls;
   const lines = [];
+
+  // PARA FORA DA ÁREA: o destino não vem de uma direção, vem da FORMA da
+  // área — e por isso este tipo precisa de uma área para empurrar para fora
+  // dela. É a área que esta própria ação acabou de criar.
+  const foraDaArea = mv.kind === "outOfArea";
+  let areaDoc = null;
+  let pontoForaDaArea = null;
+  let pontoNaArea = null;
+  if (foraDaArea) {
+    const A = await import("./areas.mjs");
+    pontoForaDaArea = A.pontoForaDaArea;
+    pontoNaArea = A.pontoNaArea;
+    areaDoc = A.areaPorId(canvas?.scene, areaId);
+    if (!areaDoc) {
+      ui.notifications?.warn(
+        "Empurrar para fora da área precisa de uma área: ponha esta ação em modo área, aura, cone ou linha.",
+      );
+      return "";
+    }
+  }
 
   const casterToken = tokenOf(caster);
   // Alvos atingidos que não são o próprio conjurador.
@@ -488,6 +509,16 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
       blocked = r.blocked;
       if (mv.snap !== false) dest = snapCenter(dest);
     }
+    // PARA FORA DA ÁREA: encaixar no grid pode devolver o token para DENTRO
+    // da área da qual ele está sendo expulso. Aí vale o ponto sem encaixe,
+    // porque estar fora é o que este movimento promete e a casa certinha é o
+    // que ele pode abrir mão. Se quem o deixou dentro foi a PAREDE, o ponto
+    // sem encaixe também está dentro e nada muda: ninguém atravessa pedra.
+    if (areaDoc && mv.snap !== false && pontoNaArea(areaDoc, dest)) {
+      const semEncaixe = mag ? mag.point
+        : (ignoreWalls ? destCenter : clampToWalls(centerOf(tokenDoc), destCenter).point);
+      if (!pontoNaArea(areaDoc, semEncaixe)) dest = semEncaixe;
+    }
     const moved = pxToMeters(Math.hypot(dest.x - centerOf(tokenDoc).x, dest.y - centerOf(tokenDoc).y));
     const res = await moveToken(tokenDoc, dest, teleport, ignoreWalls);
     const verb = KIND_LABEL[mv.kind] || "movido";
@@ -511,7 +542,13 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
     const originC = centerOf(casterToken);
     let dest = null;
 
-    if (mv.kind === "teleport" || mv.kind === "place") {
+    if (foraDaArea) {
+      dest = pontoForaDaArea(areaDoc, originC, metersToPx(mv.distance));
+      if (!dest) {
+        lines.push(`<div class="lig-move-line muted"><strong>${caster.name}</strong>: já estava fora da área.</div>`);
+        return lines.join("");
+      }
+    } else if (mv.kind === "teleport" || mv.kind === "place") {
       dest = await pickPoint(originC, metersToPx(mv.distance),
         `Escolha o destino${mv.distance > 0 ? ` (até ${mv.distance}m)` : ""} — botão direito cancela.`);
       if (!dest) return "";
@@ -537,7 +574,13 @@ export async function executeActionMovement({ caster, action, hits = [], actionO
     const tCenter = centerOf(tToken);
     let dest = null;
 
-    if (mv.kind === "teleport" || mv.kind === "place") {
+    if (foraDaArea) {
+      dest = pontoForaDaArea(areaDoc, tCenter, metersToPx(mv.distance));
+      if (!dest) {
+        lines.push(`<div class="lig-move-line muted"><strong>${tActor.name}</strong>: já estava fora da área.</div>`);
+        continue;
+      }
+    } else if (mv.kind === "teleport" || mv.kind === "place") {
       // O alcance é medido a partir do CONJURADOR (é o poder dele que alcança
       // até ali), não da posição atual do alvo.
       if (!casterToken) {

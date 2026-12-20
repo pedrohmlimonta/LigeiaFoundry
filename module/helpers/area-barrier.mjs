@@ -20,15 +20,26 @@
  * exige uma rolagem NOVA de quem ergueu a barreira. O alvo, de um jeito ou de
  * outro, sempre rola a defesa dele normalmente.
  *
+ * QUEM A BARREIRA PROTEGE
+ * ---------------------------------------------------------------------------
+ * Três caixas, independentes e que somam: **todos**, **só aliados** e **só
+ * inimigos** (aliados + inimigos dá no mesmo que todos; nenhuma marcada vale
+ * como todos). Elas são separadas do filtro de alvos da área de propósito: o
+ * filtro diz quem a AÇÃO atinge, as caixas dizem quem a CASCA defende — e
+ * uma barreira que machuca quem entra e protege quem já estava dentro é uma
+ * coisa perfeitamente razoável de se querer.
+ *
+ * Aliado e inimigo são decididos pela mesma régua do resto do sistema, e o
+ * lado é relativo a QUEM ERGUEU a barreira: "só aliados" quer dizer os
+ * aliados dele.
+ *
  * QUEM A BARREIRA NÃO BARRA
  * ---------------------------------------------------------------------------
  * Quem está dentro junto com o alvo: a barreira é uma casca, e de dentro dela
- * não há casca entre os dois. E quem o filtro da área não protege — uma
- * barreira "só aliados" deixa o inimigo lá dentro à própria sorte.
+ * não há casca entre os dois.
  */
 
 import { areasDaCena, pontoNaArea } from "./areas.mjs";
-import { areaFilterOverrideFor } from "./effects.mjs";
 
 const FLAG = "ligeia-rpg";
 
@@ -37,6 +48,28 @@ export function emanacaoDe(area) {
   if (!area) return null;
   const lig = (area.getFlag?.(FLAG) ?? area.flags?.[FLAG]) || null;
   return lig?.emanation || null;
+}
+
+/**
+ * A barreira protege este alvo?
+ *
+ * @param {object} ema      a emanação da área
+ * @param {object} dono     quem ergueu a barreira
+ * @param {object} alvo     quem está levando o ataque
+ * @param {Function} passa  a régua de lado do sistema (passesAreaFilter)
+ */
+export function barreiraProtege(ema, dono, alvo, passa) {
+  const todos = !!ema?.barrierAll;
+  const aliados = !!ema?.barrierAllies;
+  const inimigos = !!ema?.barrierEnemies;
+  // Marcar as duas pontas é o mesmo que marcar todos; nenhuma marcada
+  // também, senão a barreira ficaria de pé sem defender ninguém.
+  if (todos || (aliados && inimigos) || (!aliados && !inimigos)) return true;
+  // Sem dono não há lado de referência: na dúvida, protege.
+  if (!dono || typeof passa !== "function") return true;
+  if (aliados && passa(dono, alvo, "allies")) return true;
+  if (inimigos && passa(dono, alvo, "enemies")) return true;
+  return false;
 }
 
 /** Esta ação ergue uma barreira? */
@@ -54,11 +87,16 @@ export function centroDoToken(actor) {
   const tks = actor?.getActiveTokens?.(true) || actor?.getActiveTokens?.() || [];
   const tk = tks[0];
   if (!tk) return null;
-  if (tk.center) return { x: tk.center.x, y: tk.center.y };
   const doc = tk.document || tk;
+  const elevation = Number(doc?.elevation) || 0;
+  if (tk.center) return { x: tk.center.x, y: tk.center.y, elevation };
   const gs = globalThis.canvas?.grid?.size || 100;
   if (!Number.isFinite(doc?.x)) return null;
-  return { x: doc.x + ((doc.width ?? 1) * gs) / 2, y: doc.y + ((doc.height ?? 1) * gs) / 2 };
+  return {
+    x: doc.x + ((doc.width ?? 1) * gs) / 2,
+    y: doc.y + ((doc.height ?? 1) * gs) / 2,
+    elevation,
+  };
 }
 
 /**
@@ -77,9 +115,9 @@ export function barreirasEntre(alvo, atacante, scene = null) {
   for (const area of areasDaCena(scene)) {
     const ema = emanacaoDe(area);
     if (!ema?.isBarrier) continue;
-    if (!pontoNaArea(area, centroAlvo)) continue;
+    if (!pontoNaArea(area, centroAlvo, centroAlvo.elevation)) continue;
     // De dentro da casca não há casca entre os dois.
-    if (centroAtk && pontoNaArea(area, centroAtk)) continue;
+    if (centroAtk && pontoNaArea(area, centroAtk, centroAtk.elevation)) continue;
     out.push({ area, ema });
   }
   return out;
@@ -146,12 +184,9 @@ export async function conferirBarreiras({ atacante, alvo, total, scene = null })
       resolvido = await resolveEmanationAction(z.ema);
     } catch (e) { resolvido = null; }
 
-    // O filtro da área decide QUEM a barreira protege: uma barreira de
-    // aliados não faz nada por quem ela não considera aliado.
-    if (resolvido?.actor && resolvido?.action) {
-      const filtro = areaFilterOverrideFor(resolvido.actor) || resolvido.action.areaFilter;
-      if (!passesAreaFilter(resolvido.actor, alvo, filtro)) continue;
-    }
+    // As caixas da barreira decidem quem ela protege — e não o filtro de
+    // alvos da área, que é outra pergunta (quem a ação atinge).
+    if (!barreiraProtege(z.ema, resolvido?.actor, alvo, passesAreaFilter)) continue;
 
     const valor = await valorDaBarreira(z.ema, resolvido);
     if (valor == null) continue; // barreira sem rolagem não barra nada

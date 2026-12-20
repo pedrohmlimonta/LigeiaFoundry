@@ -138,8 +138,12 @@ function buildEmanationFlags(actor, item, action) {
     // também para a barreira: com isto ligado, cada ataque que chega exige
     // uma rolagem nova de quem a ergueu.
     rerollAttack: !!action.persistRerollAttack,
-    // BARREIRA: a área fica entre o golpe e quem está dentro dela.
+    // BARREIRA: a área fica entre o golpe e quem está dentro dela, e as três
+    // caixas dizem quem ela defende (ver helpers/area-barrier.mjs).
     isBarrier: !!action.isBarrier,
+    barrierAll: !!action.barrierAll,
+    barrierAllies: !!action.barrierAllies,
+    barrierEnemies: !!action.barrierEnemies,
     // Gatilho: "turn" (início do turno dentro), "enter" (ao entrar) ou "both".
     trigger: action.persistTrigger || "both",
     // SUSTENTAÇÃO: ação cobrada de quem criou a área, a cada turno dela,

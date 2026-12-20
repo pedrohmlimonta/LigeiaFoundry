@@ -396,17 +396,19 @@ export function actionEntryField() {
       }),
       { initial: [] },
     ),
-    // Efeito de MOVIMENTO: teleporta, empurra, puxa, desloca lateralmente ou
-    // reposiciona (telecinese) o alvo ou o próprio conjurador. Aciona sob as
-    // mesmas regras da ação (CD fixa / resistida / ambas / automático).
+    // Efeito de MOVIMENTO: teleporta, empurra, puxa, desloca lateralmente,
+    // reposiciona (telecinese) ou joga para FORA DA ÁREA o alvo ou o próprio
+    // conjurador. Aciona sob as mesmas regras da ação (CD fixa / resistida /
+    // ambas / automático).
     movement: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
       kind: new fields.StringField({
         initial: "push",
-        choices: ["teleport", "push", "pull", "lateral", "place"],
+        choices: ["teleport", "push", "pull", "lateral", "place", "outOfArea"],
       }),
       who: new fields.StringField({ initial: "targets", choices: ["self", "targets"] }),
-      // Distância em metros. Em teleporte/telecinese, 0 = sem limite.
+      // Distância em metros. Em teleporte/telecinese, 0 = sem limite; em
+      // "para fora da área", é a folga além da borda.
       distance: new fields.StringField({ blank: true, initial: "0" }),
       lateralSide: new fields.StringField({ initial: "right", choices: ["left", "right"] }),
       // Ignora paredes (sempre verdadeiro no teleporte).
@@ -713,6 +715,14 @@ export function actionEntryField() {
     // ergueu: fixa por padrão, refeita a cada ataque se a emanação marcar
     // "refazer a rolagem de ataque a cada vez".
     isBarrier: new fields.BooleanField({ initial: false }),
+    // QUEM a barreira protege. São caixas independentes e SOMAM-SE: marcar
+    // aliados e inimigos dá no mesmo que marcar todos. Nenhuma marcada vale
+    // como "todos", para uma barreira nunca ficar de pé sem proteger
+    // ninguém. Isto é separado do filtro de alvos da área: o filtro diz quem
+    // a AÇÃO atinge, estas caixas dizem quem a CASCA defende.
+    barrierAll: new fields.BooleanField({ initial: true }),
+    barrierAllies: new fields.BooleanField({ initial: false }),
+    barrierEnemies: new fields.BooleanField({ initial: false }),
     // ANTI-MAGIA: a área desta ação desfaz o que for mágico dentro dela e
     // impede que magia aconteça ali enquanto durar (ver helpers/anti-magic.mjs).
     isAntiMagic: new fields.BooleanField({ initial: false }),

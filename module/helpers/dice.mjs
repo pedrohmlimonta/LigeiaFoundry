@@ -3252,6 +3252,9 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
         action,
         hits,
         actionOk,
+        // De qual área o tipo "para fora da área" vai expulsar quem foi
+        // atingido: a que esta ação acabou de pôr no mapa.
+        areaId,
         // Toca a animação PRESA aos tokens no instante do movimento, para que
         // ela acompanhe o deslize / vá junto no teleporte.
         onBeforeMove: () => playActionAnimation({ actor, item, action, targetActors: animTargets, attach: true }),

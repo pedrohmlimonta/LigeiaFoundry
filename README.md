@@ -630,18 +630,43 @@ A rolagem da barreira é de **quem a ergueu**, nunca do alvo:
 O alvo, de um jeito ou de outro, rola a defesa dele normalmente — o que muda
 é só o número da casca.
 
+**Quem ela protege** sai de três caixas, logo abaixo da marcação de barreira:
+
+| Caixa | A casca defende |
+|---|---|
+| Protege todos | todo mundo que estiver dentro |
+| Protege só aliados | só os aliados de quem a ergueu |
+| Protege só inimigos | só os inimigos dele — a jaula que protege quem está presa nela |
+
+Elas **somam**: aliados + inimigos dá no mesmo que todos, e nenhuma marcada
+também vale como todos (uma casca de pé sem defender ninguém seria só enfeite
+caro). O lado é relativo a **quem ergueu** a barreira.
+
+Essas caixas são separadas do **filtro de alvos da área**, de propósito: o
+filtro diz quem a *ação atinge*, as caixas dizem quem a *casca defende*. Dá
+para a área machucar quem entra e a casca proteger quem já estava dentro.
+
 A barreira precisa de **emanação contínua** marcada: sem área não há casca.
-Quem está dentro junto com o alvo **não** é barrado (de dentro não há casca
-entre os dois), e o **filtro da área** decide quem ela protege — uma barreira
-"só aliados" deixa o inimigo que entrou nela à própria sorte. Havendo mais de
-uma barreira entre o golpe e o alvo, o ataque precisa vencer todas.
+Quem está dentro junto com o alvo **não** é barrado — de dentro não há casca
+entre os dois. Havendo mais de uma barreira entre o golpe e o alvo, o ataque
+precisa vencer todas.
 
 ### Empurrar para fora da área
-Um tipo de efeito que não modifica nada: ele tira o alvo de dentro da área.
-Quem é afetado é posto **para fora**, pelo caminho mais curto — num círculo,
-pela reta que sai do centro; num cone ou numa linha, pelo lado. O valor do
-efeito é a **folga em metros** além da borda (0 = encostado nela, do lado de
-fora).
+Fica no bloco **Move tokens**, em *Tipo*, ao lado de Empurrar, Puxar, Lateral,
+Telecinese e Teleporte — é um jeito de mover, não um efeito. Quem é afetado é
+posto **para fora** da área que a ação criou, pelo caminho mais curto: num
+círculo, pela reta que sai do centro; num cone ou numa linha, pelo lado. Nesse
+tipo o campo de distância vira **folga além da borda** (0 = encostado nela, do
+lado de fora), e o "quem se move" vale como nos demais — dá para o próprio
+conjurador sair da área que acabou de criar.
+
+A ação precisa ter uma área: modo área, aura, cone ou linha (ou emanação
+contínua). Sem isso o sistema avisa e não move ninguém.
+
+> O mesmo existe também como **tipo de efeito** ("Empurrar para fora da área",
+> ao aplicar), para quem quiser o empurrão como um entre vários efeitos
+> aplicados. Os dois fazem a mesma coisa; o do bloco de movimento é o caminho
+> normal.
 
 Juntando-o a uma emanação contínua com gatilho **"ao entrar"**, a área vira
 intransponível: cada entrada empurra de novo, e ninguém consegue ficar lá

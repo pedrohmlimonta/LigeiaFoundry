@@ -261,23 +261,46 @@ function geoDeDados(dados) {
   };
 }
 
+/** As formas que o sistema cria. Destas, a conta é nossa. */
+const NOSSAS_FORMAS = ["circle", "cone", "ray", "line"];
+
 /**
  * Um ponto está dentro da área?
  *
- * Quando o documento sabe responder — e no V14 a Region sabe — a pergunta é
- * dele: a forma de verdade é testada, cone é cone e linha é linha. A conta
- * à mão é a reserva, e ela cobre as três formas em vez de tratar tudo como
- * círculo, que era o que o sistema fazia antes.
+ * A conta é NOSSA para as formas que o sistema cria — círculo, cone e linha.
+ * É de propósito: é a mesma conta que escolhe os alvos na hora de ativar a
+ * área (targetTokensInCircle/Cone/Ray), então quem a área pega ao nascer e
+ * quem ela continua pegando depois nunca podem divergir.
+ *
+ * Perguntar à region parecia mais certo e custou caro: o `testPoint` do V14
+ * espera um ponto COM elevação (`{x, y, elevation}`), e chamado sem ela
+ * respondia "fora" para todo mundo, sempre. A área funcionava ao ser ativada
+ * — esse caminho usa a mira, que nunca passou por aqui — e nunca mais
+ * disparava: nem ao alguém entrar, nem no começo do turno de quem estava
+ * dentro. A barreira e a anti-magia caíam pelo mesmo buraco.
+ *
+ * A region só decide quando a forma NÃO é nossa (uma region desenhada à mão
+ * pelo Mestre), e aí o ponto vai com elevação, servindo as duas assinaturas
+ * que o `testPoint` já teve.
+ *
+ * O preço: um buraco que o Mestre recorte numa área nossa não é respeitado
+ * aqui, porque a conta olha a forma que gravamos, não a que ficou no mapa.
+ *
+ * @param {object} doc        a área
+ * @param {{x,y,elevation?}} ponto
+ * @param {number|null} elevacao  elevação de quem está sendo testado
  */
-export function pontoNaArea(doc, ponto) {
+export function pontoNaArea(doc, ponto, elevacao = null) {
   if (!doc || !ponto) return false;
+  const g = geometriaDe(doc);
+  if (g && NOSSAS_FORMAS.includes(g.t)) return pontoNaGeometria(g, ponto);
   if (typeof doc.testPoint === "function") {
-    try { return !!doc.testPoint({ x: ponto.x, y: ponto.y }); }
+    const alt = Number.isFinite(elevacao) ? Number(elevacao)
+      : (Number.isFinite(ponto.elevation) ? Number(ponto.elevation) : 0);
+    try { return !!doc.testPoint({ x: ponto.x, y: ponto.y, elevation: alt }, alt); }
     catch (e) { /* cai na conta à mão */ }
   }
-  const g = geometriaDe(doc);
-  if (!g) return false;
-  return pontoNaGeometria(g, ponto);
+  return g ? pontoNaGeometria(g, ponto) : false;
 }
 
 /** A conta à mão de "está dentro", nas três formas. */

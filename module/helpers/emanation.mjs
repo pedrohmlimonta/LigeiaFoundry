@@ -73,14 +73,14 @@ async function deleteTemplates(scene, ids) {
 }
 
 /**
- * Um ponto (px) está dentro da área?
+ * Um ponto (px) está dentro da área? (ver areas.mjs)
  *
- * Quem responde é a própria área (ver areas.mjs). Antes isto era um círculo
- * na marra, o que tratava cone e linha como círculo — agora cada forma é
- * testada como ela é.
+ * A elevação vai junto porque uma region do V14 responde por um ponto de
+ * três dimensões; nas formas que o sistema cria ela não muda nada, mas numa
+ * region desenhada pelo Mestre é ela que diz em que andar o token está.
  */
-function isPointInTemplate(px, py, template) {
-  return pontoNaArea(template, { x: px, y: py });
+function isPointInTemplate(px, py, template, elevacao = 0) {
+  return pontoNaArea(template, { x: px, y: py }, elevacao);
 }
 
 /**
@@ -217,7 +217,7 @@ async function handleTurnStart(combatant) {
     if (trig !== "turn" && trig !== "both") continue;
     // A fonte só é afetada se a ação marcar persistAffectsSelf.
     if (!ema.affectsSelf && ema.actorUuid === targetActor.uuid) continue;
-    if (!isPointInTemplate(cx, cy, template)) continue;
+    if (!isPointInTemplate(cx, cy, template, tokenDoc.elevation ?? 0)) continue;
     await triggerEmanationOn(ema, targetActor, template.id);
   }
 }
@@ -303,8 +303,9 @@ async function handleTokenEnter(tokenDoc, oldCenter, newCenter) {
     if (trig !== "enter" && trig !== "both") continue;
     // A fonte só é afetada se marcar persistAffectsSelf.
     if (!ema.affectsSelf && ema.actorUuid === targetActor.uuid) continue;
-    const wasInside = isPointInTemplate(oldCenter.x, oldCenter.y, template);
-    const nowInside = isPointInTemplate(newCenter.x, newCenter.y, template);
+    const alt = tokenDoc.elevation ?? 0;
+    const wasInside = isPointInTemplate(oldCenter.x, oldCenter.y, template, alt);
+    const nowInside = isPointInTemplate(newCenter.x, newCenter.y, template, alt);
     // Só dispara na TRANSIÇÃO de fora → dentro (não a cada passo dentro).
     if (!wasInside && nowInside) {
       await triggerEmanationOn(ema, targetActor, template.id);
