@@ -1022,6 +1022,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       reroll6: "roll",
       crit: "roll",
       fumble: "roll",
+      // O crítico automático mira as MESMAS rolagens que um bônus. Estava
+      // de fora do mapa: a linha caía no default "none" e o seletor vinha
+      // DESABILITADO, sem jeito de dizer em que rolagem o crítico vale.
+      autocrit: "roll",
       tempHp: "none",
       // Estes três têm conjunto próprio em TARGETS e estavam de fora do
       // mapa: a linha caía no default "none" e o seletor de alvo vinha
@@ -1038,6 +1042,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       size: "size",
       restore: "restore",
       info: "none",
+      // "Aplicar item" não mira nada: quem lista os itens é o próprio
+      // efeito. Fica declarado para não depender do default.
+      granted: "none",
     };
 
     // Enriquece cada efeito com as opções de alvo apropriadas e uma flag

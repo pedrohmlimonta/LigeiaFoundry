@@ -40,7 +40,7 @@ import { executarConjuracaoDeItens, conjuraEquipamento } from "./item-summon.mjs
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, splitCreatureTarget,
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX, WORD_TARGET_PREFIX, ITEM_TARGET_PREFIX, CREATURE_TARGET_PREFIX, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, creatureModKey, splitCreatureTarget,
          ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
@@ -366,23 +366,7 @@ export function itemTargetMods(actor, item, action = null) {
   const mapa = actor?.system?.itemMods;
   if (!mapa || !item) return vazio;
 
-  // Três maneiras de o efeito ter apontado para este item: pelo nome, pelo
-  // UUID inteiro e pelo id curto. O id também é aceito dentro de um UUID
-  // (Actor.xxx.Item.yyy), que é o que o "Copiar UUID" do Foundry entrega.
-  // Conjunto, não lista: a mesma chave encontrada por dois caminhos seria
-  // somada duas vezes, e o bônus sairia dobrado.
-  const chaves = new Set();
-  if (item.name) chaves.add(normalizeKey(item.name));
-  if (item.uuid) chaves.add(`#id:${item.uuid}`);
-  if (item.id) chaves.add(`#id:${item.id}`);
-  // Um UUID apontando para este item a partir de OUTRA ficha: o caminho
-  // difere, o id do item no fim dele não.
-  for (const k of Object.keys(mapa)) {
-    if (!k.startsWith("#id:")) continue;
-    const base = k.split(ITEM_ACTION_SEP)[0];
-    if (chaves.has(base)) continue;
-    if (item.id && base.slice(4).split(".").pop() === item.id) chaves.add(base);
-  }
+  const chaves = chavesDoItem(item, mapa);
 
   // E duas larguras: a do item inteiro e a de UMA ação dele.
   const rotuloAcao = normalizeKey(action?.label || "");
@@ -412,22 +396,121 @@ export function itemTargetMods(actor, item, action = null) {
 /**
  * O personagem crita AUTOMATICAMENTE nesta rolagem?
  *
- * Um efeito do tipo "crítico automático" marca alvos de rolagem (os mesmos
- * do bônus: um atributo, "todas", uma categoria de ataque/defesa...). Se
- * qualquer um dos alvos desta rolagem estiver marcado, o acerto é crítico
- * sem depender dos dados.
+ * Um efeito do tipo "crítico automático" marca alvos de rolagem — os mesmos
+ * do bônus, a lista inteira: "todas", um atributo, uma categoria de
+ * ataque/defesa, uma palavra arcana, uma tipagem de arma, um item da ficha
+ * ou um tipo de criatura do outro lado. Se qualquer alvo marcado valer para
+ * esta rolagem, os dados saem 6.
  *
  * @param {Actor} actor
  * @param {string} attrKey
  * @param {string|string[]} [categorias]
+ * @param {{item?:Item, action?:object, alvos?:Actor[]}} [ctx] O contexto que
+ *   os alvos mais específicos precisam para serem conferidos.
  * @returns {boolean}
  */
-export function hasAutoCrit(actor, attrKey, categorias = null) {
+/**
+ * Este alvo de rolagem vale para ESTA rolagem?
+ *
+ * É a mesma pergunta que cada balde de bônus responde do seu jeito (palavra
+ * arcana, tipagem de arma, item da ficha, tipo de criatura). Aqui ela é
+ * respondida UMA vez, com as mesmas regras, para o crítico automático poder
+ * mirar tudo o que o bônus mira — era o que faltava: a lista de alvos
+ * oferecia "tipo de arma" e "palavra arcana", e nenhum dos dois fazia nada.
+ *
+ * @param {string} alvo O alvo marcado no efeito, na forma canônica.
+ * @param {object} ctx
+ * @returns {boolean}
+ */
+function alvoValeNaRolagem(alvo, { actor, attrKey, cats, item, action, alvos }) {
+  if (!alvo) return false;
+  if (alvo === "all") return true;
+  if (attrKey && alvo === attrKey) return true;
+  if (cats.includes(alvo)) return true;
+
+  // PALAVRA ARCANA: como no bônus, só vale em rolagens de Conjuração, e só
+  // nas magias que carregam a palavra.
+  if (alvo.startsWith(WORD_TARGET_PREFIX)) {
+    if (attrKey !== "conjuracao" || !item) return false;
+    const p = alvo.slice(WORD_TARGET_PREFIX.length);
+    return !!p && arcaneWordsOf(item).includes(p);
+  }
+
+  // TIPAGEM DE ARMA: "arma" vale em qualquer arma tipada; "arma:Haste" só
+  // nas que têm aquela tipagem.
+  if (alvo === WEAPON_ANY_TARGET) return !!item && weaponTagsOf(item).length > 0;
+  if (alvo.startsWith(WEAPON_TAG_PREFIX)) {
+    if (!item) return false;
+    const tag = normalizeKey(alvo.slice(WEAPON_TAG_PREFIX.length));
+    return !!tag && weaponTagsOf(item).some((t) => normalizeKey(t) === tag);
+  }
+
+  // UM ITEM DA FICHA — e, se o efeito disse, uma ação dele só.
+  if (alvo.startsWith(ITEM_TARGET_PREFIX)) {
+    if (!item) return false;
+    const [base, soAcao] = alvo.slice(ITEM_TARGET_PREFIX.length).split(ITEM_ACTION_SEP);
+    if (!base) return false;
+    if (soAcao && normalizeKey(action?.label || "") !== soAcao) return false;
+    return chavesDoItem(item, actor?.system?.itemMods).has(base);
+  }
+
+  // TIPO DE CRIATURA do outro lado: vale quando TODO o outro lado casa,
+  // igual ao bônus (ver creatureTypeMods).
+  if (alvo === CREATURE_ANY_TARGET || alvo.startsWith(CREATURE_TARGET_PREFIX)) {
+    const lista = (Array.isArray(alvos) ? alvos : []).filter((a) => a && a !== actor);
+    if (!lista.length) return false;
+    if (alvo === CREATURE_ANY_TARGET) return true;
+    // creatureMatchesKey espera a CHAVE do balde ("morto_vivo",
+    // "humanoide:elfo"), não o alvo cru com o prefixo "criatura:".
+    const chave = creatureModKey(alvo);
+    return !!chave && lista.every((a) => creatureMatchesKey(a, chave));
+  }
+
+  return false;
+}
+
+export function hasAutoCrit(actor, attrKey, categorias = null, ctx = {}) {
   const marcados = actor?.system?.autoCrit;
   if (!Array.isArray(marcados) || !marcados.length) return false;
   const cats = Array.isArray(categorias) ? categorias : (categorias ? [categorias] : []);
-  const alvos = ["all", attrKey, ...cats].filter(Boolean);
-  return alvos.some((a) => marcados.includes(a));
+  const { item = null, action = null, alvos = null } = ctx || {};
+  return marcados.some((alvo) => alvoValeNaRolagem(String(alvo || ""), {
+    actor, attrKey, cats, item, action, alvos,
+  }));
+}
+
+/**
+ * Os nomes pelos quais um efeito pode ter apontado para ESTE item.
+ *
+ * Três maneiras: pelo nome, pelo UUID inteiro e pelo id curto. O id também
+ * é aceito dentro de um UUID (Actor.xxx.Item.yyy), que é o que o "Copiar
+ * UUID" do Foundry entrega. Conjunto, não lista: a mesma chave encontrada
+ * por dois caminhos seria somada duas vezes, e o bônus sairia dobrado.
+ *
+ * Saiu de dentro de itemTargetMods porque o crítico automático precisa da
+ * MESMA resposta: duas versões disso dariam dois veredictos para a mesma
+ * pergunta ("este efeito é deste item?").
+ *
+ * @param {Item} item
+ * @param {object} [mapa] Os baldes por item, quando houver — é deles que
+ *   saem os UUIDs de outras fichas que terminam neste mesmo item.
+ * @returns {Set<string>}
+ */
+export function chavesDoItem(item, mapa = null) {
+  const chaves = new Set();
+  if (!item) return chaves;
+  if (item.name) chaves.add(normalizeKey(item.name));
+  if (item.uuid) chaves.add(`#id:${item.uuid}`);
+  if (item.id) chaves.add(`#id:${item.id}`);
+  // Um UUID apontando para este item a partir de OUTRA ficha: o caminho
+  // difere, o id do item no fim dele não.
+  for (const k of Object.keys(mapa || {})) {
+    if (!k.startsWith("#id:")) continue;
+    const base = k.split(ITEM_ACTION_SEP)[0];
+    if (chaves.has(base)) continue;
+    if (item.id && base.slice(4).split(".").pop() === item.id) chaves.add(base);
+  }
+  return chaves;
 }
 
 export function weaponTagMods(actor, item) {
@@ -2427,6 +2510,10 @@ export async function rolarAtaqueDaAcao({
   // O que vale CONTRA o tipo de criatura do outro lado — na rolagem, só
   // quando todo o outro lado é do mesmo tipo (ver creatureTypeMods).
   const tipoM = creatureModsForRoll(actor, alvos);
+  // A mesma lista do outro lado que o bônus por tipo de criatura usou — o
+  // crítico automático não pode olhar para um conjunto diferente.
+  const alvosDoTipo = (Array.isArray(alvos) ? alvos.filter(Boolean)
+    : Array.from(game.user?.targets ?? []).map((t) => t.actor).filter(Boolean));
   // Surdo: -1D em rolagens de Conjuração.
   const attrCondDice = attributeConditionDice(actor, chave);
   // Surpreso: +1D para o atacante se o(s) alvo(s) diretos estão surpresos.
@@ -2450,7 +2537,7 @@ export async function rolarAtaqueDaAcao({
     failBonus: atkCrit.failBonus + wordM.failBonus + enchM.failBonus + tagM.failBonus + itemM.failBonus + tipoM.failBonus,
     // CRÍTICO AUTOMÁTICO: um efeito pode garantir o crítico nesta rolagem,
     // sem depender dos dados.
-    forceCrit: hasAutoCrit(actor, chave, atkCats),
+    forceCrit: hasAutoCrit(actor, chave, atkCats, { item, action, alvos: alvosDoTipo }),
   });
   // As partes da adjacência voltam junto: é delas que o cartão monta a nota
   // de "quem estava em volta" embaixo da rolagem.

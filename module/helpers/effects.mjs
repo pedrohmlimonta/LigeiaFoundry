@@ -749,6 +749,27 @@ function combineReroll(a, b) {
  */
 function applyEffectToMods(mods, effect, actor) {
   const t = effect.target || "all";
+
+  // CRÍTICO AUTOMÁTICO: marca o alvo de rolagem em que o personagem crita
+  // sem depender dos dados. Aceita os mesmos alvos do bônus de rolagem, e
+  // por isso é resolvido ANTES dos baldes por prefixo: o balde da palavra
+  // arcana (e os outros) só conhece tipos que viram número, e deixava cair
+  // no chão um crítico mirado numa palavra.
+  //
+  // O alvo é guardado na forma CANÔNICA — a mesma com que o balde do item
+  // guarda a chave dele —, para que a hora de casar não precise adivinhar
+  // acento, caixa ou o "@@ação" no fim.
+  if (effect.type === "autocrit") {
+    let alvo = String(t);
+    if (alvo.startsWith(ITEM_TARGET_PREFIX)) {
+      const base = itemTargetKey(alvo.slice(ITEM_TARGET_PREFIX.length));
+      if (!base) return;
+      const soAcao = normalizeKey(effect.targetAction || "");
+      alvo = `${ITEM_TARGET_PREFIX}${base}${soAcao ? `${ITEM_ACTION_SEP}${soAcao}` : ""}`;
+    }
+    mods.autocrit.add(alvo);
+    return;
+  }
   // Valor: número ou fórmula com as @variáveis do dono do efeito.
   const v = resolveEffectValue(effect.value, actor);
 
@@ -791,12 +812,6 @@ function applyEffectToMods(mods, effect, actor) {
     return;
   }
 
-  // CRÍTICO AUTOMÁTICO: marca o alvo de rolagem em que o personagem crita
-  // sem depender dos dados. Aceita os mesmos alvos do bônus de rolagem.
-  if (effect.type === "autocrit") {
-    mods.autocrit.add(String(effect.target || "all"));
-    return;
-  }
 
   // AÇÕES POR RODADA: o alvo diz QUAL ação ("acao:standard") e o valor,
   // quantas a mais — ou a menos, se for negativo.

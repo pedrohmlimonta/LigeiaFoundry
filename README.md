@@ -62,7 +62,10 @@ Cada Item pode conceder **efeitos mecânicos** quando ativo:
 - `dice` (+dados de melhoria), `bonus` (+resultado), `stat` (modifica valor
   derivado), `set` (define valor fixo), `damage`, `rd` (redução de dano),
   `autocrit` (crítico garantido na rolagem escolhida — os dados saem 6, e o
-  crítico vem por consequência), `immune` (imunidade a
+  crítico vem por consequência; mira a mesma lista do bônus de rolagem:
+  todas, um atributo, uma categoria de ataque/defesa, uma palavra arcana,
+  uma tipagem de arma, um item da ficha ou um tipo de criatura),
+  `immune` (imunidade a
   tipo de dano, condição, circunstância ou item) e `info` (condição textual).
 - O alvo de cada efeito pode ser um atributo, uma categoria de rolagem
   (ataque e defesa separados por corpo a corpo, distância e magia), uma
