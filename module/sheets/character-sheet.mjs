@@ -1,13 +1,14 @@
 /**
  * Ficha de Personagem do Ligeia — Foundry V13 (ApplicationV2).
  */
-import { rollLigeia, postRollToChat, rollItemAction, resolveAttr, rerollFor, critFor, spendItemCosts, applyDamageToActor, applyHealingToActor, actorRollData,
+import { rollLigeia, postRollToChat, rollItemAction, resolveAttr, rerollFor, critFor, hasAutoCrit, spendItemCosts, applyDamageToActor, applyHealingToActor, actorRollData,
          adjacencyMods } from "../helpers/dice.mjs";
 import { rollSingleEndEffect } from "../helpers/turn-effects.mjs";
 import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp } from "../apps/roll-dialog.mjs";
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
 import { classeDeArquivos } from "../helpers/compat.mjs";
+import { exportarFichaPdf } from "../helpers/sheet-pdf.mjs";
 import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabel,
          XP_SOURCES, nextLevelAt, heritageCost } from "../helpers/xp.mjs";
 import { purseOf, itemPriceInCopper, spendCopper, copperLabel, coinLabel,
@@ -65,6 +66,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       enchantItem: LigeiaCharacterSheet.#onEnchantItem,
       unenchantItem: LigeiaCharacterSheet.#onUnenchantItem,
       clearEffectAnim: LigeiaCharacterSheet.#onClearEffectAnim,
+      exportPdf: LigeiaCharacterSheet.#onExportPdf,
     },
     form: {
       submitOnChange: true,
@@ -1478,6 +1480,20 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /** Botão DESCANSAR: pergunta o local e aplica os efeitos do descanso. */
+  /**
+   * A ficha em PDF, no layout do livro: abre o documento pronto numa janela
+   * e chama a impressão, onde o "Salvar como PDF" do navegador faz o resto.
+   */
+  static async #onExportPdf() {
+    const actor = this.document;
+    const quantas = actor.items.filter((i) => i.type === "habilidade").length;
+    if (!quantas) {
+      ui.notifications?.warn(`${actor.name} não tem nenhuma habilidade para pôr no PDF.`);
+      return;
+    }
+    await exportarFichaPdf(actor);
+  }
+
   static async #onRest() {
     const actor = this.document;
     const proper = await foundry.applications.api.DialogV2.wait({
@@ -1558,6 +1574,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       bonus: (rm.all?.bonus || 0) + (attr.rollBonus || 0) + adj.bonus,
       reroll: rr,
       crit: cr,
+      forceCrit: hasAutoCrit(actor, key),
     });
   }
 
@@ -1565,7 +1582,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
    * Rola um atributo/secundário passando (se configurado) pela caixa de
    * rolagem, que permite ajustar bônus, dados, CD ou a defesa do alvo.
    */
-  static async #rollWithDialog({ actor, label, attribute, improvement, bonus, reroll, crit }) {
+  static async #rollWithDialog({ actor, label, attribute, improvement, bonus, reroll, crit, forceCrit = false }) {
     let imp = improvement;
     let bns = bonus;
     let baseDice = 2;
@@ -1637,6 +1654,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       reroll6: reroll.reroll6,
       critBonus: crit.critBonus,
       failBonus: crit.failBonus,
+      // Crítico garantido também vale fora do ataque: rolar Força na ficha
+      // com o efeito ligado em Força tira 6 nos dados.
+      forceCrit,
     });
 
     const hidden = !!actor.system.rollHidden;
@@ -1675,6 +1695,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       bonus: (rm.all?.bonus || 0) + (r.rollBonus || 0) + adj.bonus,
       reroll: rr,
       crit: cr,
+      forceCrit: hasAutoCrit(actor, key),
     });
   }
 }

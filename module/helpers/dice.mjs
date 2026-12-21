@@ -126,6 +126,24 @@ export async function rollLigeia({
     roll._total = sumKept(dieTerm0) + flat;
   }
 
+  // ----- CRÍTICO FORÇADO: os dados SAEM 6 -----
+  // O crítico garantido não é um carimbo no resultado: os dados mostram 6 de
+  // verdade. É a diferença entre "foi crítico, mas o ataque errou" e um
+  // crítico que vale alguma coisa — com 6 em todos os dados vivos a soma
+  // alcança o limiar de crítico sozinha, e o total é o melhor que aquele
+  // personagem poderia tirar contra a defesa do outro.
+  //
+  // Os dados já trocados por reroll ficam como estão: eles são o histórico
+  // que o cartão risca, e reescrevê-los contaria uma história que não houve.
+  if (forceCrit && dieTerm0) {
+    for (const r of dieTerm0.results) {
+      if (r.rerolled) continue;
+      r.result = 6;
+    }
+    recomputeKeep(dieTerm0, keepMode);
+    roll._total = sumKept(dieTerm0) + flat;
+  }
+
   // Extrai os dados individuais
   const dieTerm = roll.dice[0];
   const results = dieTerm ? dieTerm.results : [];
@@ -699,14 +717,6 @@ export function resolveAttr(actor, key) {
   return { value: 0, dice: 0, rollBonus: 0, rollDice: 0, key };
 }
 
-/**
- * Soma a Redução de Dano (RD) de um ator para um tipo de dano específico,
- * a partir dos efeitos ativos dos seus itens (type "rd"). Um efeito de RD
- * sem damageType (ou "all") reduz qualquer tipo.
- *
- * Requer importar effectIsActive de effects.mjs no chamador? Não — fazemos
- * aqui uma checagem simples de enabled + modo, espelhando a lógica.
- */
 /** Rótulo de um tipo de dano, tratando também o dano "Final". */
 export function dmgTypeLabel(type) {
   if (!type) return "";
@@ -715,28 +725,48 @@ export function dmgTypeLabel(type) {
   return cfg.damageTypes?.[type] || type;
 }
 
+/**
+ * A REDUÇÃO DE DANO (RD) de um ator contra um tipo de dano.
+ *
+ * Proteções contra o MESMO tipo de dano NÃO SE ACUMULAM: vale a maior. É a
+ * regra do livro, na seção "Não Se Acumulam" da Sessão 2 — *"Proteções
+ * contra um mesmo tipo de dano não se acumulam, é aplicada a proteção com
+ * maior valor."* Duas fontes de RD 2 e RD 3 contra contundente dão 3, não 5,
+ * e não importa de onde cada uma vem.
+ *
+ * Tipos DIFERENTES continuam cada um com a sua, porque esta conta é feita
+ * uma vez por tipo de dano: RD 2 de corte e RD 3 de contundente convivem
+ * sem se ver.
+ *
+ * Uma RD sem tipo (ou "all") protege contra qualquer dano, e por isso entra
+ * na mesma disputa do tipo que estiver sendo sofrido — ela também é uma
+ * proteção contra aquele dano. RD 2 geral com RD 3 contundente dá 3 contra
+ * contundente e 2 contra todo o resto.
+ *
+ * @returns {number} a maior proteção aplicável (0 se não houver nenhuma)
+ */
 export function damageReductionFor(actor, damageType) {
   // Dano "Final" não é redutível: ignora qualquer Redução de Dano.
   if (damageType === (CONFIG.LIGEIA?.finalDamageType || "final")) return 0;
   let rd = 0;
-  for (const item of actor.items) {
-    const mode = item.system?.mode;
-    const itemOn = mode === "active" ? !!item.system.active : true;
-    if (!itemOn) continue;
-    for (const e of item.system?.effects || []) {
-      if (e.type !== "rd" || e.enabled === false) continue;
-      const t = e.damageType || "";
-      if (!t || t === "all" || t === damageType) rd += resolveEffectValue(e.value, actor);
-    }
+  const disputa = (e) => {
+    if (e.type !== "rd" || e.enabled === false) return;
+    const t = e.damageType || "";
+    if (t && t !== "all" && t !== damageType) return;
+    // A maior vence. Começando em 0, uma RD negativa nunca piora o dano:
+    // dano a mais é assunto da vulnerabilidade, não da proteção.
+    rd = Math.max(rd, resolveEffectValue(e.value, actor));
+  };
+  for (const item of actor?.items || []) {
+    // activeEffectsOf cuida de modo (ativo/passivo), liga/desliga e nível
+    // B/A/E — a conferência manual que havia aqui ignorava o nível, então
+    // uma RD de nível épico contava numa habilidade ainda básica.
+    for (const e of activeEffectsOf(item)) disputa(e);
   }
-  // Efeitos aplicados na ficha (buffs de resistência) também contam.
-  for (const ae of actor.system?.appliedEffects || []) {
+  // Efeitos aplicados na ficha (buffs de resistência) entram na mesma disputa.
+  for (const ae of actor?.system?.appliedEffects || []) {
     if (ae.disabled) continue;
-    for (const e of ae.effects || []) {
-      if (e.type !== "rd" || e.enabled === false) continue;
-      const t = e.damageType || "";
-      if (!t || t === "all" || t === damageType) rd += resolveEffectValue(e.value, actor);
-    }
+    for (const e of ae.effects || []) disputa(e);
   }
   return rd;
 }

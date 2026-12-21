@@ -61,7 +61,8 @@ reinicie o Foundry.
 Cada Item pode conceder **efeitos mecânicos** quando ativo:
 - `dice` (+dados de melhoria), `bonus` (+resultado), `stat` (modifica valor
   derivado), `set` (define valor fixo), `damage`, `rd` (redução de dano),
-  `autocrit` (crítico garantido na rolagem escolhida), `immune` (imunidade a
+  `autocrit` (crítico garantido na rolagem escolhida — os dados saem 6, e o
+  crítico vem por consequência), `immune` (imunidade a
   tipo de dano, condição, circunstância ou item) e `info` (condição textual).
 - O alvo de cada efeito pode ser um atributo, uma categoria de rolagem
   (ataque e defesa separados por corpo a corpo, distância e magia), uma
@@ -216,6 +217,27 @@ quem era dono do personagem, e o token passa a ser o dela. A cópia nasce com
 o efeito **Transformado em…** dentro: **apagar esse efeito devolve a ficha e
 o token de antes** e a cópia some — e a duração em rodadas faz isso sozinha
 quando chega a zero. Dá para levar os PV atuais para a forma nova.
+
+### Redução de dano: vale a maior, não a soma
+Proteções contra o **mesmo tipo de dano não se acumulam** — vale a maior. É a
+regra do livro, na seção *Não Se Acumulam* da Sessão 2: *"Proteções contra um
+mesmo tipo de dano não se acumulam, é aplicada a proteção com maior valor."*
+
+| Você tem | Contra contundente | Contra corte |
+|---|---|---|
+| RD 2 contundente **e** RD 3 contundente | **3** (não 5) | 0 |
+| RD 2 corte **e** RD 3 contundente | **3** | **2** |
+| RD 2 geral **e** RD 3 contundente | **3** | **2** |
+
+Tipos diferentes seguem cada um com a sua, porque a conta é feita uma vez por
+tipo de dano. Uma RD **geral** (sem tipo, ou "todos") protege contra qualquer
+dano e por isso entra na disputa do tipo que estiver sendo sofrido — ela
+também é uma proteção contra aquele dano.
+
+De **onde** a proteção vem não muda nada: habilidade, equipamento e efeito
+aplicado na ficha disputam todos no mesmo lugar. **Dano Final** continua
+atravessando tudo, e **vulnerabilidade continua somando** — o livro fala de
+proteções não se acumularem, e fraqueza não é proteção.
 
 ### Efeitos condicionais
 Qualquer efeito pode ganhar a caixa **condicional**: enquanto a circunstância
@@ -682,6 +704,24 @@ ninguém encostar.
 nela em vez de atravessá-la — e nesse caso continua dentro da área, porque
 pedra é pedra. O cartão da ação diz quantos metros ele andou e se parou numa
 parede.
+
+### Ficha em PDF, no layout do livro
+O botão **"Baixar ficha em PDF (habilidades)"**, na aba de atributos das duas
+fichas, monta as habilidades do personagem como a Sessão 9 do Livro de Regras
+monta as dela: nome em versalete vermelho-escuro com o fio embaixo,
+pré-requisito à direita, faixas claras alternadas para as listas e para cada
+nível, duas colunas justificadas em papel creme. Vale para personagem e para
+NPC — as duas fichas atendem os dois.
+
+A diferença para o livro é o que a ficha sabe e o livro não: aparecem **só os
+níveis que o personagem tem** (quem está no avançado mostra básico e avançado,
+e não o épico), e logo abaixo do nome vem a linha **"Nível adquirido"**.
+
+O PDF sai pelo próprio navegador: o botão abre a folha pronta numa janela e
+chama a impressão, onde você escolhe **"Salvar como PDF"**. Se as faixas
+saírem sem cor, ligue **"gráficos de plano de fundo"** no diálogo de
+impressão — sem elas o documento perde a cor, mas não a estrutura, porque os
+fios finos entre as seções são desenhados de todo jeito.
 
 ### Moedas e o preço dos equipamentos
 A bolsa fica no topo dos **Equipamentos**, com as quatro peças: **PL** platina,

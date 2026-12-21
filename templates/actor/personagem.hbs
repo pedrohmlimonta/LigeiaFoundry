@@ -265,7 +265,7 @@
             <option value="reroll6" {{#if (eq ae.fx0Type "reroll6")}}selected{{/if}}>Rerrolar dados que caem 6</option>
             <option value="crit" {{#if (eq ae.fx0Type "crit")}}selected{{/if}}>Crítico aprimorado</option>
             <option value="fumble" {{#if (eq ae.fx0Type "fumble")}}selected{{/if}}>Falha crítica piorada</option>
-                <option value="autocrit" {{#if (eq ae.fx0Type "autocrit")}}selected{{/if}}>Crítico automático</option>
+                <option value="autocrit" {{#if (eq ae.fx0Type "autocrit")}}selected{{/if}}>Crítico automático (dados saem 6)</option>
                 <option value="action" {{#if (eq ae.fx0Type "action")}}selected{{/if}}>Ações por rodada</option>
                 <option value="emanation" {{#if (eq ae.fx0Type "emanation")}}selected{{/if}}>Emanação (aura)</option>
                 <option value="immune" {{#if (eq ae.fx0Type "immune")}}selected{{/if}}>Imunidade</option>
@@ -745,6 +745,14 @@
       <input type="range" name="system.animVolume" value="{{system.animVolume}}" min="0" max="1" step="0.05"/>
       <output>{{animVolumePct system.animVolume}}%</output>
     </label>
+  </section>
+
+  {{!-- A ficha em PDF, no layout do Livro de Regras --}}
+  <section class="lig-pdf-section">
+    <button type="button" class="lig-pdf-btn" data-action="exportPdf"
+            title="Abre as habilidades desta ficha montadas no layout do Livro de Regras — nome, pré-requisito, listas e a descrição de cada nível que o personagem tem. Salve como PDF pelo diálogo de impressão (ligue &quot;gráficos de plano de fundo&quot; para sair com as cores).">
+      <i class="fa-solid fa-file-pdf"></i> Baixar ficha em PDF (habilidades)
+    </button>
   </section>
 
   {{#if isGM}}

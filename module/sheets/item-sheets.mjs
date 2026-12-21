@@ -615,7 +615,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       reroll6: "Rerrolar dados que caem 6",
       crit: "Crítico aprimorado",
       fumble: "Falha crítica piorada",
-      autocrit: "Crítico automático (garante o crítico)",
+      autocrit: "Crítico automático (os dados saem 6)",
       immune: "Imunidade",
       action: "Ações por rodada (dá, tira ou libera corrida)",
       emanation: "Emanação (aura em volta de quem carrega)",

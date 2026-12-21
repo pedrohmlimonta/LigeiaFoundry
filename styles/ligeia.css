@@ -2443,6 +2443,26 @@ select.lig-xpsource:hover {
 .lig-volume output { min-width: 3.2em; text-align: right; opacity: .8; font-size: .85em; }
 
 /* O volume geral, na página de atributos, abaixo das definições. */
+/* ---- Botão da ficha em PDF ---- */
+.lig-pdf-section {
+  margin-top: .5rem;
+  text-align: center;
+}
+.lig-pdf-btn {
+  width: 100%;
+  padding: .5rem .7rem;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 6px;
+  background: rgba(123, 45, 38, .35);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.lig-pdf-btn:hover { background: rgba(123, 45, 38, .55); }
+.lig-pdf-btn i { margin-right: .4rem; }
+
 .lig-volume-section {
   margin-top: .5rem;
   padding: .5rem .7rem;
