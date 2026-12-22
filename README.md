@@ -709,22 +709,11 @@ pedra é pedra. O cartão da ação diz quantos metros ele andou e se parou numa
 parede.
 
 ### Ficha em PDF, no layout do livro
-O botão **"Baixar ficha em PDF (habilidades)"**, na aba de atributos das duas
-fichas, monta as habilidades do personagem como a Sessão 9 do Livro de Regras
-monta as dela: nome em versalete vermelho-escuro com o fio embaixo,
-pré-requisito à direita, faixas claras alternadas para as listas e para cada
-nível, duas colunas justificadas em papel creme. Vale para personagem e para
-NPC — as duas fichas atendem os dois.
-
-A diferença para o livro é o que a ficha sabe e o livro não: aparecem **só os
-níveis que o personagem tem** (quem está no avançado mostra básico e avançado,
-e não o épico), e logo abaixo do nome vem a linha **"Nível adquirido"**.
-
-O PDF sai pelo próprio navegador: o botão abre a folha pronta numa janela e
-chama a impressão, onde você escolhe **"Salvar como PDF"**. Se as faixas
-saírem sem cor, ligue **"gráficos de plano de fundo"** no diálogo de
-impressão — sem elas o documento perde a cor, mas não a estrutura, porque os
-fios finos entre as seções são desenhados de todo jeito.
+**Desligada por enquanto.** O botão saiu das duas fichas, e com ele o estilo
+e a ligação na ficha. O que monta o documento continua no repositório, em
+`module/helpers/sheet-pdf.mjs`, intacto e coberto pela bancada: para
+religar bastam o `import` de `exportarFichaPdf` na ficha, a entrada
+`exportPdf` nas ações e o botão nos dois templates.
 
 ### Moedas e o preço dos equipamentos
 A bolsa fica no topo dos **Equipamentos**, com as quatro peças: **PL** platina,

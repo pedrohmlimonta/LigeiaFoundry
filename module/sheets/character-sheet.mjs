@@ -8,7 +8,6 @@ import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
 import { classeDeArquivos } from "../helpers/compat.mjs";
-import { exportarFichaPdf } from "../helpers/sheet-pdf.mjs";
 import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabel,
          XP_SOURCES, nextLevelAt, heritageCost } from "../helpers/xp.mjs";
 import { purseOf, itemPriceInCopper, spendCopper, copperLabel, coinLabel,
@@ -66,7 +65,6 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       enchantItem: LigeiaCharacterSheet.#onEnchantItem,
       unenchantItem: LigeiaCharacterSheet.#onUnenchantItem,
       clearEffectAnim: LigeiaCharacterSheet.#onClearEffectAnim,
-      exportPdf: LigeiaCharacterSheet.#onExportPdf,
     },
     form: {
       submitOnChange: true,
@@ -1480,20 +1478,6 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /** Botão DESCANSAR: pergunta o local e aplica os efeitos do descanso. */
-  /**
-   * A ficha em PDF, no layout do livro: abre o documento pronto numa janela
-   * e chama a impressão, onde o "Salvar como PDF" do navegador faz o resto.
-   */
-  static async #onExportPdf() {
-    const actor = this.document;
-    const quantas = actor.items.filter((i) => i.type === "habilidade").length;
-    if (!quantas) {
-      ui.notifications?.warn(`${actor.name} não tem nenhuma habilidade para pôr no PDF.`);
-      return;
-    }
-    await exportarFichaPdf(actor);
-  }
-
   static async #onRest() {
     const actor = this.document;
     const proper = await foundry.applications.api.DialogV2.wait({
