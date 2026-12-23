@@ -94,11 +94,17 @@ export function effectField() {
       lightPriority: new fields.StringField({ required: false, blank: true, initial: "0" }),
       label: new fields.StringField({ required: false, blank: true, initial: "" }),
       enabled: new fields.BooleanField({ initial: true }),
-      // ESCALONAMENTO: quando este efeito não veio com o original e sim de
-      // uma falha na resistência, guarda em QUAL falha ele entrou. Vazio
-      // nos efeitos normais. Serve para a ficha mostrar de onde ele veio —
-      // no mais, ele é um efeito como os outros, e é por isso que mora na
-      // mesma lista: tudo que lê os efeitos já o lê também.
+      // ESCALONAMENTO — dois campos, de mãos trocadas:
+      //
+      // `failure` é CONFIGURAÇÃO: num efeito da lista de escalonamento, diz
+      // em qual falha do alvo ele entra (1 é a primeira). Vários efeitos
+      // podem apontar para a mesma falha — entram todos juntos. Ignorado
+      // nos efeitos comuns.
+      failure: new fields.StringField({ required: false, blank: true, initial: "1" }),
+      // `fromEscalation` é HISTÓRIA: num efeito que JÁ entrou por uma
+      // falha, diz de qual falha ele veio. Vazio nos demais. Serve para a
+      // ficha mostrar a origem — no mais ele é um efeito como os outros, e
+      // por isso mora na mesma lista: tudo que lê os efeitos já o lê.
       fromEscalation: new fields.StringField({ required: false, blank: true, initial: "" }),
       // ENCANTAR: em vez de valer para o personagem, este efeito é gravado
       // num ITEM escolhido na hora e passa a valer nas ações dele.
@@ -125,32 +131,21 @@ export function effectField() {
  * Um custo de recurso (mp, hp, hpTemp, heroic) para ativar/usar um item.
  */
 /**
- * DEGRAUS DE ESCALONAMENTO.
+ * ESCALONAMENTO: os efeitos que entram a cada falha.
  *
  * Um efeito aplicável pode escalonar: a cada FALHA do alvo na rolagem de
- * início de turno para se livrar dele, os degraus marcados para aquela
- * falha entram também. O efeito inicial continua; os degraus se somam a
- * ele.
+ * início de turno para se livrar dele, os efeitos marcados para aquela
+ * falha entram também. O efeito inicial continua; os escalonados se somam.
  *
- * Cada degrau é um pacote com nome próprio e uma lista de efeitos — os
- * mesmos efeitos de sempre, com os mesmos tipos e alvos. Mais de um degrau
- * pode apontar para a mesma falha, e um degrau pode levar quantos efeitos
- * quiser: as duas maneiras de dizer "nesta falha, estes efeitos".
+ * É uma lista de efeitos comuns — mesmos tipos, mesmos alvos, mesmos
+ * campos —, cada um dizendo no campo `failure` em qual falha entra. Vários
+ * na mesma falha entram juntos.
  *
- * Os degraus viajam da ação para a ficha do alvo junto com o efeito, e
- * podem ser ajustados nos dois lugares.
+ * Viaja da ação para a ficha do alvo junto com o efeito, e pode ser
+ * ajustada nos dois lugares.
  */
 export function escalationField() {
-  return new fields.ArrayField(
-    new fields.SchemaField({
-      label: new fields.StringField({ blank: true, initial: "Escalonamento" }),
-      enabled: new fields.BooleanField({ initial: true }),
-      // Em QUAL falha este degrau entra: 1 é a primeira, 2 a segunda...
-      // Texto, como as outras contagens do sistema, lido como inteiro.
-      failure: new fields.StringField({ blank: true, initial: "1" }),
-      effects: effectField(),
-    }),
-  );
+  return effectField();
 }
 
 export function costField() {

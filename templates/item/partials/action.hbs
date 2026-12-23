@@ -917,30 +917,17 @@
           {{/if}}
         </div>
         {{#if fx.resist}}
-        {{!-- ESCALONAMENTO: degraus que entram a cada falha do alvo em se
-              livrar deste efeito. A linha mostra só o nome; o resto é
-              editado na modal. --}}
+        {{!-- ESCALONAMENTO: efeitos que entram a cada falha do alvo em se
+              livrar deste efeito. Cada um diz em qual falha entra; vários na
+              mesma falha entram juntos. O editor é o MESMO dos efeitos
+              normais; só que aqui as linhas se dobram. --}}
         <div class="lig-esc-bloco">
-          <div class="lig-section-title">
-            Escalonamento
-            <button type="button" class="lig-mini-btn" data-action="addEscalation"
-                    data-acao="{{i}}" data-fx="{{fi}}"
-                    title="Acrescenta um degrau: um pacote de efeitos que entra quando o alvo falhar em se livrar deste efeito.">+ degrau</button>
-          </div>
-          {{#each fx.escalation as |d di|}}
-          <div class="lig-esc-linha {{#unless d.enabled}}desligado{{/unless}}">
-            <span class="lig-esc-rotulo">{{d.label}}</span>
-            <span class="lig-esc-tag">{{d.failure}}ª falha · {{d.effects.length}} efeito(s)</span>
-            <button type="button" class="lig-mini-btn" data-action="editEscalation"
-                    data-acao="{{i}}" data-fx="{{fi}}" data-degrau="{{di}}"
-                    title="Editar este degrau">✎</button>
-            <button type="button" class="lig-mini-btn danger" data-action="removeEscalation"
-                    data-acao="{{i}}" data-fx="{{fi}}" data-degrau="{{di}}"
-                    title="Remover este degrau">✕</button>
-          </div>
-          {{else}}
-          <p class="lig-hint">Sem degraus: o efeito não escalona. A cada falha do alvo em se livrar dele, os degraus marcados para aquela falha entram também.</p>
-          {{/each}}
+          {{> systems/ligeia-rpg/templates/item/partials/effects.hbs
+              effects=fx.escalationView base=fx.escalationBase ctx=fx.escalationCtx
+              titulo="Escalonamento"
+              addAction="addEscEffect" removeAction="removeEscEffect"
+              openAction="openEscEffect"
+              showFailure=true}}
         </div>
         {{/if}}
         <div class="lig-item-row">

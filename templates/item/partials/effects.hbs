@@ -1,23 +1,47 @@
-{{!-- Partial: editor de efeitos. Reusável: `base` é o prefixo dos campos
+{{!-- Partial: editor de efeitos.
+      As listas da ficha (tipos, condicional, tipos de dano) vêm de @root:
+      este partial é incluído tanto no topo da ficha quanto no fundo de dois
+      {{#each}}, e "../" mudaria de significado conforme o lugar. Os
+      PARÂMETROS da chamada (base, ctx, as ações, showFailure) continuam em
+      "../": eles moram no quadro da própria chamada. Reusável: `base` é o prefixo dos campos
       ("system.effects" na ficha do item, "effects" na modal do degrau) e
       `addAction`/`removeAction` são as ações dos botões. Quem inclui passa
       os três. Cada efeito já vem com targetChoices e
       targetApplies calculados em _prepareContext conforme seu tipo.
       showEffectLevel = true apenas em habilidades (efeito por nível B/A/E). --}}
-{{#if weaponTagSuggestions.length}}
+{{#if @root.weaponTagSuggestions.length}}
 <datalist id="lig-tipagens">
-  {{#each weaponTagSuggestions as |t|}}<option value="{{t}}"></option>{{/each}}
+  {{#each @root.weaponTagSuggestions as |t|}}<option value="{{t}}"></option>{{/each}}
 </datalist>
 {{/if}}
 <div class="lig-effects">
   <div class="lig-section-title">
-    Efeitos
-    <button type="button" class="lig-mini-btn" data-action="{{addAction}}">+ efeito</button>
+    {{#if titulo}}{{titulo}}{{else}}Efeitos{{/if}}
+    {{#if addAction}}
+    <button type="button" class="lig-mini-btn" data-action="{{addAction}}" data-ctx="{{ctx}}">+ efeito</button>
+    {{/if}}
   </div>
   {{#each effects as |eff i|}}
+  {{#unless eff.aberto}}
+  {{!-- FECHADO: só o resumo, a canetinha e o xis. Quem fecha e abre é a
+        lista de escalonamento; as listas comuns vêm sempre abertas. --}}
+  <div class="lig-fx-resumo {{#unless eff.enabled}}desligado{{/unless}}">
+    {{#if ../showFailure}}<span class="lig-fx-falha-tag">{{eff.failure}}ª falha</span>{{/if}}
+    <span class="lig-fx-resumo-texto">{{eff.resumo}}</span>
+    <button type="button" class="lig-mini-btn" data-action="{{../openAction}}"
+            data-ctx="{{../ctx}}" data-index="{{i}}" title="Editar este efeito">✎</button>
+    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}"
+            data-ctx="{{../ctx}}" data-index="{{i}}" title="Remover este efeito">✕</button>
+  </div>
+  {{else}}
   <div class="lig-effect-row {{#if ../showEffectLevel}}has-level{{/if}}">
+    {{#if ../showFailure}}
+    <label class="lig-fx-falha" title="Em qual falha do alvo este efeito entra: 1 é a primeira falha na rolagem de início de turno, 2 a segunda. Vários efeitos na mesma falha entram juntos.">falha nº
+      <input type="text" name="{{../base}}.{{i}}.failure" value="{{eff.failure}}" placeholder="1"/>
+    </label>
+    {{/if}}
     <select name="{{../base}}.{{i}}.type">
-      {{selectOptions ../effectTypes selected=eff.type}}
+      {{selectOptions @root.effectTypes selected=eff.type}}
     </select>
     {{#if eff.targetApplies}}
     <select name="{{../base}}.{{i}}.target">
@@ -85,7 +109,7 @@
     {{/if}}
     {{#if eff.isDamageType}}
     <select name="{{../base}}.{{i}}.damageType" class="lig-fx-dmgtype" title="Tipo de dano (RD desse tipo / dano desse tipo)">
-      {{selectOptions ../damageTypesWithAny selected=eff.damageType}}
+      {{selectOptions @root.damageTypesWithAny selected=eff.damageType}}
     </select>
     {{/if}}
     {{#if ../showEffectLevel}}
@@ -97,10 +121,10 @@
     </select>
     {{/if}}
     <select name="{{../base}}.{{i}}.polarity" class="lig-fx-class" title="Polaridade: benéfico ou prejudicial. É o que uma dissipação lê para saber se pode anular este efeito.">
-      {{selectOptions ../fxPolarities selected=eff.polarity}}
+      {{selectOptions @root.fxPolarities selected=eff.polarity}}
     </select>
     <select name="{{../base}}.{{i}}.nature" class="lig-fx-class" title="Natureza: mágico ou natural. Combina com a polaridade — existe a maldição mágica e o veneno natural.">
-      {{selectOptions ../fxNatures selected=eff.nature}}
+      {{selectOptions @root.fxNatures selected=eff.nature}}
     </select>
     <input type="text" name="{{../base}}.{{i}}.label" value="{{eff.label}}" placeholder="nota"/>
     <label class="lig-inline-check" title="Em vez de valer para o personagem, este efeito ENCANTA um item escolhido na hora e passa a valer nas ações daquele item.">
@@ -109,7 +133,14 @@
     <label class="lig-inline-check" title="Ativo">
       <input type="checkbox" name="{{../base}}.{{i}}.enabled" {{checked eff.enabled}}/>
     </label>
-    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}" data-index="{{i}}">✕</button>
+    {{#if ../closeAction}}
+    <button type="button" class="lig-mini-btn" data-action="{{../closeAction}}"
+            data-ctx="{{../ctx}}" data-index="{{i}}" title="Salvar e minimizar">✓</button>
+    {{/if}}
+    {{#if ../removeAction}}
+    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}"
+            data-ctx="{{../ctx}}" data-index="{{i}}">✕</button>
+    {{/if}}
   </div>
   <label class="lig-inline-check" title="Condicional: o efeito só vale enquanto a circunstância acontecer — PV pela metade, mana zerada, uma condição marcada, um item ligado.">
     <input type="checkbox" name="{{../base}}.{{i}}.conditional.enabled" {{checked eff.conditional.enabled}}/> condicional
@@ -117,22 +148,22 @@
   {{#if eff.conditional.enabled}}
   <div class="lig-cond-row">
     <select name="{{../base}}.{{i}}.conditional.who" title="De quem é a circunstância observada.">
-      {{selectOptions ../condWho selected=eff.conditional.who}}
+      {{selectOptions @root.condWho selected=eff.conditional.who}}
     </select>
     <select name="{{../base}}.{{i}}.conditional.kind" title="O que se observa.">
-      {{selectOptions ../condKinds selected=eff.conditional.kind}}
+      {{selectOptions @root.condKinds selected=eff.conditional.kind}}
     </select>
     {{#if (eq eff.conditional.kind "resource")}}
-    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions ../condResources selected=eff.conditional.target}}</select>
+    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions @root.condResources selected=eff.conditional.target}}</select>
     {{else if (eq eff.conditional.kind "attribute")}}
-    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions ../condAttributes selected=eff.conditional.target}}</select>
+    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions @root.condAttributes selected=eff.conditional.target}}</select>
     {{else if (eq eff.conditional.kind "condition")}}
-    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions ../conditionChoices selected=eff.conditional.target}}</select>
+    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions @root.conditionChoices selected=eff.conditional.target}}</select>
     {{else}}
     <input type="text" name="{{../base}}.{{i}}.conditional.target" value="{{eff.conditional.target}}" placeholder="nome do item"/>
     {{/if}}
     {{#if (or (eq eff.conditional.kind "resource") (eq eff.conditional.kind "attribute"))}}
-    <select name="{{../base}}.{{i}}.conditional.op">{{selectOptions ../condOps selected=eff.conditional.op}}</select>
+    <select name="{{../base}}.{{i}}.conditional.op">{{selectOptions @root.condOps selected=eff.conditional.op}}</select>
     <input type="text" class="lig-narrow" name="{{../base}}.{{i}}.conditional.value" value="{{eff.conditional.value}}" title="Número ou fórmula com @variáveis."/>
     <label class="lig-inline-check" title="Comparar com a porcentagem do máximo em vez do valor cru.">
       <input type="checkbox" name="{{../base}}.{{i}}.conditional.percent" {{checked eff.conditional.percent}}/> %
@@ -140,6 +171,7 @@
     {{/if}}
   </div>
   {{/if}}
+  {{/unless}}
   {{/each}}
 
   {{!-- Encantamentos gravados NESTE item: valem nas ações dele --}}
@@ -157,9 +189,12 @@
   <div class="lig-empty">Sem efeitos.</div>
   {{/unless}}
 
-  {{!-- Trava: tira o item da lista de escolha de "encantar um item" --}}
+  {{#if base}}{{#if (eq base "system.effects")}}
+  {{!-- Trava: tira o item da lista de escolha de "encantar um item". Só na
+        ficha do item — numa lista de efeitos avulsa não há item nenhum. --}}
   <label class="lig-inline-check lig-no-enchant" title="Marcada, este item não aparece na lista quando alguém usa um efeito de encantar. Encantamentos já gravados continuam valendo.">
     <input type="checkbox" name="system.noEnchant" {{checked system.noEnchant}}/>
     Item não encantável
   </label>
+  {{/if}}{{/if}}
 </div>

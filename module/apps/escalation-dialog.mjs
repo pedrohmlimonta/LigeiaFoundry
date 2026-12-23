@@ -1,28 +1,34 @@
 /**
- * A MODAL DE UM DEGRAU DE ESCALONAMENTO.
+ * A MODAL DE UM EFEITO ESCALONADO.
  *
- * Um degrau é um pacote: nome, em qual falha entra e uma lista de efeitos.
- * Os efeitos são editados aqui pelo MESMO partial que a ficha de item usa,
- * e é por isso que eles têm os mesmos tipos, os mesmos alvos e os mesmos
- * campos — não existe um segundo editor de efeitos no sistema.
+ * Um efeito escalonado é um efeito comum com um campo a mais: em qual FALHA
+ * do alvo ele entra. Ele é editado aqui pelo MESMO partial que a ficha de
+ * item usa — é por isso que tem os mesmos tipos, os mesmos alvos e os
+ * mesmos campos. Não existe um segundo editor de efeitos no sistema.
  *
- * A linha do degrau, lá fora, mostra só o nome, a canetinha e o xis; tudo
+ * Lá fora, na ficha, a linha mostra só o resumo, a canetinha e o xis; tudo
  * o mais acontece aqui dentro.
+ *
+ * DUAS ARMADILHAS, as duas já pagas:
+ *
+ * 1. O conteúdo do DialogV2 mora dentro de um <form> dele. Um <form> dentro
+ *    de outro é DESCARTADO pelo navegador ao ler o HTML — a raiz da modal é
+ *    um <div> por isso. Era o que deixava os botões sem ninguém escutando.
+ * 2. Os ouvintes ficam na RAIZ do diálogo, por delegação. O miolo é
+ *    redesenhado quando o tipo muda (o seletor de alvo depende dele), e
+ *    ouvintes presos ao miolo morreriam no primeiro redesenho.
  */
 
 import { enriquecerEfeitos, contextoDoEditor, conjuntosDeAlvo } from "../helpers/effect-ui.mjs";
 import { dialogoAntigo } from "../helpers/compat.mjs";
 
 const TEMPLATE = "systems/ligeia-rpg/templates/apps/escalonamento.hbs";
+/** Campos cuja mudança obriga a redesenhar (mudam o resto do formulário). */
+const REDESENHA = /\.(type|lightDark|conditional\.(enabled|kind))$/;
 
-/** Um degrau vazio, do jeito que o esquema espera. */
-export function degrauNovo() {
-  return { label: "Escalonamento", enabled: true, failure: "1", effects: [] };
-}
-
-/** Um efeito vazio, do jeito que o esquema espera. */
-function efeitoNovo() {
-  return { type: "bonus", target: "all", value: "0", enabled: true, label: "" };
+/** Um efeito escalonado vazio, do jeito que o esquema espera. */
+export function efeitoEscalonadoNovo() {
+  return { type: "bonus", target: "all", value: "0", enabled: true, label: "", failure: "1" };
 }
 
 function renderizar() {
@@ -30,129 +36,109 @@ function renderizar() {
 }
 
 /**
- * Lê o formulário da modal de volta para um degrau.
+ * Lê os campos da modal de volta para um efeito.
  *
- * O formulário é plano ("effects.0.type"); `expandObject` o devolve em
- * árvore, e os índices viram um objeto que precisa virar lista de novo.
+ * Lê os elementos um a um em vez de usar FormDataExtended: aqui não há um
+ * <form> próprio (ver o topo), e percorrer os elementos ainda acerta a
+ * caixa DESMARCADA, que no FormData simplesmente não apareceria — era como
+ * "ligado" voltava sempre verdadeiro.
+ *
+ * @param {HTMLElement} caixa O div .lig-escalonamento.
+ * @returns {object|null} O efeito, ou null se não achou os campos.
  */
-function lerFormulario(form) {
-  const dados = new foundry.applications.ux.FormDataExtended(form).object;
-  const arvore = foundry.utils.expandObject(dados);
-  const efeitos = arvore.effects || {};
-  return {
-    label: String(arvore.label ?? "").trim() || "Escalonamento",
-    // Pelo menos 1: um degrau na "falha 0" nunca entraria.
-    failure: String(Math.max(1, parseInt(arvore.failure, 10) || 1)),
-    enabled: arvore.enabled !== false,
-    effects: Object.keys(efeitos)
-      .sort((a, b) => Number(a) - Number(b))
-      .map((k) => efeitos[k])
-      .filter(Boolean),
-  };
+export function lerCampos(caixa) {
+  const campos = caixa?.querySelectorAll?.("input[name], select[name], textarea[name]");
+  if (!campos?.length) return null;
+  const plano = {};
+  for (const el of campos) {
+    // O "item não encantável" do partial é da ficha de item, não do efeito.
+    if (el.name.startsWith("system.")) continue;
+    plano[el.name] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  const arvore = foundry.utils.expandObject(plano);
+  const efeito = arvore.fx?.["0"];
+  if (!efeito) return null;
+  // Pelo menos 1: um efeito na "falha 0" nunca entraria.
+  efeito.failure = String(Math.max(1, parseInt(efeito.failure, 10) || 1));
+  return efeito;
 }
 
 /**
- * Abre a modal para editar um degrau.
+ * Abre a modal para editar um efeito escalonado.
  *
- * @param {object} degrau O degrau a editar (não é alterado).
+ * @param {object} efeito O efeito a editar (não é alterado).
  * @param {object} [opts]
  * @param {string} [opts.titulo] Título da janela.
- * @returns {Promise<object|null>} O degrau editado, ou null se cancelou.
+ * @returns {Promise<object|null>} O efeito editado, ou null se cancelou.
  */
-export async function editarDegrau(degrau, { titulo = "Degrau de escalonamento" } = {}) {
+export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalonado" } = {}) {
   const render = renderizar();
   if (typeof render !== "function") {
     ui.notifications?.error("Ligeia | não encontrei como desenhar a modal do escalonamento.");
     return null;
   }
 
-  // Estado vivo da modal: o que está na tela agora. Cada adição, remoção ou
-  // troca de tipo lê o formulário para cá antes de redesenhar, senão o que
-  // foi digitado até então se perderia.
-  let atual = foundry.utils.deepClone(degrau || degrauNovo());
-  if (!Array.isArray(atual.effects)) atual.effects = [];
+  // O que está na tela agora. Antes de redesenhar, os campos são lidos para
+  // cá — senão o que foi digitado até ali se perderia.
+  let atual = foundry.utils.deepClone(efeito || efeitoEscalonadoNovo());
 
   const T = conjuntosDeAlvo();
-  const html = async () => render(TEMPLATE, {
-    degrau: atual,
-    effects: enriquecerEfeitos(atual.effects, T),
+  const desenhar = () => render(TEMPLATE, {
+    efeito: atual,
+    // Uma lista de um só, sempre aberta: a modal É a linha aberta.
+    effects: enriquecerEfeitos([atual], T),
     ...contextoDoEditor(),
     // O nível B/A/E é coisa de habilidade; aqui não se aplica.
     showEffectLevel: false,
   });
 
-  const conteudo = await html();
+  const conteudo = await desenhar();
+  const caixaDe = (raiz) => raiz?.querySelector?.(".lig-escalonamento");
 
-  const ligar = (elemento) => {
-    const form = elemento.querySelector("form.lig-escalonamento");
-    if (!form) return;
+  const redesenhar = async (raiz) => {
+    const velha = caixaDe(raiz);
+    if (!velha) return;
+    const molde = document.createElement("div");
+    molde.innerHTML = await desenhar();
+    const nova = molde.firstElementChild;
+    if (nova) velha.replaceWith(nova);
+  };
 
-    const redesenhar = async () => {
-      atual = lerFormulario(form);
-      const novo = await html();
-      // Troca só o miolo: a janela e os botões ficam onde estão.
-      const pai = form.parentElement;
-      const molde = document.createElement("div");
-      molde.innerHTML = novo;
-      pai.replaceChild(molde.firstElementChild, form);
-      ligar(elemento);
-    };
-
-    form.querySelector('[data-action="addEscEffect"]')?.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      atual = lerFormulario(form);
-      atual.effects.push(efeitoNovo());
-      const novo = await render(TEMPLATE, {
-        degrau: atual, effects: enriquecerEfeitos(atual.effects, T),
-        ...contextoDoEditor(), showEffectLevel: false,
-      });
-      const pai = form.parentElement;
-      const molde = document.createElement("div");
-      molde.innerHTML = novo;
-      pai.replaceChild(molde.firstElementChild, form);
-      ligar(elemento);
+  /** Ouvintes na raiz do diálogo, por delegação: sobrevivem ao redesenho. */
+  const ligar = (raiz) => {
+    if (!raiz || raiz.dataset.ligEscLigado === "1") return;
+    raiz.dataset.ligEscLigado = "1";
+    raiz.addEventListener("change", async (ev) => {
+      const alvo = ev.target;
+      if (!alvo?.name || !REDESENHA.test(alvo.name)) return;
+      if (!caixaDe(raiz)?.contains(alvo)) return;
+      const lido = lerCampos(caixaDe(raiz));
+      if (lido) atual = lido;
+      await redesenhar(raiz);
     });
-
-    for (const btn of form.querySelectorAll('[data-action="removeEscEffect"]')) {
-      btn.addEventListener("click", async (ev) => {
-        ev.preventDefault();
-        const i = Number(ev.currentTarget.closest("[data-index]")?.dataset.index);
-        atual = lerFormulario(form);
-        if (Number.isInteger(i)) atual.effects.splice(i, 1);
-        await redesenhar();
-      });
-    }
-
-    // O seletor de alvo depende do TIPO: trocar o tipo troca a lista.
-    for (const sel of form.querySelectorAll('select[name$=".type"]')) {
-      sel.addEventListener("change", () => { redesenhar(); });
-    }
-    // A animação da luz também muda quando a linha vira escuridão.
-    for (const cx of form.querySelectorAll('input[name$=".lightDark"]')) {
-      cx.addEventListener("change", () => { redesenhar(); });
-    }
   };
 
   const DV2 = globalThis.foundry?.applications?.api?.DialogV2;
   if (DV2?.wait) {
-    return DV2.wait({
+    const r = await DV2.wait({
       window: { title: titulo, icon: "fa-solid fa-stairs" },
-      position: { width: 760 },
+      position: { width: 820 },
       content: conteudo,
       buttons: [
         {
           action: "salvar", label: "Salvar", icon: "fa-solid fa-check", default: true,
           callback: (ev, botao, dialogo) => {
-            const form = (dialogo?.element || botao?.form?.ownerDocument)?.querySelector?.("form.lig-escalonamento");
-            return form ? lerFormulario(form) : null;
+            const raiz = dialogo?.element || botao?.closest?.(".application");
+            return lerCampos(caixaDe(raiz));
           },
         },
         { action: "cancelar", label: "Cancelar", icon: "fa-solid fa-xmark" },
       ],
-      render: (ev, dialogo) => ligar(dialogo.element),
+      render: (ev, dialogo) => ligar(dialogo?.element),
       rejectClose: false,
-      submit: (r) => r,
-    }).then((r) => (r && typeof r === "object" ? r : null));
+      submit: (resultado) => resultado,
+    });
+    return r && typeof r === "object" ? r : null;
   }
 
   // Rede de segurança para uma build sem DialogV2.
@@ -162,24 +148,21 @@ export async function editarDegrau(degrau, { titulo = "Degrau de escalonamento" 
     return null;
   }
   return new Promise((resolve) => {
-    const d = new Antigo({
+    let respondido = false;
+    const responder = (v) => { if (!respondido) { respondido = true; resolve(v); } };
+    new Antigo({
       title: titulo,
       content: conteudo,
       buttons: {
         salvar: {
           label: "Salvar",
-          callback: (jq) => {
-            const raiz = jq?.[0] || jq;
-            const form = raiz?.querySelector?.("form.lig-escalonamento");
-            resolve(form ? lerFormulario(form) : null);
-          },
+          callback: (jq) => responder(lerCampos(caixaDe(jq?.[0] || jq))),
         },
-        cancelar: { label: "Cancelar", callback: () => resolve(null) },
+        cancelar: { label: "Cancelar", callback: () => responder(null) },
       },
       default: "salvar",
-      close: () => resolve(null),
+      close: () => responder(null),
       render: (jq) => ligar(jq?.[0] || jq),
-    });
-    d.render(true);
+    }).render(true);
   });
 }
