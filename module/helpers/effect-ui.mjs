@@ -204,13 +204,19 @@ export const TIPO_PARA_CONJUNTO = {
   granted: "none",
 };
 
-/** Enriquece cada efeito com o que o template precisa para desenhá-lo. */
-export function enriquecerEfeitos(lista, T = null) {
+/**
+ * Enriquece cada efeito com o que o template precisa para desenhá-lo.
+ *
+ * `abertos`, quando vem, diz QUAIS linhas aparecem com os campos à mostra;
+ * as demais viram um resumo de uma linha. Sem ele, todas vêm abertas — é o
+ * caso das listas comuns, que não se dobram.
+ */
+export function enriquecerEfeitos(lista, T = null, { abertos = null } = {}) {
   const TARGETS = T || conjuntosDeAlvo();
   const typeToTargetSet = TIPO_PARA_CONJUNTO;
   // Enriquece cada efeito com as opções de alvo apropriadas e uma flag
   // indicando se o alvo é aplicável (para o template mostrar select ou "—").
-  return (lista || []).map((e) => {
+  return (lista || []).map((e, i) => {
     const setKey = typeToTargetSet[e.type] || "none";
     const choices = e.type === "light"
       ? lightAnimChoices({ dark: !!e.lightDark })
@@ -265,8 +271,27 @@ export function enriquecerEfeitos(lista, T = null) {
       isLight: e.type === "light",
       // Alvo de item abre o campo que limita o efeito a UMA ação dele.
       isItemTarget: String(e.target || "").startsWith(ITEM_TARGET_PREFIX),
+      // Dobra: aberta mostra os campos, fechada mostra só o resumo.
+      aberto: abertos ? abertos.has(i) : true,
+      resumo: resumoDoEfeito(e, choices),
     };
   });
+}
+
+/**
+ * Uma linha de texto dizendo o que o efeito faz, para quando ele está
+ * fechado. O nome que o jogador deu vem na frente; sem nome, o tipo.
+ */
+export function resumoDoEfeito(e, choices = null) {
+  const partes = [];
+  if (e?.label) partes.push(e.label);
+  partes.push(ROTULOS_DE_TIPO[e?.type] || e?.type || "efeito");
+  const alvo = (choices || {})[e?.target];
+  // "Todas as rolagens" não acrescenta nada a quem lê; os outros, sim.
+  if (alvo && e?.target !== "all") partes.push(alvo);
+  const v = String(e?.value ?? "").trim();
+  if (v && v !== "0") partes.push(v.startsWith("-") ? v : `+${v}`);
+  return partes.join(" · ");
 }
 
 export const ROTULOS_DE_TIPO = {

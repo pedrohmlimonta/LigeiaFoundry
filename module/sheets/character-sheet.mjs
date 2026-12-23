@@ -27,6 +27,7 @@ import { actionEconomyOn, spendActions, refundActions, restoreActions, actionPoo
          conditionActionLimits, ACTION_TYPES } from "../helpers/actions.mjs";
 import { artRowsFor, tokenArtFor, healthPercent } from "../helpers/token-art.mjs";
 import { visionModeChoices, lightAnimChoices, visionModeLabel } from "../helpers/vision.mjs";
+import { enriquecerEfeitos, contextoDoEditor } from "../helpers/effect-ui.mjs";
 import { pedirItemParaEncantar, applyEnchantment, removeEnchantment } from "../helpers/enchant.mjs";
 import { theatreRowsFor, theatreActive } from "../helpers/theatre-art.mjs";
 
@@ -52,9 +53,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       restoreActions: LigeiaCharacterSheet.#onRestoreActions,
       addAppliedEffect: LigeiaCharacterSheet.#onAddAppliedEffect,
       removeAppliedEffect: LigeiaCharacterSheet.#onRemoveAppliedEffect,
-      addEscalation: LigeiaCharacterSheet.#onAddEscalation,
-      editEscalation: LigeiaCharacterSheet.#onEditEscalation,
-      removeEscalation: LigeiaCharacterSheet.#onRemoveEscalation,
+      addEscEffect: LigeiaCharacterSheet.#onAddEscEffect,
+      removeEscEffect: LigeiaCharacterSheet.#onRemoveEscEffect,
+      openEscEffect: LigeiaCharacterSheet.#onOpenEscEffect,
+      closeEscEffect: LigeiaCharacterSheet.#onCloseEscEffect,
       toggleAppliedEffect: LigeiaCharacterSheet.#onToggleAppliedEffect,
       tickAppliedEffect: LigeiaCharacterSheet.#onTickAppliedEffect,
       rollEndEffect: LigeiaCharacterSheet.#onRollEndEffect,
@@ -359,6 +361,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     // CLASSIFICAÇÃO dos efeitos (polaridade × natureza), lida pelas
     // dissipações para saber o que podem anular.
     context.durationModes = DURATION_MODES;
+    // O partial do escalonamento lê as mesmas listas que a ficha de item:
+    // tipos, condicional, tipos de dano. Vêm prontas da peça compartilhada.
+    Object.assign(context, contextoDoEditor());
     context.fxPolarities = FX_POLARITIES;
     context.fxNatures = FX_NATURES;
     // ECONOMIA DE AÇÕES: o painel da rodada só existe com a mecânica ligada.
@@ -441,9 +446,15 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.appliedEffects = (sys.appliedEffects || []).map((ae, idx) => {
       const e0 = (ae.effects && ae.effects[0]) || {};
       const type0 = e0.type || "bonus";
+      const escCtx = `e${idx}`;
       return {
         ...ae,
         index: idx,
+        escalationBase: `system.appliedEffects.${idx}.escalation`,
+        escalationCtx: escCtx,
+        escalationView: enriquecerEfeitos(ae.escalation || [], null, {
+          abertos: this._escalonamentosAbertos(escCtx),
+        }),
         fx0: e0,
         fx0Type: type0,
         fx0TargetChoices: targetsFor(type0, e0),
@@ -1089,49 +1100,65 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /* ---- Escalonamento no efeito já aplicado ---- */
-  /**
-   * Os degraus de um efeito aplicado, e um jeito de gravá-los de volta.
-   * O Mestre ajusta aqui o que o alvo já carrega — acrescentar um degrau
-   * numa 3ª falha com o alvo já na 2ª é legítimo, e entra na próxima.
-   */
-  static #degrausDe(sheet, target) {
-    const idx = Number(target.dataset.efeito);
-    if (!Number.isInteger(idx)) return null;
+  //
+  // Que linhas estão abertas é estado de TELA, não da ficha: mora na janela
+  // aberta e morre com ela. Chave: "e{índice do efeito aplicado}".
+  #escAbertos = new Map();
+
+  _escalonamentosAbertos(ctx) {
+    if (!this.#escAbertos.has(ctx)) this.#escAbertos.set(ctx, new Set());
+    return this.#escAbertos.get(ctx);
+  }
+
+  /** O efeito aplicado a que uma linha pertence, e como gravá-lo de volta. */
+  static #escDe(sheet, ctx) {
+    const m = /^e(\d+)$/.exec(String(ctx || ""));
+    if (!m) return null;
     const arr = foundry.utils.deepClone(sheet.document.system.appliedEffects || []);
-    const ae = arr[idx];
+    const ae = arr[Number(m[1])];
     if (!ae) return null;
     if (!Array.isArray(ae.escalation)) ae.escalation = [];
     return { arr, ae, gravar: () => sheet.document.update({ "system.appliedEffects": arr }) };
   }
 
-  static async #onAddEscalation(event, target) {
-    const ctx = LigeiaCharacterSheet.#degrausDe(this, target);
-    if (!ctx) return;
-    const { editarDegrau, degrauNovo } = await import("../apps/escalation-dialog.mjs");
-    const degrau = await editarDegrau(degrauNovo(), { titulo: "Novo degrau de escalonamento" });
-    if (!degrau) return;
-    ctx.ae.escalation.push(degrau);
-    await ctx.gravar();
+  static async #onAddEscEffect(event, target) {
+    const ctx = target.dataset.ctx;
+    const c = LigeiaCharacterSheet.#escDe(this, ctx);
+    if (!c) return;
+    // O novo já nasce ABERTO: foi para preenchê-lo que o botão foi clicado.
+    this._escalonamentosAbertos(ctx).add(c.ae.escalation.length);
+    c.ae.escalation.push({
+      type: "bonus", target: "all", value: "0", enabled: true, label: "", failure: "1",
+    });
+    await c.gravar();
   }
 
-  static async #onEditEscalation(event, target) {
-    const ctx = LigeiaCharacterSheet.#degrausDe(this, target);
-    const di = Number(target.dataset.degrau);
-    if (!ctx || !Number.isInteger(di) || !ctx.ae.escalation[di]) return;
-    const { editarDegrau } = await import("../apps/escalation-dialog.mjs");
-    const atual = ctx.ae.escalation[di];
-    const degrau = await editarDegrau(atual, { titulo: `Degrau: ${atual.label || "escalonamento"}` });
-    if (!degrau) return;
-    ctx.ae.escalation[di] = degrau;
-    await ctx.gravar();
+  static async #onRemoveEscEffect(event, target) {
+    const ctx = target.dataset.ctx;
+    const i = Number(target.dataset.index);
+    const c = LigeiaCharacterSheet.#escDe(this, ctx);
+    if (!c || !Number.isInteger(i)) return;
+    // As linhas abaixo sobem um índice; o que está aberto sobe junto.
+    const abertos = this._escalonamentosAbertos(ctx);
+    const novos = new Set();
+    for (const a of abertos) { if (a < i) novos.add(a); else if (a > i) novos.add(a - 1); }
+    this.#escAbertos.set(ctx, novos);
+    c.ae.escalation.splice(i, 1);
+    await c.gravar();
   }
 
-  static async #onRemoveEscalation(event, target) {
-    const ctx = LigeiaCharacterSheet.#degrausDe(this, target);
-    const di = Number(target.dataset.degrau);
-    if (!ctx || !Number.isInteger(di)) return;
-    ctx.ae.escalation.splice(di, 1);
-    await ctx.gravar();
+  static async #onOpenEscEffect(event, target) {
+    const i = Number(target.dataset.index);
+    if (!target.dataset.ctx || !Number.isInteger(i)) return;
+    this._escalonamentosAbertos(target.dataset.ctx).add(i);
+    this.render();
+  }
+
+  static async #onCloseEscEffect(event, target) {
+    const i = Number(target.dataset.index);
+    if (!target.dataset.ctx || !Number.isInteger(i)) return;
+    this._escalonamentosAbertos(target.dataset.ctx).delete(i);
+    this.render();
   }
 
   static async #onRemoveAppliedEffect(event, target) {
