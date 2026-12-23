@@ -1050,7 +1050,11 @@ export async function applyConditionsToActor(actor, ids = []) {
  * personagem (self/area/aura com includeSelf). `acertou` indica se a defesa
  * falhou (ou se não houve defesa, em self/auto).
  */
-async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null, areaId = null, areaPonto = null }) {
+// Exportada para a bancada poder EXECUTAR o caminho de um acerto, em vez de
+// só ler o código dele: foi lendo o código que um efeito com "encantar" e
+// "aplicar pelas ações" marcados juntos passou como certo sem nunca abrir a
+// caixa de escolher o item.
+export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls = [], healRoll = null, atkTotal, defTotal, dcTotal = null, acertou, cfg, attackerMods, caster, item = null, outcome = null, isCrit = false, sustainOut = null, removeOut = null, fxEscolhidos = null, formaEscolhida = null, areaId = null, areaPonto = null }) {
   // Os efeitos que esta ação acabou de aplicar neste alvo, pelo fxId.
   const fxIdsNovos = [];
   // O que o alvo recebeu de itens — montado dentro do laço dos efeitos,
@@ -1323,7 +1327,10 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
   // Os marcados para ir PELO ENCANTAMENTO não são aplicados a quem esta
   // ação acertou: eles viajam dentro do encantamento e serão aplicados
   // pelas ações do item encantado, mais tarde.
-  fxList = fxList.filter((x) => !x?.fxViaEnchant);
+  // Quem tem as DUAS caixas (encanta e viaja) fica: é ele que abre a caixa
+  // de escolher o item. Era o que faltava — filtrado aqui, ele nunca
+  // chegava ao trecho que encanta, e a modal não abria.
+  fxList = fxList.filter((x) => !x?.fxViaEnchant || x?.fxEnchant);
   // LEGADO: a concessão já morou na AÇÃO inteira, antes de morar dentro de
   // cada efeito. O que estiver configurado lá entra no primeiro efeito que
   // a ação aplica, para nada se perder.
@@ -1346,11 +1353,88 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       // Efeitos que o conjurador terá de SUSTENTAR, anotados aqui e virados
       // em vínculos na ficha dele depois de o alvo ser atualizado.
       const sustentados = [];
+      // OS EFEITOS QUE VIAJAM DENTRO DO ENCANTAMENTO desta ação. Vão SEM
+      // as marcas de encantar: quando a ação do item encantado os aplicar
+      // num alvo, eles são efeitos comuns — se levassem "encantar" junto,
+      // cada golpe da espada abriria a caixa de encantar um item de quem
+      // ela acertou, e o encantamento se reproduziria a cada acerto.
+      const viaEncantoDaAcao = fxTodos
+        .filter((x) => x?.fxViaEnchant)
+        .map((x) => {
+          const copia = foundry.utils.deepClone(x);
+          delete copia.fxEnchant;
+          delete copia.fxViaEnchant;
+          delete copia.fxEnchantCount;
+          delete copia.enchantLabel;
+          return copia;
+        });
+
+      /**
+       * Encanta item(ns) DO ALVO com este efeito: pergunta quais (até o
+       * limite do efeito), pergunta em quais ações de cada um os efeitos
+       * que viajam valem, e grava.
+       *
+       * @param {object} ae O efeito que encanta.
+       * @param {Array} modificadores O que mexe na rolagem e no dano das
+       *   ações do item. Vazio quando o efeito só viaja.
+       */
+      const encantarItensDoAlvo = async (ae, modificadores) => {
+        // A escolha é de QUEM ESTÁ CONJURANDO (este código roda no cliente
+        // dele), mas a lista é dos itens do ALVO.
+        const origem = item?.name || action?.name || "Encantamento";
+        const quantosItens = Math.max(1, resolveEffectValue(ae.fxEnchantCount, caster) || 1);
+        const escolhidos = await pedirItemParaEncantar(
+          tActor,
+          quantosItens > 1
+            ? `${origem} — encantar até ${quantosItens} itens de ${tActor.name}`
+            : `${origem} — encantar um item de ${tActor.name}`,
+          { quantos: quantosItens },
+        );
+        if (!escolhidos?.length) {
+          encantados.push(`${ae.label || "Encantamento"} → nenhum item escolhido`);
+          return;
+        }
+        // Cada item escolhido recebe o seu encantamento — e, quando há
+        // efeitos para as ações, a pergunta de EM QUAIS ações é feita por
+        // item: as ações de uma adaga não são as de um cajado.
+        for (const alvoItem of escolhidos) {
+          let quaisAcoes = [];
+          if (viaEncantoDaAcao.length) {
+            quaisAcoes = await pedirAcoesDoItem(
+              alvoItem, `${origem} — em quais ações de ${alvoItem.name}?`,
+            );
+            if (quaisAcoes === null) continue; // desistiu deste item
+          }
+          const qtdEnc = resolveEffectValue(ae.durationRounds, caster);
+          const ok = await applyEnchantment(alvoItem, {
+            label: ae.label || "Encantamento",
+            effects: modificadores,
+            appliesEffects: viaEncantoDaAcao,
+            actions: quaisAcoes,
+            rounds: String(qtdEnc),
+            // O encantamento dura o que o efeito dura: rodadas, cena, uma
+            // hora, um dia, uma semana, um mês, um ano ou para sempre.
+            durMode: ae.durationMode,
+            source: caster?.name || "",
+          });
+          if (ok) encantados.push(`${ae.label || "Encantamento"} → ${alvoItem.name}`);
+        }
+      };
+
       for (const ae of fxList) {
         // LUZ NA ÁREA: esta não é do alvo. Já foi acesa no chão, onde a área
         // caiu, e fica lá pelo tempo dela — passar por aqui faria o alvo sair
         // andando com a tocha.
         if (ae.fxType === "light" && ae.fxLightArea) continue;
+        // O EFEITO QUE ENCANTA E VIAJA (as duas caixas no mesmo efeito):
+        // ele não é aplicado a este alvo — escolhe o item, vai dentro do
+        // encantamento e passa a ser aplicado pelas ações do item. Vem
+        // ANTES de imunidade, recuperação, empurrão e condição, porque tudo
+        // isso é do alvo, e este efeito não chega nele.
+        if (ae.fxEnchant && ae.fxViaEnchant) {
+          await encantarItensDoAlvo(ae, []);
+          continue;
+        }
         // IMUNIDADES: o alvo pode recusar este efeito por condição, pelo
         // nome dele (circunstância) ou pelo item de onde ele veio.
         const porCondicao = ae.fxType === "condition" && ae.fxTarget
@@ -1460,55 +1544,19 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           if (ae.fxType === "reroll1" || ae.fxType === "reroll6") eff.rerollAll = !!ae.fxAll;
           effects = [eff];
         }
-        // Ativa a condição no alvo (marcador), se for o caso.
-        if (isCondition && condId && !conds.includes(condId)) conds.push(condId);
+        // VAI PARA O ITEM? Só quando há o que gravar nele: modificadores de
+        // rolagem, ou efeitos que viajam. Um "encantar" sem nada disso cai
+        // na aplicação normal — e aí a condição dele TEM de marcar o alvo.
+        const vaiParaOItem = !!ae.fxEnchant && (effects.length > 0 || viaEncantoDaAcao.length > 0);
+
+        // Ativa a condição no alvo (marcador), se for o caso — menos quando
+        // o efeito vai para o item: aí ele não chega no alvo.
+        if (isCondition && condId && !vaiParaOItem && !conds.includes(condId)) conds.push(condId);
 
         // ENCANTAR: em vez de ir para a ficha do alvo, o efeito é gravado num
         // ITEM dele, escolhido agora, e passa a valer nas ações daquele item.
-        // Os efeitos desta ação marcados para ir PELO ENCANTAMENTO: não
-        // tocam no alvo de agora, viajam dentro do encantamento e passam a
-        // ser aplicados pelas ações do item encantado.
-        const viaEncanto = fxTodos.filter((x) => x?.fxViaEnchant);
-        const encantaAplicando = ae.fxEnchant && viaEncanto.length > 0;
-        if (ae.fxEnchant && (effects.length || encantaAplicando)) {
-          // A escolha é de QUEM ESTÁ CONJURANDO (este código roda no cliente
-          // dele), mas a lista é dos itens do ALVO.
-          const origem = item?.name || action?.name || "Encantamento";
-          const quantosItens = Math.max(1, resolveEffectValue(ae.fxEnchantCount, caster) || 1);
-          const escolhidos = await pedirItemParaEncantar(
-            tActor,
-            quantosItens > 1
-              ? `${origem} — encantar até ${quantosItens} itens de ${tActor.name}`
-              : `${origem} — encantar um item de ${tActor.name}`,
-            { quantos: quantosItens },
-          );
-          // Cada item escolhido recebe o seu encantamento — e, quando há
-          // efeitos para as ações, a pergunta de EM QUAIS ações é feita por
-          // item: as ações de uma adaga não são as de um cajado.
-          for (const alvoItem of (escolhidos || [])) {
-            // Quando o encantamento faz as ações APLICAREM efeitos, quem
-            // conjura escolhe em quais. Sem marcar nenhuma, vale em todas.
-            let quaisAcoes = [];
-            if (encantaAplicando) {
-              quaisAcoes = await pedirAcoesDoItem(
-                alvoItem, `${origem} — em quais ações de ${alvoItem.name}?`,
-              );
-              if (quaisAcoes === null) continue; // desistiu
-            }
-            const qtdEnc = resolveEffectValue(ae.durationRounds, caster);
-            const ok = await applyEnchantment(alvoItem, {
-              label: ae.label || "Encantamento",
-              effects,
-              appliesEffects: viaEncanto,
-              actions: quaisAcoes,
-              rounds: String(qtdEnc),
-              // O encantamento dura o que o efeito dura: rodadas, cena, uma
-              // hora, um dia, uma semana, um mês, um ano ou para sempre.
-              durMode: ae.durationMode,
-              source: caster?.name || "",
-            });
-            if (ok) encantados.push(`${ae.label || "Encantamento"} → ${alvoItem.name}`);
-          }
+        if (vaiParaOItem) {
+          await encantarItensDoAlvo(ae, effects);
           continue; // não vai para os efeitos do personagem
         }
 

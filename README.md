@@ -324,7 +324,9 @@ Como se monta, na ação que encanta:
 1. No efeito que vai para o item, marque **"Encantar um item do alvo"**,
    como sempre.
 2. No efeito que o item deve passar a aplicar, marque **"Aplicar pelas ações
-   do item encantado"**. Ele é um efeito aplicável comum, com todos os
+   do item encantado"**. Pode ser **o mesmo efeito** do passo 1 — as duas
+   caixas juntas querem dizer "este efeito encanta um item e é o que as
+   ações dele passam a aplicar". Ele é um efeito aplicável comum, com todos os
    campos de sempre — tipo, alvo, duração, condição, resistência: a entrada
    é literalmente a mesma da ação, não uma cópia reduzida. Muda só **quem o
    aplica e quando**: ele não toca em quem a magia acertou, vai junto com o
