@@ -1512,6 +1512,10 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           label: ae.label || (isCondition ? condLabel : "Efeito"),
           icon: isCondition ? (CONFIG.LIGEIA?.conditions?.[condId]?.icon || "icons/svg/aura.svg") : "icons/svg/aura.svg",
           effects,
+          // DEGRAUS: viajam da ação para a ficha do alvo. Quem os aplica é a
+          // rolagem de início de turno, a cada falha (ver turn-effects.mjs).
+          escalation: foundry.utils.deepClone(ae.escalation || []),
+          failures: 0,
           conditionId: condId,
           // CLASSIFICAÇÃO: viaja da ação para a ficha do alvo, e é o que uma
           // dissipação vai ler para saber se pode anular este efeito.

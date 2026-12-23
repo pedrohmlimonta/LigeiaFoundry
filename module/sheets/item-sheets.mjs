@@ -17,6 +17,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
 import { visionModeChoices, lightAnimChoices } from "../helpers/vision.mjs";
+import { conjuntosDeAlvo, alvosDoTipo, enriquecerEfeitos, TIPO_PARA_CONJUNTO, contextoDoEditor } from "../helpers/effect-ui.mjs";
 import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
@@ -39,17 +40,10 @@ const { ItemSheetV2 } = foundry.applications.sheets;
  * @param {Item} item
  * @returns {{total:number, itemFx:number, acoes:number, efeitos:number}}
  */
-/**
- * Palavras arcanas como alvos de efeito ("conjuracao:ignis"), para o seletor.
- * O alvo "conjuracao" puro continua valendo para TODAS as magias.
- */
-export function palavrasComoAlvos() {
-  const out = {};
-  for (const w of CONFIG.LIGEIA?.arcaneWords || []) {
-    out[`${WORD_TARGET_PREFIX}${w}`] = `Conjuração — ${w.charAt(0).toUpperCase() + w.slice(1)}`;
-  }
-  return out;
-}
+// `palavrasComoAlvos` mora agora em helpers/effect-ui.mjs, junto com o
+// resto do editor de efeitos. Reexportada aqui porque outros módulos a
+// importam deste arquivo desde antes da mudança.
+export { palavrasComoAlvos } from "../helpers/effect-ui.mjs";
 
 /**
  * Árvore do que uma ação pode ativar antes de rolar: os OUTROS itens da
@@ -201,6 +195,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       duplicateAction: LigeiaItemSheetBase._onDuplicateAction,
       removeAction: LigeiaItemSheetBase._onRemoveAction,
       addAppliesEffect: LigeiaItemSheetBase._onAddAppliesEffect,
+      addEscalation: LigeiaItemSheetBase._onAddEscalation,
+      editEscalation: LigeiaItemSheetBase._onEditEscalation,
+      removeEscalation: LigeiaItemSheetBase._onRemoveEscalation,
       removeAppliesEffect: LigeiaItemSheetBase._onRemoveAppliesEffect,
       addExtraDamage: LigeiaItemSheetBase._onAddExtraDamage,
       removeExtraDamage: LigeiaItemSheetBase._onRemoveExtraDamage,
@@ -601,42 +598,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       mente: "Mente",
       percepcao: "Percepção",
     };
-    context.effectTypes = {
-      dice: "+Dados de Melhoria (muda o atributo)",
-      rollDice: "+Dados na Rolagem (só na rolagem)",
-      bonus: "+Bônus em Rolagem (só na rolagem)",
-      attr: "+Bônus de Atributo (muda o atributo)",
-      stat: "Modificar Valor",
-      set: "Definir Valor",
-      damage: "Bônus de Dano",
-      rd: "Redução de Dano",
-      vuln: "Vulnerabilidade a Dano",
-      reroll1: "Rerrolar dados que caem 1",
-      reroll6: "Rerrolar dados que caem 6",
-      crit: "Crítico aprimorado",
-      fumble: "Falha crítica piorada",
-      autocrit: "Crítico automático (os dados saem 6)",
-      immune: "Imunidade",
-      action: "Ações por rodada (dá, tira ou libera corrida)",
-      emanation: "Emanação (aura em volta de quem carrega)",
-      tempHp: "Sobrevida ao ativar",
-      areaFilter: "Filtro de área (força só aliados/inimigos)",
-      condition: "Condição (marca enquanto durar)",
-      size: "Tamanho (muda a categoria)",
-      restore: "Recuperar recurso (ao aplicar)",
-      pushOut: "Empurrar para fora da área (ao aplicar)",
-      vision: "Visão (alcance e modo)",
-      light: "Luz pessoal (tocha)",
-      visionBlock: "Impedir um modo de visão",
-      adjAlliesFoe: "Por aliados adjacentes ao alvo",
-      adjAlliesSelf: "Por aliados adjacentes a você",
-      adjEnemiesSelf: "Por inimigos adjacentes a você",
-      // Marcador do efeito que SEGURA itens concedidos. Não modifica nada:
-      // existe para a ficha dizer o que aquele efeito é, em vez de mostrar
-      // o primeiro tipo da lista como se fosse um bônus de rolagem.
-      granted: "Aplicar item",
-      info: "Condição / Texto",
-    };
+    Object.assign(context, contextoDoEditor());
     // ECONOMIA DE AÇÕES: os seletores de custo de ação só aparecem com a
     // mecânica ligada nas opções do mundo.
     context.actionEconomy = actionEconomyOn();
@@ -652,17 +614,6 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     context.grantableLabels = GRANTABLE_LABELS;
     // "Enquanto o efeito durar" mais as durações de sempre.
     context.grantDurationModes = GRANT_DURATION_MODES;
-    context.condKinds = COND_KINDS;
-    context.condOps = COND_OPS;
-    context.condResources = COND_RESOURCES;
-    context.condWho = COND_WHO;
-    context.condAttributes = {
-      forca: "Força", agilidade: "Agilidade", vigor: "Vigor", mente: "Mente", percepcao: "Percepção",
-      bloqueio: "Bloqueio", esquiva: "Esquiva", conjuracao: "Conjuração",
-      iniciativa: "Iniciativa", deslocamento: "Deslocamento",
-    };
-    context.fxPolarities = FX_POLARITIES;
-    context.fxNatures = FX_NATURES;
     context.fxPolarityFilters = FX_POLARITY_FILTERS;
     context.fxNatureFilters = FX_NATURE_FILTERS;
     context.costResources = {
@@ -722,7 +673,6 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     };
     context.damageTypes = CONFIG.LIGEIA?.damageTypes || {};
     // Tipos de dano + opção "qualquer" para o seletor de RD nos efeitos
-    context.damageTypesWithAny = { "": "Qualquer", ...(CONFIG.LIGEIA?.damageTypes || {}) };
 
     // ----- Opções de ALVO por tipo de efeito -----
     // Condições e suas escolhas (id → label) — declaradas antes de TARGETS,
@@ -738,125 +688,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     // Alvos do efeito de tamanho: mover categorias ou fixar uma delas
     const sizeTargets = { shift: "Aumentar/Diminuir categorias (usa o valor)", ...sizeChoices };
 
-    const TARGETS = {
-      roll: {
-        all: "Todas as rolagens",
-        forca: "Força", agilidade: "Agilidade", vigor: "Vigor", mente: "Mente",
-        percepcao: "Percepção", conjuracao: "Conjuração",
-        esquiva: "Esquiva", bloqueio: "Bloqueio", iniciativa: "Iniciativa",
-        // Categorias de ataque/defesa. As variantes "corpo a corpo" e
-        // "à distância" só valem em ações marcadas (ou não) com
-        // "esta ação é corpo a corpo"; as versões "(qualquer)" valem sempre.
-        attack: "Ataque (qualquer)",
-        attackMelee: "Ataque (corpo a corpo)", attackRanged: "Ataque (à distância)",
-        // Defesa: por origem do ataque e por atributo que defende.
-        ...defesasComoAlvos(),
-        // Resistir a efeitos de uma condição ("+2 contra o que cega").
-        ...resistenciasComoAlvos(),
-        // Um ITEM da ficha: toda ação dele recebe o bônus.
-        [`${ITEM_TARGET_PREFIX}`]: "Item desta ficha (digite o nome)",
-        // Conjuração restrita a uma palavra arcana: só as magias que tenham
-        // aquela palavra recebem o bônus (e acumulam, se tiverem mais de uma).
-        ...palavrasComoAlvos(),
-        // Tipagem de arma: só as armas que carregam a tipagem recebem.
-        ...tipagensComoAlvos(),
-        // Tipo de criatura: o bônus (ou a penalidade) vale CONTRA quem é
-        // daquele tipo — "+1 nas rolagens contra mortos-vivos".
-        ...tiposDeCriaturaComoAlvos(),
-      },
-      stat: {
-        hp: "PV máximo", mp: "PM máximo", heroic: "Pontos Heroicos máx.", deslocamento: "Deslocamento",
-      },
-      set: {
-        forca: "Força", agilidade: "Agilidade", vigor: "Vigor", mente: "Mente", percepcao: "Percepção",
-        bloqueio: "Bloqueio", esquiva: "Esquiva", conjuracao: "Conjuração", iniciativa: "Iniciativa",
-        deslocamento: "Deslocamento", percepcao_passiva: "Percepção Passiva",
-      },
-      areaFilter: { enemies: "Só inimigos", allies: "Só aliados" },
-      // Modos de visão e animações de luz vêm do mundo, não de uma lista
-      // nossa: um módulo que registre um modo novo aparece aqui sozinho.
-      vision: visionModeChoices(),
-      visionBlock: visionModeChoices({ keep: false }),
-      lightAnim: lightAnimChoices(),
-      // IMUNIDADE: a que se é imune. Tipo de dano e condição vêm de listas;
-      // circunstância e item são texto digitado ao lado.
-      immune: {
-        ...Object.fromEntries(Object.entries(CONFIG.LIGEIA?.damageTypes || {})
-          .map(([id, l]) => [`dano:${id}`, `Dano — ${l}`])),
-        ...Object.fromEntries(Object.entries(condDefs)
-          .map(([id, d]) => [`condicao:${id}`, `Condição — ${d.label || id}`])),
-        "efeito:": "Circunstância (digite o nome do efeito)",
-        "item:": "Item (digite o nome)",
-      },
-      // AÇÕES POR RODADA: qual ação o efeito dá/tira, ou a licença de correr.
-      action: acoesComoAlvos(),
-      // EMANAÇÃO: o valor é o raio; o texto ao lado diz que ação a aura
-      // dispara a cada turno em quem estiver dentro.
-      emanation: { [EMANATION_TARGET_PREFIX]: "Aura (digite a ação que ela dispara)" },
-      condition: condChoices,
-      size: sizeTargets,
-      restore: { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" },
-      none: { all: "—" },
-    };
+    const TARGETS = conjuntosDeAlvo();
     context.targetOptions = TARGETS;
 
-    const dmgChoices = { all: "Qualquer", ...(CONFIG.LIGEIA?.damageTypes || {}) };
-    // Alvos por tipo de efeito (para o select contextual de appliesEffects)
-    // `fx` (quando vem) deixa a lista depender da própria linha: a animação
-    // de uma fonte de ESCURIDÃO sai de outro registro do Foundry, e uma
-    // animação de luz posta numa fonte negativa é ignorada.
-    const targetsForType = (type, fx = null) => {
-      switch (type) {
-        case "bonus":
-        // Os três de adjacência miram as mesmas rolagens que um bônus
-        // comum: todas, um atributo ou uma categoria.
-        case "adjAlliesFoe":
-        case "adjAlliesSelf":
-        case "adjEnemiesSelf":
-        case "attr":
-        case "dice":
-        case "rollDice":
-        case "reroll1":
-        case "reroll6":
-        case "crit":
-        case "fumble":
-        // O crítico automático aceita os mesmos alvos do bônus de rolagem.
-        case "autocrit": return TARGETS.roll;
-        case "immune": return TARGETS.immune;
-        case "action": return TARGETS.action;
-        case "emanation": return TARGETS.emanation;
-        case "stat": return TARGETS.stat;
-        case "set": return TARGETS.set;
-        // Dano: por TIPO de dano (fogo, corte...) ou por TIPAGEM de arma
-        // ("+1 de dano com armas de Haste"), que soma na parcela principal
-        // seja qual for o tipo de dano dela.
-        // Também contra um TIPO de criatura: "+2 de dano em mortos-vivos".
-        case "damage": return { ...dmgChoices, ...tipagensComoAlvos(), ...tiposDeCriaturaComoAlvos() };
-        case "rd":
-        case "vuln": return dmgChoices;
-        case "condition": return condChoices;
-        case "size": return sizeTargets;
-        case "restore": return {
-          hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos",
-          // Recuperar AÇÃO devolve o que já foi gasto no turno. Para GANHAR
-          // ação a mais por rodada, o tipo é "Ações por rodada".
-          standard: "Ação padrão (devolver)", movement: "Ação de movimento (devolver)",
-          simple: "Ação simples (devolver)", reaction: "Reação (devolver)",
-        };
-        // Filtro de área forçado: enquanto durar, as áreas e auras do alvo
-        // passam a pegar só um lado.
-        case "areaFilter": return TARGETS.areaFilter;
-        case "vision": return TARGETS.vision;
-        case "visionBlock": return TARGETS.visionBlock;
-        case "light": return lightAnimChoices({ dark: !!fx?.fxLightDark });
-        // "Item aplicado" não tem alvo: o efeito só segura os itens que
-        // a ação pôs na ficha, e quem os lista é o próprio efeito.
-        case "granted": return { all: "—" };
-        // O empurrão também não: ele tira o alvo da área, e pronto.
-        case "pushOut": return { all: "—" };
-        default: return TARGETS.roll;
-      }
-    };
+    const targetsForType = (type, fx = null) => alvosDoTipo(type, fx, TARGETS);
 
     // Ações do item (lista). Cada efeito aplicado recebe targetChoices conforme seu tipo.
     const aaActive = !!game.modules.get("autoanimations")?.active;
@@ -1000,112 +835,11 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     }));
 
 
-    // Mapa: tipo de efeito → qual conjunto de alvos usar
-    const typeToTargetSet = {
-      dice: "roll",
-      rollDice: "roll",
-      bonus: "roll",
-      // Os três de adjacência miram as mesmas rolagens que um bônus comum.
-      adjAlliesFoe: "roll",
-      adjAlliesSelf: "roll",
-      adjEnemiesSelf: "roll",
-      attr: "roll",
-      stat: "stat",
-      set: "set",
-      damage: "none",
-      rd: "none",
-      vuln: "none",
-      // O empurrão não mira nada: o que ele faz é tirar o alvo da área. O
-      // valor é a folga em metros além da borda.
-      pushOut: "none",
-      reroll1: "roll",
-      reroll6: "roll",
-      crit: "roll",
-      fumble: "roll",
-      // O crítico automático mira as MESMAS rolagens que um bônus. Estava
-      // de fora do mapa: a linha caía no default "none" e o seletor vinha
-      // DESABILITADO, sem jeito de dizer em que rolagem o crítico vale.
-      autocrit: "roll",
-      tempHp: "none",
-      // Estes três têm conjunto próprio em TARGETS e estavam de fora do
-      // mapa: a linha caía no default "none" e o seletor de alvo vinha
-      // DESABILITADO, sem jeito de dizer imune a quê, qual ação ou qual aura.
-      immune: "immune",
-      // Visão: o alvo é o MODO. Luz: o alvo é a ANIMAÇÃO da chama.
-      vision: "vision",
-      visionBlock: "visionBlock",
-      light: "lightAnim",
-      action: "action",
-      emanation: "emanation",
-      areaFilter: "areaFilter",
-      condition: "condition",
-      size: "size",
-      restore: "restore",
-      info: "none",
-      // "Aplicar item" não mira nada: quem lista os itens é o próprio
-      // efeito. Fica declarado para não depender do default.
-      granted: "none",
-    };
 
-    // Enriquece cada efeito com as opções de alvo apropriadas e uma flag
-    // indicando se o alvo é aplicável (para o template mostrar select ou "—").
-    context.effects = (item.system.effects || []).map((e) => {
-      const setKey = typeToTargetSet[e.type] || "none";
-      const choices = e.type === "light"
-        ? lightAnimChoices({ dark: !!e.lightDark })
-        : TARGETS[setKey];
-      // Se o alvo atual não existe no conjunto deste tipo, usa o primeiro
-      // válido (evita um select mostrando valor fora das opções).
-      let target = e.target;
-      if (!Object.prototype.hasOwnProperty.call(choices, target)) {
-        target = Object.keys(choices)[0];
-      }
-      return {
-        ...e,
-        target,
-        targetSet: setKey,
-        targetChoices: choices,
-        targetApplies: setKey !== "none",
-        // Alvos com argumento digitado: o seletor fica no prefixo e o texto
-        // vai num campo ao lado (ver mergeTargetArg em effects.mjs).
-        ...(() => {
-          const { prefixo, arg } = splitTargetArg(e.target);
-          // "arma" sem dois-pontos é o legado "qualquer tipagem": mostra o
-          // mesmo seletor, com o campo vazio.
-          const ehArmaQualquer = e.target === WEAPON_ANY_TARGET;
-          const pref = prefixo || (ehArmaQualquer ? WEAPON_TAG_PREFIX : "");
-          const dicas = {
-            [WEAPON_TAG_PREFIX]: ["vazio = qualquer tipagem", "Deixe vazio para valer em qualquer arma tipada, ou escreva a tipagem (Militar, Haste, Duas Mãos...)."],
-            [ITEM_TARGET_PREFIX]: ["nome ou código do item", "Nome do item na ficha — ou o código dele, que o botão \"Copiar UUID\" do Foundry dá (Actor.RVYdEOCb3Y5SoUsy.Item.p78bWPk7eoIYgqd1) e o \"Copiar id\" também serve. O nome sobrevive a cópias entre fichas; o código aponta para um item só. Sem preencher a ação ao lado, toda ação dele recebe o efeito."],
-            "efeito:": ["nome do efeito", "Casa por trecho do nome, sem acento nem maiúscula."],
-            // O campo da linhagem só aparece nos alvos de criatura, e o
-            // prefixo é "criatura:<tipo>:" — um por tipo.
-            ...Object.fromEntries(Object.keys(CONFIG.LIGEIA?.creatureTypes || {})
-              .map((t) => [`${CREATURE_TARGET_PREFIX}${t}:`, ["raça ou herança (vazio = qualquer)", "Só vale contra quem tiver esta RAÇA ou HERANÇA — um humanoide é sempre humanoide de alguma coisa. Arraste a raça ou a herança para este campo, ou escreva o nome. Vazio vale para o tipo inteiro."]])),
-            [EMANATION_TARGET_PREFIX]: ["ação que a aura dispara", "Nome da ação que a aura refaz a cada turno em quem estiver dentro — \"Item — Ação\" ou só a ação. Vazio = a aura é só o círculo no mapa. O VALOR do efeito é o raio, em metros."],
-          };
-          const [hint, title] = dicas[pref] || ["", ""];
-          return {
-            targetSel: pref || e.target,
-            targetArgPrefix: pref,
-            targetArg: arg,
-            targetArgHint: hint,
-            targetArgTitle: title,
-          };
-        })(),
-        // damage, rd e vuln têm tipo de dano associado
-        isDamageType: e.type === "damage" || e.type === "rd" || e.type === "vuln",
-        // vuln mostra o toggle de valor percentual
-        isVuln: e.type === "vuln",
-        // reroll1/reroll6 mostram o campo "todos" e o valor é uma contagem
-        isReroll: e.type === "reroll1" || e.type === "reroll6",
-        // Os de adjacência ganham o campo "a cada quantos".
-        isAdjacency: ADJACENCY_TYPES.has(e.type),
-        isLight: e.type === "light",
-        // Alvo de item abre o campo que limita o efeito a UMA ação dele.
-        isItemTarget: String(e.target || "").startsWith(ITEM_TARGET_PREFIX),
-      };
-    });
+    // Enriquece cada efeito com as opções de alvo e as flags que o
+    // template usa. A conta mora em helpers/effect-ui.mjs — a mesma que a
+    // modal do escalonamento usa, para não haver dois editores de efeito.
+    context.effects = enriquecerEfeitos(item.system.effects || [], TARGETS);
 
     return context;
   }
@@ -1295,6 +1029,52 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     } finally {
       this.#arrayOpInProgress = false;
     }
+  }
+
+  /* ---- Escalonamento (degraus que entram a cada falha na resistência) ---- */
+  /**
+   * O caminho do array de degraus de UM efeito aplicável.
+   */
+  static #caminhoDoDegrau(target) {
+    const ai = Number(target.dataset.acao);
+    const fi = Number(target.dataset.fx);
+    if (!Number.isInteger(ai) || !Number.isInteger(fi)) return null;
+    return `system.actions.${ai}.appliesEffects.${fi}.escalation`;
+  }
+
+  static async _onAddEscalation(event, target) {
+    const caminho = LigeiaItemSheetBase.#caminhoDoDegrau(target);
+    if (!caminho) return;
+    const { editarDegrau, degrauNovo } = await import("../apps/escalation-dialog.mjs");
+    // A modal abre JÁ na criação: um degrau sem efeito nenhum não serve
+    // para nada, e nomear na hora é melhor do que criar "Escalonamento"
+    // e ter de abrir em seguida.
+    const degrau = await editarDegrau(degrauNovo(), { titulo: "Novo degrau de escalonamento" });
+    if (!degrau) return;
+    await this._appendToArray(caminho, degrau);
+  }
+
+  static async _onEditEscalation(event, target) {
+    const caminho = LigeiaItemSheetBase.#caminhoDoDegrau(target);
+    const di = Number(target.dataset.degrau);
+    if (!caminho || !Number.isInteger(di)) return;
+    const sysPath = caminho.replace(/^system\./, "");
+    const lista = foundry.utils.getProperty(this.document.system, sysPath) || [];
+    const atual = lista[di];
+    if (!atual) return;
+    const { editarDegrau } = await import("../apps/escalation-dialog.mjs");
+    const degrau = await editarDegrau(atual, { titulo: `Degrau: ${atual.label || "escalonamento"}` });
+    if (!degrau) return;
+    const novo = foundry.utils.deepClone(lista);
+    novo[di] = degrau;
+    await this.document.update({ [caminho]: novo });
+  }
+
+  static async _onRemoveEscalation(event, target) {
+    const caminho = LigeiaItemSheetBase.#caminhoDoDegrau(target);
+    const di = Number(target.dataset.degrau);
+    if (!caminho || !Number.isInteger(di)) return;
+    await this._removeFromArray(caminho, di);
   }
 
   /* ---- Efeitos ---- */

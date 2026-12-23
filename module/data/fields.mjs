@@ -94,6 +94,12 @@ export function effectField() {
       lightPriority: new fields.StringField({ required: false, blank: true, initial: "0" }),
       label: new fields.StringField({ required: false, blank: true, initial: "" }),
       enabled: new fields.BooleanField({ initial: true }),
+      // ESCALONAMENTO: quando este efeito não veio com o original e sim de
+      // uma falha na resistência, guarda em QUAL falha ele entrou. Vazio
+      // nos efeitos normais. Serve para a ficha mostrar de onde ele veio —
+      // no mais, ele é um efeito como os outros, e é por isso que mora na
+      // mesma lista: tudo que lê os efeitos já o lê também.
+      fromEscalation: new fields.StringField({ required: false, blank: true, initial: "" }),
       // ENCANTAR: em vez de valer para o personagem, este efeito é gravado
       // num ITEM escolhido na hora e passa a valer nas ações dele.
       enchant: new fields.BooleanField({ required: false, initial: false }),
@@ -118,6 +124,35 @@ export function effectField() {
 /**
  * Um custo de recurso (mp, hp, hpTemp, heroic) para ativar/usar um item.
  */
+/**
+ * DEGRAUS DE ESCALONAMENTO.
+ *
+ * Um efeito aplicável pode escalonar: a cada FALHA do alvo na rolagem de
+ * início de turno para se livrar dele, os degraus marcados para aquela
+ * falha entram também. O efeito inicial continua; os degraus se somam a
+ * ele.
+ *
+ * Cada degrau é um pacote com nome próprio e uma lista de efeitos — os
+ * mesmos efeitos de sempre, com os mesmos tipos e alvos. Mais de um degrau
+ * pode apontar para a mesma falha, e um degrau pode levar quantos efeitos
+ * quiser: as duas maneiras de dizer "nesta falha, estes efeitos".
+ *
+ * Os degraus viajam da ação para a ficha do alvo junto com o efeito, e
+ * podem ser ajustados nos dois lugares.
+ */
+export function escalationField() {
+  return new fields.ArrayField(
+    new fields.SchemaField({
+      label: new fields.StringField({ blank: true, initial: "Escalonamento" }),
+      enabled: new fields.BooleanField({ initial: true }),
+      // Em QUAL falha este degrau entra: 1 é a primeira, 2 a segunda...
+      // Texto, como as outras contagens do sistema, lido como inteiro.
+      failure: new fields.StringField({ blank: true, initial: "1" }),
+      effects: effectField(),
+    }),
+  );
+}
+
 export function costField() {
   return new fields.ArrayField(
     new fields.SchemaField({
@@ -540,6 +575,8 @@ export function actionEntryField() {
     appliesEffects: new fields.ArrayField(
       new fields.SchemaField({
         label: new fields.StringField({ blank: true, initial: "Efeito" }),
+        // Degraus que entram a cada falha do alvo na resistência.
+        escalation: escalationField(),
         // Tipo do modificador (mesma lista dos efeitos de itens + condição)
         fxType: new fields.StringField({
           initial: "bonus",

@@ -5,7 +5,7 @@ import { expandConditions } from "../helpers/conditions.mjs";
 import { actorRollData } from "../helpers/dice.mjs";
 import { DEATH_HP } from "../helpers/wounds.mjs";
 import { aggregateEffectModifiers, resolveEffectValue } from "../helpers/effects.mjs";
-import { effectField } from "./fields.mjs";
+import { effectField, escalationField } from "./fields.mjs";
 import { migrateEffectTargets } from "./fields.mjs";
 
 const fields = foundry.data.fields;
@@ -61,6 +61,12 @@ function appliedEffectsField() {
       label: new fields.StringField({ blank: true, initial: "Efeito" }),
       icon: new fields.StringField({ blank: true, initial: "icons/svg/aura.svg" }),
       effects: effectField(),
+      // DEGRAUS que ainda podem entrar, e quantas falhas o alvo já teve.
+      // Os efeitos que já entraram não ficam aqui: eles foram para `effects`
+      // acima, com o carimbo `fromEscalation`, e por isso valem como
+      // qualquer outro e vão embora junto com este efeito.
+      escalation: escalationField(),
+      failures: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
       // Se este efeito ativa uma condição, guarda o id dela (para removê-la
       // quando o efeito terminar/for resistido).
       conditionId: new fields.StringField({ blank: true, initial: "" }),

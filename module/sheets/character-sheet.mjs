@@ -52,6 +52,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       restoreActions: LigeiaCharacterSheet.#onRestoreActions,
       addAppliedEffect: LigeiaCharacterSheet.#onAddAppliedEffect,
       removeAppliedEffect: LigeiaCharacterSheet.#onRemoveAppliedEffect,
+      addEscalation: LigeiaCharacterSheet.#onAddEscalation,
+      editEscalation: LigeiaCharacterSheet.#onEditEscalation,
+      removeEscalation: LigeiaCharacterSheet.#onRemoveEscalation,
       toggleAppliedEffect: LigeiaCharacterSheet.#onToggleAppliedEffect,
       tickAppliedEffect: LigeiaCharacterSheet.#onTickAppliedEffect,
       rollEndEffect: LigeiaCharacterSheet.#onRollEndEffect,
@@ -1083,6 +1086,52 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     this.#fxOpInProgress = true;
       try { await this.document.update({ "system.appliedEffects": arr }); }
       finally { this.#fxOpInProgress = false; }
+  }
+
+  /* ---- Escalonamento no efeito já aplicado ---- */
+  /**
+   * Os degraus de um efeito aplicado, e um jeito de gravá-los de volta.
+   * O Mestre ajusta aqui o que o alvo já carrega — acrescentar um degrau
+   * numa 3ª falha com o alvo já na 2ª é legítimo, e entra na próxima.
+   */
+  static #degrausDe(sheet, target) {
+    const idx = Number(target.dataset.efeito);
+    if (!Number.isInteger(idx)) return null;
+    const arr = foundry.utils.deepClone(sheet.document.system.appliedEffects || []);
+    const ae = arr[idx];
+    if (!ae) return null;
+    if (!Array.isArray(ae.escalation)) ae.escalation = [];
+    return { arr, ae, gravar: () => sheet.document.update({ "system.appliedEffects": arr }) };
+  }
+
+  static async #onAddEscalation(event, target) {
+    const ctx = LigeiaCharacterSheet.#degrausDe(this, target);
+    if (!ctx) return;
+    const { editarDegrau, degrauNovo } = await import("../apps/escalation-dialog.mjs");
+    const degrau = await editarDegrau(degrauNovo(), { titulo: "Novo degrau de escalonamento" });
+    if (!degrau) return;
+    ctx.ae.escalation.push(degrau);
+    await ctx.gravar();
+  }
+
+  static async #onEditEscalation(event, target) {
+    const ctx = LigeiaCharacterSheet.#degrausDe(this, target);
+    const di = Number(target.dataset.degrau);
+    if (!ctx || !Number.isInteger(di) || !ctx.ae.escalation[di]) return;
+    const { editarDegrau } = await import("../apps/escalation-dialog.mjs");
+    const atual = ctx.ae.escalation[di];
+    const degrau = await editarDegrau(atual, { titulo: `Degrau: ${atual.label || "escalonamento"}` });
+    if (!degrau) return;
+    ctx.ae.escalation[di] = degrau;
+    await ctx.gravar();
+  }
+
+  static async #onRemoveEscalation(event, target) {
+    const ctx = LigeiaCharacterSheet.#degrausDe(this, target);
+    const di = Number(target.dataset.degrau);
+    if (!ctx || !Number.isInteger(di)) return;
+    ctx.ae.escalation.splice(di, 1);
+    await ctx.gravar();
   }
 
   static async #onRemoveAppliedEffect(event, target) {

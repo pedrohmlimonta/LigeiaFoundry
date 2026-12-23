@@ -1,4 +1,7 @@
-{{!-- Partial: editor de efeitos. Cada efeito já vem com targetChoices e
+{{!-- Partial: editor de efeitos. Reusável: `base` é o prefixo dos campos
+      ("system.effects" na ficha do item, "effects" na modal do degrau) e
+      `addAction`/`removeAction` são as ações dos botões. Quem inclui passa
+      os três. Cada efeito já vem com targetChoices e
       targetApplies calculados em _prepareContext conforme seu tipo.
       showEffectLevel = true apenas em habilidades (efeito por nível B/A/E). --}}
 {{#if weaponTagSuggestions.length}}
@@ -9,130 +12,130 @@
 <div class="lig-effects">
   <div class="lig-section-title">
     Efeitos
-    <button type="button" class="lig-mini-btn" data-action="addEffect">+ efeito</button>
+    <button type="button" class="lig-mini-btn" data-action="{{addAction}}">+ efeito</button>
   </div>
   {{#each effects as |eff i|}}
   <div class="lig-effect-row {{#if ../showEffectLevel}}has-level{{/if}}">
-    <select name="system.effects.{{i}}.type">
+    <select name="{{../base}}.{{i}}.type">
       {{selectOptions ../effectTypes selected=eff.type}}
     </select>
     {{#if eff.targetApplies}}
-    <select name="system.effects.{{i}}.target">
+    <select name="{{../base}}.{{i}}.target">
       {{selectOptions eff.targetChoices selected=eff.targetSel}}
     </select>
     {{!-- Alvos que pedem um nome: tipagem de arma, item da ficha,
           circunstância... O que fica guardado é prefixo + texto. --}}
     {{#if eff.targetArgPrefix}}
-    <input type="text" name="system.effects.{{i}}.targetArg" value="{{eff.targetArg}}"
+    <input type="text" name="{{../base}}.{{i}}.targetArg" value="{{eff.targetArg}}"
            class="lig-target-arg" list="lig-tipagens"
            placeholder="{{eff.targetArgHint}}" title="{{eff.targetArgTitle}}"/>
     {{/if}}
     {{#if eff.isItemTarget}}
     <label class="lig-inline-mini" title="Limita o efeito a UMA ação do item, pelo nome dela. Em branco, vale em todas as ações dele.">ação
-      <input type="text" name="system.effects.{{i}}.targetAction" value="{{eff.targetAction}}" placeholder="todas"/>
+      <input type="text" name="{{../base}}.{{i}}.targetAction" value="{{eff.targetAction}}" placeholder="todas"/>
     </label>
     {{/if}}
     {{else}}
-    <select name="system.effects.{{i}}.target" disabled>
+    <select name="{{../base}}.{{i}}.target" disabled>
       <option value="all" selected>—</option>
     </select>
     {{/if}}
     {{#unless (eq eff.type "areaFilter")}}
-    <input type="text" name="system.effects.{{i}}.value" value="{{eff.value}}" class="lig-narrow" title="{{#if eff.isReroll}}Quantos dados rerrolar (0+){{else}}{{#if eff.isLight}}Raio de luz TOTAL, em metros{{else}}Valor (negativo reduz){{/if}}{{/if}} — aceita fórmulas: @nivel, floor(@nivel/2)... (sem dados como 1d6)"/>
+    <input type="text" name="{{../base}}.{{i}}.value" value="{{eff.value}}" class="lig-narrow" title="{{#if eff.isReroll}}Quantos dados rerrolar (0+){{else}}{{#if eff.isLight}}Raio de luz TOTAL, em metros{{else}}Valor (negativo reduz){{/if}}{{/if}} — aceita fórmulas: @nivel, floor(@nivel/2)... (sem dados como 1d6)"/>
     {{/unless}}
     {{#if eff.isAdjacency}}
     <label class="lig-inline-mini" title="A cada quantas criaturas adjacentes o valor conta uma vez. Com 2 e valor +1, dois ao redor dão +1 e quatro dão +2; com 1 e valor +2, cada um dá +2. Sobras não contam.">a cada
-      <input type="text" name="system.effects.{{i}}.per" value="{{eff.per}}" class="lig-narrow"/>
+      <input type="text" name="{{../base}}.{{i}}.per" value="{{eff.per}}" class="lig-narrow"/>
     </label>
     {{/if}}
     {{#if eff.isLight}}
     {{!-- LUZ PESSOAL: o valor acima é o raio TOTAL e o seletor de alvo é a
           animação da chama. Aqui vem o resto da tocha. --}}
     <label class="lig-inline-mini" title="Raio de luz MÉDIA, em metros (a penumbra em volta da luz forte). Em branco acompanha o raio total.">médio
-      <input type="text" name="system.effects.{{i}}.lightDim" value="{{eff.lightDim}}" class="lig-narrow"/>
+      <input type="text" name="{{../base}}.{{i}}.lightDim" value="{{eff.lightDim}}" class="lig-narrow"/>
     </label>
     <label class="lig-inline-mini" title="Cor da luz. Em branco, a luz é branca.">cor
-      <input type="color" name="system.effects.{{i}}.lightColor" value="{{#if eff.lightColor}}{{eff.lightColor}}{{else}}#ffffff{{/if}}"/>
+      <input type="color" name="{{../base}}.{{i}}.lightColor" value="{{#if eff.lightColor}}{{eff.lightColor}}{{else}}#ffffff{{/if}}"/>
     </label>
     <label class="lig-inline-mini" title="Intensidade da cor: 0 a 1. Quanto mais alto, mais a cor tinge a luz.">int. cor
-      <input type="text" name="system.effects.{{i}}.lightAlpha" value="{{eff.lightAlpha}}" class="lig-narrow"/>
+      <input type="text" name="{{../base}}.{{i}}.lightAlpha" value="{{eff.lightAlpha}}" class="lig-narrow"/>
     </label>
     <label class="lig-inline-mini" title="Velocidade da animação: 0 a 10.">vel
-      <input type="text" name="system.effects.{{i}}.lightSpeed" value="{{eff.lightSpeed}}" class="lig-narrow"/>
+      <input type="text" name="{{../base}}.{{i}}.lightSpeed" value="{{eff.lightSpeed}}" class="lig-narrow"/>
     </label>
     <label class="lig-inline-mini" title="Intensidade da animação: 1 a 10.">int
-      <input type="text" name="system.effects.{{i}}.lightIntensity" value="{{eff.lightIntensity}}" class="lig-narrow"/>
+      <input type="text" name="{{../base}}.{{i}}.lightIntensity" value="{{eff.lightIntensity}}" class="lig-narrow"/>
     </label>
     <label class="lig-inline-check" title="Marcada, a fonte vira ESCURIDÃO: em vez de iluminar, apaga a luz e bloqueia a visão de quem está dentro, e as bordas dela barram a vista como paredes. A animação muda para a lista de escuridão.">
-      <input type="checkbox" name="system.effects.{{i}}.lightDark" {{checked eff.lightDark}}/> escuridão
+      <input type="checkbox" name="{{../base}}.{{i}}.lightDark" {{checked eff.lightDark}}/> escuridão
     </label>
     <label class="lig-inline-mini" title="Prioridade (0+). Resolve a sobreposição entre luz e escuridão: ganha a maior; no empate, ganha a escuridão.">prior
-      <input type="text" name="system.effects.{{i}}.lightPriority" value="{{eff.lightPriority}}" class="lig-narrow"/>
+      <input type="text" name="{{../base}}.{{i}}.lightPriority" value="{{eff.lightPriority}}" class="lig-narrow"/>
     </label>
     {{/if}}
     {{#if eff.isReroll}}
     <label class="lig-inline-check" title="Rerrolar TODOS os dados que caírem nesse valor">
-      <input type="checkbox" name="system.effects.{{i}}.rerollAll" {{checked eff.rerollAll}}/> todos
+      <input type="checkbox" name="{{../base}}.{{i}}.rerollAll" {{checked eff.rerollAll}}/> todos
     </label>
     {{/if}}
     {{#if eff.isVuln}}
     <label class="lig-inline-check" title="Valor percentual: +50 = +50% de dano recebido; +100 = dobro. Desmarcado, é um acréscimo fixo (+N).">
-      <input type="checkbox" name="system.effects.{{i}}.vulnPercent" {{checked eff.vulnPercent}}/> %
+      <input type="checkbox" name="{{../base}}.{{i}}.vulnPercent" {{checked eff.vulnPercent}}/> %
     </label>
     {{/if}}
     {{#if eff.isDamageType}}
-    <select name="system.effects.{{i}}.damageType" class="lig-fx-dmgtype" title="Tipo de dano (RD desse tipo / dano desse tipo)">
+    <select name="{{../base}}.{{i}}.damageType" class="lig-fx-dmgtype" title="Tipo de dano (RD desse tipo / dano desse tipo)">
       {{selectOptions ../damageTypesWithAny selected=eff.damageType}}
     </select>
     {{/if}}
     {{#if ../showEffectLevel}}
-    <select name="system.effects.{{i}}.level" class="lig-fx-level" title="A partir de qual nível este efeito vale">
+    <select name="{{../base}}.{{i}}.level" class="lig-fx-level" title="A partir de qual nível este efeito vale">
       <option value="all" {{#if (eq eff.level "all")}}selected{{/if}}>Sempre</option>
       <option value="B" {{#if (eq eff.level "B")}}selected{{/if}}>Básico+</option>
       <option value="A" {{#if (eq eff.level "A")}}selected{{/if}}>Avançado+</option>
       <option value="E" {{#if (eq eff.level "E")}}selected{{/if}}>Épico</option>
     </select>
     {{/if}}
-    <select name="system.effects.{{i}}.polarity" class="lig-fx-class" title="Polaridade: benéfico ou prejudicial. É o que uma dissipação lê para saber se pode anular este efeito.">
+    <select name="{{../base}}.{{i}}.polarity" class="lig-fx-class" title="Polaridade: benéfico ou prejudicial. É o que uma dissipação lê para saber se pode anular este efeito.">
       {{selectOptions ../fxPolarities selected=eff.polarity}}
     </select>
-    <select name="system.effects.{{i}}.nature" class="lig-fx-class" title="Natureza: mágico ou natural. Combina com a polaridade — existe a maldição mágica e o veneno natural.">
+    <select name="{{../base}}.{{i}}.nature" class="lig-fx-class" title="Natureza: mágico ou natural. Combina com a polaridade — existe a maldição mágica e o veneno natural.">
       {{selectOptions ../fxNatures selected=eff.nature}}
     </select>
-    <input type="text" name="system.effects.{{i}}.label" value="{{eff.label}}" placeholder="nota"/>
+    <input type="text" name="{{../base}}.{{i}}.label" value="{{eff.label}}" placeholder="nota"/>
     <label class="lig-inline-check" title="Em vez de valer para o personagem, este efeito ENCANTA um item escolhido na hora e passa a valer nas ações daquele item.">
-      <input type="checkbox" name="system.effects.{{i}}.enchant" {{checked eff.enchant}}/> encantar
+      <input type="checkbox" name="{{../base}}.{{i}}.enchant" {{checked eff.enchant}}/> encantar
     </label>
     <label class="lig-inline-check" title="Ativo">
-      <input type="checkbox" name="system.effects.{{i}}.enabled" {{checked eff.enabled}}/>
+      <input type="checkbox" name="{{../base}}.{{i}}.enabled" {{checked eff.enabled}}/>
     </label>
-    <button type="button" class="lig-mini-btn danger" data-action="removeEffect" data-index="{{i}}">✕</button>
+    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}" data-index="{{i}}">✕</button>
   </div>
   <label class="lig-inline-check" title="Condicional: o efeito só vale enquanto a circunstância acontecer — PV pela metade, mana zerada, uma condição marcada, um item ligado.">
-    <input type="checkbox" name="system.effects.{{i}}.conditional.enabled" {{checked eff.conditional.enabled}}/> condicional
+    <input type="checkbox" name="{{../base}}.{{i}}.conditional.enabled" {{checked eff.conditional.enabled}}/> condicional
   </label>
   {{#if eff.conditional.enabled}}
   <div class="lig-cond-row">
-    <select name="system.effects.{{i}}.conditional.who" title="De quem é a circunstância observada.">
+    <select name="{{../base}}.{{i}}.conditional.who" title="De quem é a circunstância observada.">
       {{selectOptions ../condWho selected=eff.conditional.who}}
     </select>
-    <select name="system.effects.{{i}}.conditional.kind" title="O que se observa.">
+    <select name="{{../base}}.{{i}}.conditional.kind" title="O que se observa.">
       {{selectOptions ../condKinds selected=eff.conditional.kind}}
     </select>
     {{#if (eq eff.conditional.kind "resource")}}
-    <select name="system.effects.{{i}}.conditional.target">{{selectOptions ../condResources selected=eff.conditional.target}}</select>
+    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions ../condResources selected=eff.conditional.target}}</select>
     {{else if (eq eff.conditional.kind "attribute")}}
-    <select name="system.effects.{{i}}.conditional.target">{{selectOptions ../condAttributes selected=eff.conditional.target}}</select>
+    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions ../condAttributes selected=eff.conditional.target}}</select>
     {{else if (eq eff.conditional.kind "condition")}}
-    <select name="system.effects.{{i}}.conditional.target">{{selectOptions ../conditionChoices selected=eff.conditional.target}}</select>
+    <select name="{{../base}}.{{i}}.conditional.target">{{selectOptions ../conditionChoices selected=eff.conditional.target}}</select>
     {{else}}
-    <input type="text" name="system.effects.{{i}}.conditional.target" value="{{eff.conditional.target}}" placeholder="nome do item"/>
+    <input type="text" name="{{../base}}.{{i}}.conditional.target" value="{{eff.conditional.target}}" placeholder="nome do item"/>
     {{/if}}
     {{#if (or (eq eff.conditional.kind "resource") (eq eff.conditional.kind "attribute"))}}
-    <select name="system.effects.{{i}}.conditional.op">{{selectOptions ../condOps selected=eff.conditional.op}}</select>
-    <input type="text" class="lig-narrow" name="system.effects.{{i}}.conditional.value" value="{{eff.conditional.value}}" title="Número ou fórmula com @variáveis."/>
+    <select name="{{../base}}.{{i}}.conditional.op">{{selectOptions ../condOps selected=eff.conditional.op}}</select>
+    <input type="text" class="lig-narrow" name="{{../base}}.{{i}}.conditional.value" value="{{eff.conditional.value}}" title="Número ou fórmula com @variáveis."/>
     <label class="lig-inline-check" title="Comparar com a porcentagem do máximo em vez do valor cru.">
-      <input type="checkbox" name="system.effects.{{i}}.conditional.percent" {{checked eff.conditional.percent}}/> %
+      <input type="checkbox" name="{{../base}}.{{i}}.conditional.percent" {{checked eff.conditional.percent}}/> %
     </label>
     {{/if}}
   </div>

@@ -916,6 +916,33 @@
           {{/if}}
           {{/if}}
         </div>
+        {{#if fx.resist}}
+        {{!-- ESCALONAMENTO: degraus que entram a cada falha do alvo em se
+              livrar deste efeito. A linha mostra só o nome; o resto é
+              editado na modal. --}}
+        <div class="lig-esc-bloco">
+          <div class="lig-section-title">
+            Escalonamento
+            <button type="button" class="lig-mini-btn" data-action="addEscalation"
+                    data-acao="{{i}}" data-fx="{{fi}}"
+                    title="Acrescenta um degrau: um pacote de efeitos que entra quando o alvo falhar em se livrar deste efeito.">+ degrau</button>
+          </div>
+          {{#each fx.escalation as |d di|}}
+          <div class="lig-esc-linha {{#unless d.enabled}}desligado{{/unless}}">
+            <span class="lig-esc-rotulo">{{d.label}}</span>
+            <span class="lig-esc-tag">{{d.failure}}ª falha · {{d.effects.length}} efeito(s)</span>
+            <button type="button" class="lig-mini-btn" data-action="editEscalation"
+                    data-acao="{{i}}" data-fx="{{fi}}" data-degrau="{{di}}"
+                    title="Editar este degrau">✎</button>
+            <button type="button" class="lig-mini-btn danger" data-action="removeEscalation"
+                    data-acao="{{i}}" data-fx="{{fi}}" data-degrau="{{di}}"
+                    title="Remover este degrau">✕</button>
+          </div>
+          {{else}}
+          <p class="lig-hint">Sem degraus: o efeito não escalona. A cada falha do alvo em se livrar dele, os degraus marcados para aquela falha entram também.</p>
+          {{/each}}
+        </div>
+        {{/if}}
         <div class="lig-item-row">
           <label>Dano contínuo/rodada
             <input type="text" value="{{fx.tickAmount}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.appliesEffects.{{fi}}.tickAmount"/>

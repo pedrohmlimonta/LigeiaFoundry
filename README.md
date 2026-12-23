@@ -314,6 +314,34 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
+### Escalonamento: o efeito que piora a cada falha
+Um efeito que o alvo precisa resistir pode **escalonar**: a cada falha dele
+na rolagem de início de turno para se livrar do efeito, os **degraus**
+marcados para aquela falha entram também.
+
+O degrau é um pacote: um **nome**, **em qual falha** ele entra e uma lista
+de **efeitos** — os mesmos efeitos de sempre, com os mesmos tipos e os
+mesmos alvos, porque o editor é literalmente o mesmo. Mais de um degrau
+pode apontar para a mesma falha, e um degrau pode levar quantos efeitos
+quiser: são duas maneiras de dizer "nesta falha, estes efeitos".
+
+O botão **"+ degrau"** aparece no efeito aplicável sempre que ele pede
+resistência, nos dois lugares: na **ação do item**, onde o efeito é montado,
+e no **efeito já aplicado**, na ficha do alvo — ali o Mestre ajusta o que o
+alvo já carrega, e a linha mostra quantas falhas ele já teve. A linha do
+degrau mostra só o nome, a canetinha e o xis; o resto é editado numa janela
+à parte, para a ficha não virar um emaranhado.
+
+Pelo exemplo: o alvo falha a primeira vez e entram dois efeitos; falha de
+novo e entra mais um. Ele fica com o efeito inicial e mais três.
+
+**Falhas além do último degrau não acrescentam nada** — se há dois degraus
+e o alvo falha cinco vezes, as três últimas só contam. E quando ele
+finalmente passa na resistência, **tudo sai junto**: os efeitos escalonados
+entram na mesma lista do efeito principal, carimbados com a falha de onde
+vieram, e por isso valem como qualquer outro efeito enquanto ele durar e
+desaparecem com ele.
+
 ### Duração em turnos
 Ao lado de *Em rodadas* há agora *Em turnos*, em toda lista de duração.
 A diferença é a unidade:

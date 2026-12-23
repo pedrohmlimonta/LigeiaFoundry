@@ -1,0 +1,28 @@
+{{!-- Modal de UM degrau de escalonamento. O editor de efeitos é o mesmo
+      partial da ficha de item — por isso os efeitos daqui têm exatamente os
+      mesmos tipos, alvos e campos dos efeitos de qualquer outro lugar. --}}
+<form class="lig-escalonamento">
+  <div class="lig-esc-cab">
+    <label class="lig-esc-nome">
+      <span>Nome do degrau</span>
+      <input type="text" name="label" value="{{degrau.label}}"
+             placeholder="Ex.: Veneno se espalha"/>
+    </label>
+    <label class="lig-esc-falha">
+      <span title="1 é a primeira falha na rolagem de início de turno para se livrar do efeito, 2 a segunda, e assim por diante.">Entra na falha nº</span>
+      <input type="text" name="failure" value="{{degrau.failure}}" placeholder="1"/>
+    </label>
+    <label class="lig-esc-liga">
+      <input type="checkbox" name="enabled" {{checked degrau.enabled}}/>
+      <span>ligado</span>
+    </label>
+  </div>
+
+  <p class="lig-esc-dica">
+    Estes efeitos entram no alvo quando ele falhar pela {{degrau.failure}}ª vez
+    em se livrar do efeito, e saem junto com ele.
+  </p>
+
+  {{> systems/ligeia-rpg/templates/item/partials/effects.hbs
+      base="effects" addAction="addEscEffect" removeAction="removeEscEffect"}}
+</form>

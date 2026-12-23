@@ -266,9 +266,62 @@ export async function processDurationAtTurnStart(actor) {
 }
 
 /**
+ * ESCALONAMENTO: o alvo falhou mais uma vez em se livrar do efeito, e os
+ * degraus marcados para esta falha entram agora.
+ *
+ * Os efeitos do degrau são acrescentados à MESMA lista do efeito original,
+ * carimbados com a falha de onde vieram. É de propósito: tudo que já lê os
+ * efeitos de um efeito aplicado passa a ler estes também, sem nenhum
+ * caso à parte — e quando o efeito principal encerrar, eles saem junto,
+ * porque nunca foram outra coisa senão parte dele.
+ *
+ * Falhas além do último degrau não acrescentam nada.
+ *
+ * @param {object} ae O efeito aplicado (clone, alterado no lugar).
+ * @returns {string[]} Os nomes dos degraus que entraram agora.
+ */
+function escalarEfeito(ae) {
+  const falha = (Number(ae.failures) || 0) + 1;
+  ae.failures = falha;
+  const degraus = (ae.escalation || []).filter((d) => {
+    if (!d || d.enabled === false) return false;
+    return (parseInt(d.failure, 10) || 0) === falha;
+  });
+  if (!degraus.length) return [];
+
+  const entraram = [];
+  for (const d of degraus) {
+    const efeitos = (d.effects || []).filter(Boolean);
+    if (!efeitos.length) continue;
+    for (const e of efeitos) {
+      const novo = foundry.utils.deepClone(e);
+      novo.fromEscalation = String(falha);
+      // Sem nome próprio, o efeito herda o do degrau: é assim que a ficha
+      // mostra de onde ele veio.
+      if (!novo.label) novo.label = d.label || "Escalonamento";
+      ae.effects = [...(ae.effects || []), novo];
+    }
+    entraram.push(d.label || "Escalonamento");
+  }
+  return entraram;
+}
+
+/**
+ * Avisa no chat o que a falha trouxe.
+ */
+async function avisarEscalonamento(actor, ae, entraram) {
+  if (!entraram.length) return;
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="ligeia-roll-flavor"><strong>${actor.name}</strong> — <em>${ae.label}</em> escalonou na ${ae.failures}ª falha: <strong>${entraram.join(", ")}</strong></div>`,
+  });
+}
+
+/**
  * Processa TODAS as rolagens de fim de efeito de um ator (as que estão
  * habilitadas e não desativadas). Remove os efeitos que encerrarem, junto das
- * condições associadas. Faz uma única atualização ao final.
+ * condições associadas. Escalona os que persistirem. Faz uma única
+ * atualização ao final.
  */
 export async function processEndRollsAtTurnStart(actor) {
   if (!actor) return;
@@ -277,14 +330,19 @@ export async function processEndRollsAtTurnStart(actor) {
 
   // Índices a remover (efeitos que encerraram).
   const toRemove = [];
+  // Persistir é falhar: quem não encerrou escalona.
+  let escalou = false;
   for (let i = 0; i < arr.length; i++) {
     const ae = arr[i];
     if (!ae?.endRoll?.enabled) continue;
     if (ae.disabled) continue; // efeito desligado não rola
     const ended = await rollEndForEffect(actor, ae);
-    if (ended) toRemove.push(i);
+    if (ended) { toRemove.push(i); continue; }
+    const entraram = escalarEfeito(ae);
+    escalou = true; // o contador de falhas subiu, mesmo sem degrau nesta
+    await avisarEscalonamento(actor, ae, entraram);
   }
-  if (!toRemove.length) return;
+  if (!toRemove.length && !escalou) return;
 
   // Monta o novo array sem os encerrados e limpa condições associadas.
   const removeSet = new Set(toRemove);
@@ -311,7 +369,13 @@ export async function rollSingleEndEffect(actor, idx) {
   const ae = arr[idx];
   if (!ae || !ae.endRoll?.enabled) return false;
   const ended = await rollEndForEffect(actor, ae);
-  if (!ended) return false;
+  if (!ended) {
+    // Falhou: sobe um degrau, pelo mesmo caminho do início de turno.
+    const entraram = escalarEfeito(ae);
+    await actor.update({ "system.appliedEffects": arr });
+    await avisarEscalonamento(actor, ae, entraram);
+    return false;
+  }
   arr.splice(idx, 1);
   const upd = { "system.appliedEffects": arr };
   if (ae.conditionId) {

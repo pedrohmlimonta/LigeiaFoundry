@@ -2443,6 +2443,51 @@ select.lig-xpsource:hover {
 .lig-volume output { min-width: 3.2em; text-align: right; opacity: .8; font-size: .85em; }
 
 /* O volume geral, na página de atributos, abaixo das definições. */
+/* ---- Escalonamento: degraus que entram a cada falha na resistência ---- */
+.lig-esc-bloco {
+  margin-top: .4rem;
+  padding: .4rem .5rem;
+  border: 1px dashed rgba(255, 255, 255, .16);
+  border-radius: 6px;
+}
+.lig-esc-contagem {
+  margin-left: auto;
+  font-size: .78em;
+  opacity: .7;
+  font-weight: 400;
+}
+.lig-esc-linha {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .25rem .35rem;
+  border-radius: 5px;
+}
+.lig-esc-linha + .lig-esc-linha { margin-top: .2rem; }
+.lig-esc-linha:nth-child(odd) { background: rgba(255, 255, 255, .04); }
+.lig-esc-linha.desligado { opacity: .45; }
+.lig-esc-rotulo { font-weight: 600; }
+.lig-esc-tag {
+  margin-left: auto;
+  font-size: .78em;
+  opacity: .7;
+  white-space: nowrap;
+}
+
+/* A modal do degrau. */
+.lig-escalonamento .lig-esc-cab {
+  display: flex;
+  gap: .6rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.lig-escalonamento .lig-esc-nome { flex: 1 1 16rem; }
+.lig-escalonamento .lig-esc-falha { flex: 0 0 9rem; }
+.lig-escalonamento .lig-esc-nome span,
+.lig-escalonamento .lig-esc-falha span { display: block; font-size: .8em; opacity: .75; }
+.lig-escalonamento .lig-esc-liga { display: flex; align-items: center; gap: .3rem; padding-bottom: .35rem; }
+.lig-escalonamento .lig-esc-dica { font-size: .82em; opacity: .7; margin: .5rem 0 .2rem; }
+
 .lig-volume-section {
   margin-top: .5rem;
   padding: .5rem .7rem;
