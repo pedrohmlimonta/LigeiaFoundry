@@ -15,7 +15,7 @@ import { rollLigeia, resolveAttr, rerollFor, critFor, applyHealingToActor, apply
 import { processWoundRollAtTurnStart } from "./wounds.mjs";
 import { resolveEffectValue, resistMods, durationExpired, entrarEscalonados } from "./effects.mjs";
 import { privateResource } from "./chat-privacy.mjs";
-import { tickEnchantmentsAtTurnStart, expirarEncantamentosPorTempo } from "./enchant.mjs";
+import { tickEnchantmentsAtTurnStart, expirarEncantamentosPorTempo, tickEnchantmentTurnsForCombat } from "./enchant.mjs";
 
 /** Detecta se ESTE cliente deve processar (apenas um GM ativo). */
 function isResponsibleClient() {
@@ -438,6 +438,8 @@ export function registerTurnEffectHooks() {
     // um é um turno que passou. Vem antes do resto, para que um efeito de
     // "1 turno" não chegue a agir de novo.
     const turnosFim = await processTurnsForCombat(combat);
+    // Encantamentos "em turnos" contam igual, nos itens de todo mundo.
+    turnosFim.push(...(await tickEnchantmentTurnsForCombat(combat)));
     if (turnosFim.length) {
       await ChatMessage.create({
         content: `<div class="ligeia-roll-flavor">Passou o turno: <strong>${turnosFim.join(", ")}</strong></div>`,

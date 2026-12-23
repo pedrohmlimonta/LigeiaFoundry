@@ -982,6 +982,30 @@
           <input type="text" class="lig-narrow" value="{{fx.fxEnchantCount}}" placeholder="1"
                  name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantCount"/>
         </label>
+        <div class="lig-item-row lig-ench-config">
+          <label title="Quanto o ENCANTAMENTO dura no item. 'Igual à do efeito' usa a Duração acima. Escolha outra quando o mesmo efeito também é o que as ações aplicam: aí a Duração acima vale em quem for atingido, e esta vale no item.">Duração do encantamento
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantDurMode">
+              <option value="" {{#unless fx.fxEnchantDurMode}}selected{{/unless}}>Igual à do efeito</option>
+              {{selectOptions ../../durationModes selected=fx.fxEnchantDurMode}}
+            </select>
+          </label>
+          {{#if fx.fxEnchantDurMode}}{{#unless (or (eq fx.fxEnchantDurMode "scene") (eq fx.fxEnchantDurMode "permanent"))}}
+          <label title="A quantidade da duração: 3 com o modo 'dia' são três dias. Aceita fórmula com @variáveis.">Quantas
+            <input type="text" class="lig-narrow" value="{{fx.fxEnchantDurRounds}}" placeholder="1"
+                   name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantDurRounds"/>
+          </label>
+          {{/unless}}{{/if}}
+          <label title="Cada uso de uma ação do item encantado (das ações em que o encantamento age) gasta um; no zero o encantamento acaba. Vazio ou 0 = sem limite — só a duração encerra. Aceita fórmula com @variáveis.">Usos
+            <input type="text" class="lig-narrow" value="{{fx.fxEnchantUses}}" placeholder="sem limite"
+                   name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantUses"/>
+          </label>
+          <label title="Quando o uso é gasto: a cada vez que a ação é usada, ou só quando ela acerta alguém.">Gastar
+            <select name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantSpendOn">
+              <option value="use" {{#unless (eq fx.fxEnchantSpendOn "hit")}}selected{{/unless}}>A cada uso da ação</option>
+              <option value="hit" {{#if (eq fx.fxEnchantSpendOn "hit")}}selected{{/if}}>Só quando acertar</option>
+            </select>
+          </label>
+        </div>
         {{/if}}
         <label class="lig-inline-check" title="Este efeito não é aplicado a quem esta ação acertar. Ele viaja dentro do encantamento que esta mesma ação cria e passa a ser aplicado pelas AÇÕES do item encantado, a quem elas acertarem — 'esta espada agora envenena quem ela atingir'. Ao encantar, você escolhe em quais ações do item.">
           <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxViaEnchant" {{checked fx.fxViaEnchant}}/>

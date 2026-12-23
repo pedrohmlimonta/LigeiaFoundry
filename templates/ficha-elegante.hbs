@@ -780,6 +780,18 @@
             <button type="button" class="lig-mini-btn" data-action="enchantItem" data-index="{{ae.index}}" title="Escolher o item a encantar">✨</button>
             <button type="button" class="lig-mini-btn danger" data-action="unenchantItem" data-index="{{ae.index}}" title="Desfazer o encantamento">✕</button>
           </div>
+          <div class="lig-item-row lig-ench-config">
+            <label title="Cada uso de uma ação do item encantado gasta um; no zero o encantamento acaba e este efeito sai da ficha. Vazio ou 0 = sem limite. Vale a partir do próximo ✨.">Usos
+              <input type="text" class="lig-narrow" name="system.appliedEffects.{{ae.index}}.enchantUses" value="{{ae.enchantUses}}" placeholder="sem limite"/>
+            </label>
+            <label title="Quando o uso é gasto: a cada vez que a ação é usada, ou só quando ela acerta alguém.">Gastar
+              <select name="system.appliedEffects.{{ae.index}}.enchantSpendOn">
+                <option value="use" {{#unless (eq ae.enchantSpendOn "hit")}}selected{{/unless}}>A cada uso da ação</option>
+                <option value="hit" {{#if (eq ae.enchantSpendOn "hit")}}selected{{/if}}>Só quando acertar</option>
+              </select>
+            </label>
+          </div>
+          <p class="lig-hint">O encantamento dura o que este efeito dura.</p>
           {{/if}}
           <div class="lig-applied-config">
             <label class="lig-inline-check">

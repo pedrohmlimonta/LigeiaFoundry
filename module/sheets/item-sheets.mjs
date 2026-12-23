@@ -21,7 +21,7 @@ import { conjuntosDeAlvo, alvosDoTipo, enriquecerEfeitos, TIPO_PARA_CONJUNTO, co
 import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
-import { removeEnchantment, removeAllEnchantments } from "../helpers/enchant.mjs";
+import { removeEnchantment, removeAllEnchantments, duracaoDoEncantamento, usosDoEncantamento } from "../helpers/enchant.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -722,11 +722,14 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       context.weaponTagOptionsJson = JSON.stringify(sugestoes);
     }
 
+    // Algum efeito deste item ENCANTA outro ao ligar? Então a ficha mostra
+    // como esse encantamento se comporta (duração e usos).
+    context.algumEfeitoEncanta = (item.system?.effects || []).some((x) => x?.enchant);
     context.enchantments = (item.system?.enchantments || []).map((e) => ({
       ...e,
-      duracaoTexto: (e.until != null)
-        ? durationLeftLabel({ until: e.until })
-        : ((e.remaining > 0) ? `${e.remaining} rodada(s)` : ""),
+      // Toda duração diz alguma coisa (cena e permanente saíam em branco).
+      duracaoTexto: duracaoDoEncantamento(e),
+      usosTexto: usosDoEncantamento(e),
       // O que ele faz as AÇÕES deste item aplicarem, e em quais delas.
       aplicaTexto: (e.appliesEffects || []).length
         ? `aplica ${(e.appliesEffects || []).map((x) => x.label || "efeito").join(", ")} ${

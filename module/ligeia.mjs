@@ -761,11 +761,18 @@ Hooks.on("updateItem", async function (item, changes, options, userId) {
     if (mudou === true) {
       const [alvo] = await pedirItemParaEncantar(actor, `${item.name} — encantar um item`) || [];
       if (alvo) {
+        // Duração própria (vazia = enquanto este item estiver ligado, o de
+        // sempre) e usos: configurados no próprio item, como na ação e no
+        // efeito da ficha.
+        const durPropria = String(item.system?.enchantDurMode || "");
         await applyEnchantment(alvo, {
           id: `item-${item.id}`,
           label: item.name,
           effects: encEfeitos,
-          rounds: "0",
+          rounds: durPropria ? String(resolveEffectValue(item.system?.enchantDurRounds, actor)) : "0",
+          durMode: durPropria || "rounds",
+          uses: resolveEffectValue(item.system?.enchantUses, actor),
+          spendOn: item.system?.enchantSpendOn,
           source: item.name,
         });
         ui.notifications?.info(`"${alvo.name}" encantado por ${item.name}.`);

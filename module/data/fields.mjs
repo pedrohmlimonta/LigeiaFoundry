@@ -197,6 +197,13 @@ export function activatableFields() {
         until: new fields.NumberField({ required: false, nullable: true, initial: null }),
         source: new fields.StringField({ blank: true, initial: "" }),
         disabled: new fields.BooleanField({ initial: false }),
+        // USOS: quantos faltam e quantos eram (0 em usesMax = sem limite).
+        // Cada uso de uma ação que o encantamento afeta gasta um; no zero
+        // ele acaba (ver gastarUsosDosEncantamentos em helpers/enchant.mjs).
+        uses: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        usesMax: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+        // "use" = a cada uso da ação; "hit" = só quando ela acerta alguém.
+        spendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
         // EFEITOS QUE AS AÇÕES DO ITEM PASSAM A APLICAR NO ALVO.
         //
         // Diferente de `effects` acima: aqueles mexem na ROLAGEM e no DANO
@@ -232,6 +239,14 @@ export function activatableFields() {
     // de "encantar um item". Desmarcada por padrão — todo item encantável
     // entra na lista até alguém decidir o contrário.
     noEnchant: new fields.BooleanField({ initial: false }),
+    // O ENCANTAMENTO QUE ESTE ITEM CRIA: quando efeitos dele estão marcados
+    // "encantar", ligar o item encanta outro. Duração vazia = enquanto este
+    // item estiver ligado (o de sempre); usos vazios = sem limite. Os mesmos
+    // campos do efeito de ação e do efeito da ficha.
+    enchantDurMode: new fields.StringField({ blank: true, initial: "" }),
+    enchantDurRounds: new fields.StringField({ blank: true, initial: "1" }),
+    enchantUses: new fields.StringField({ blank: true, initial: "" }),
+    enchantSpendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
     // Efeito visual PERSISTENTE enquanto o item estiver ligado (Sequencer)
     fxFile: new fields.StringField({ blank: true, initial: "" }),
     fxScale: new fields.StringField({ blank: true, initial: "1" }),
@@ -452,6 +467,18 @@ export function appliesEffectsField() {
       // QUANTOS ITENS este efeito encanta de uma vez. 1 por padrão; acima
       // disso a caixa de escolha vira uma lista de marcar. Aceita fórmula.
       fxEnchantCount: new fields.StringField({ blank: true, initial: "1" }),
+      // DURAÇÃO DO ENCANTAMENTO, quando não é a do efeito. Vazio = a mesma
+      // do efeito (o comportamento de sempre). Separada porque o MESMO
+      // efeito pode encantar e ser o que as ações aplicam: aí a duração do
+      // efeito vale no alvo atingido, e esta vale no item.
+      fxEnchantDurMode: new fields.StringField({ blank: true, initial: "" }),
+      fxEnchantDurRounds: new fields.StringField({ blank: true, initial: "1" }),
+      // USOS DO ENCANTAMENTO: cada uso de uma ação do item que ele afeta
+      // gasta um, e no zero ele acaba. Vazio ou 0 = sem limite (só a
+      // duração encerra). Aceita fórmula.
+      fxEnchantUses: new fields.StringField({ blank: true, initial: "" }),
+      // Quando o uso é gasto: a cada uso da ação, ou só quando ela acerta.
+      fxEnchantSpendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
       // VAI PELO ENCANTAMENTO: em vez de ser aplicado ao alvo desta ação,
       // este efeito é entregue ao ENCANTAMENTO que esta mesma ação cria, e
       // passa a ser aplicado pelas AÇÕES do item encantado, a quem elas

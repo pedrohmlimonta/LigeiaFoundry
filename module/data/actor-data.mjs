@@ -147,6 +147,10 @@ function appliedEffectsField() {
       enchant: new fields.BooleanField({ initial: false }),
       // Id do item encantado por este efeito (para desfazer ao removê-lo).
       enchantItemId: new fields.StringField({ blank: true, initial: "" }),
+      // Usos do encantamento que este efeito cria (vazio = sem limite) e
+      // quando cada uso é gasto — os mesmos da ação (ver fields.mjs).
+      enchantUses: new fields.StringField({ blank: true, initial: "" }),
+      enchantSpendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
       // Efeito visual PERSISTENTE preso ao token enquanto o efeito durar
       // (caminho do Sequencer; some sozinho quando o efeito sai).
       fxFile: new fields.StringField({ blank: true, initial: "" }),

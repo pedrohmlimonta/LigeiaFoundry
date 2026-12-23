@@ -44,7 +44,7 @@ import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvail
          ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
-import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment, efeitosAplicadosPelaAcao, pedirAcoesDoItem } from "./enchant.mjs";
+import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment, efeitosAplicadosPelaAcao, pedirAcoesDoItem, gastarUsosDosEncantamentos } from "./enchant.mjs";
 import { privateResource } from "./chat-privacy.mjs";
 // Re-export: outros módulos importam estas funções daqui.
 export { actorRollData, resolveEffectValue };
@@ -1366,6 +1366,12 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
           delete copia.fxViaEnchant;
           delete copia.fxEnchantCount;
           delete copia.enchantLabel;
+          // Duração e usos do encantamento são de quem encanta, não do que
+          // viaja dentro dele.
+          delete copia.fxEnchantDurMode;
+          delete copia.fxEnchantDurRounds;
+          delete copia.fxEnchantUses;
+          delete copia.fxEnchantSpendOn;
           return copia;
         });
 
@@ -1405,16 +1411,23 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
             );
             if (quaisAcoes === null) continue; // desistiu deste item
           }
-          const qtdEnc = resolveEffectValue(ae.durationRounds, caster);
+          // DURAÇÃO: a do encantamento, quando ele tem uma própria; senão a
+          // do efeito (rodadas, turnos, cena, hora, dia, semana, mês, ano ou
+          // para sempre). Própria é o que separa "a espada fica encantada
+          // por uma hora" de "quem ela acerta fica Abalado por 2 rodadas".
+          const durPropria = String(ae.fxEnchantDurMode || "");
+          const qtdEnc = resolveEffectValue(durPropria ? ae.fxEnchantDurRounds : ae.durationRounds, caster);
           const ok = await applyEnchantment(alvoItem, {
             label: ae.label || "Encantamento",
             effects: modificadores,
             appliesEffects: viaEncantoDaAcao,
             actions: quaisAcoes,
             rounds: String(qtdEnc),
-            // O encantamento dura o que o efeito dura: rodadas, cena, uma
-            // hora, um dia, uma semana, um mês, um ano ou para sempre.
-            durMode: ae.durationMode,
+            durMode: durPropria || ae.durationMode,
+            // USOS: cada uso de uma ação que ele afeta gasta um (vazio = sem
+            // limite), a cada uso ou só ao acertar.
+            uses: resolveEffectValue(ae.fxEnchantUses, caster),
+            spendOn: ae.fxEnchantSpendOn,
             source: caster?.name || "",
           });
           if (ok) encantados.push(`${ae.label || "Encantamento"} → ${alvoItem.name}`);
@@ -3581,6 +3594,21 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       if (itLines) lines.push(itLines);
     } catch (e) {
       console.warn("Ligeia | falha ao conjurar equipamento:", e);
+    }
+  }
+
+  // USOS DO ENCANTAMENTO: a ação aconteceu (quem desistiu saiu antes), então
+  // cada encantamento deste item que age nela gasta um uso — sempre, ou só
+  // se ela acertou alguém. Disparo automático (aura, gatilho) não gasta,
+  // como também não cobra ação. Vem antes do cartão, para ele contar.
+  if (item && !action.autoTrigger) {
+    try {
+      const usoLines = await gastarUsosDosEncantamentos(item, action, {
+        acertou: hits.some((h) => h.acertou),
+      });
+      if (usoLines) lines.push(usoLines);
+    } catch (e) {
+      console.warn("Ligeia | falha ao gastar o uso do encantamento:", e);
     }
   }
 

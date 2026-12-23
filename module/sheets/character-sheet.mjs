@@ -29,7 +29,7 @@ import { actionEconomyOn, spendActions, refundActions, restoreActions, actionPoo
 import { artRowsFor, tokenArtFor, healthPercent } from "../helpers/token-art.mjs";
 import { visionModeChoices, lightAnimChoices, visionModeLabel } from "../helpers/vision.mjs";
 import { enriquecerEfeitos, contextoDoEditor, mesclarEfeitosDoFormulario } from "../helpers/effect-ui.mjs";
-import { pedirItemParaEncantar, applyEnchantment, removeEnchantment } from "../helpers/enchant.mjs";
+import { pedirItemParaEncantar, removeEnchantment, encantarItemComEfeitoAplicado } from "../helpers/enchant.mjs";
 import { theatreRowsFor, theatreActive } from "../helpers/theatre-art.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -1470,27 +1470,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     // A caixa devolve uma lista; este caminho encanta um item só.
     const [alvo] = await pedirItemParaEncantar(actor, `Encantar com "${ae.label || "efeito"}"`) || [];
     if (!alvo) return;
-
-    // Troca de item: tira o encantamento do anterior.
-    if (ae.enchantItemId && ae.enchantItemId !== alvo.id) {
-      const antigo = actor.items.get(ae.enchantItemId);
-      if (antigo) await removeEnchantment(antigo, ae.fxId);
-    }
-    const ok = await applyEnchantment(alvo, {
-      id: ae.fxId,
-      label: ae.label || "Encantamento",
-      effects: ae.effects,
-      rounds: String(ae.duration?.rounds ?? "0"),
-      // O encantamento herda a duração do efeito que o criou — inclusive o
-      // instante de acabar, para o relógio não reiniciar na troca de item.
-      durMode: ae.duration?.mode || "rounds",
-      until: ae.duration?.until ?? null,
-      source: actor.name,
-    });
-    if (!ok) return;
-    efeitos[idx].enchantItemId = alvo.id;
-    await actor.update({ "system.appliedEffects": efeitos });
-    ui.notifications?.info(`"${alvo.name}" encantado.`);
+    // Herdar o prazo, levar os usos que sobravam, trocar de item: tudo em
+    // helpers/enchant.mjs, onde a bancada executa.
+    const ok = await encantarItemComEfeitoAplicado(actor, idx, alvo);
+    if (ok) ui.notifications?.info(`"${alvo.name}" encantado.`);
   }
 
   /** Desfaz o encantamento deste efeito. */

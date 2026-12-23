@@ -16,8 +16,8 @@
  * some. Cada um guarda de onde veio e quanto ainda dura.
  */
 
-import { resolveEffectValue, durationFrom, durationExpired, normalizeKey } from "./effects.mjs";
-import { updateItemAsGM } from "./gm-proxy.mjs";
+import { resolveEffectValue, durationFrom, durationExpired, durationLeftLabel, normalizeKey } from "./effects.mjs";
+import { updateItemAsGM, updateActorAsGM } from "./gm-proxy.mjs";
 
 /** Tipos de item que fazem sentido encantar (os que têm ações). */
 export const ENCHANTABLE_TYPES = ["equipamento", "habilidade", "magia", "traco", "complicacao"];
@@ -151,14 +151,25 @@ export async function applyEnchantment(item, ench) {
   const prazo = (ench.until != null)
     ? { mode: ench.durMode || "rounds", until: ench.until }
     : durationFrom(ench.durMode || "rounds", rodadas);
+  // USOS: o total vem resolvido (fórmula já virou número); 0 = sem
+  // limite. `usesLeft` é o que já sobrava de antes — o ✨ da ficha, ao
+  // trocar de item, não pode recarregar os usos gastos.
+  const usos = Math.max(0, Math.round(Number(ench.uses) || 0));
+  const sobra = ench.usesLeft == null ? usos : Math.max(0, Math.min(usos, Math.round(Number(ench.usesLeft) || 0)));
+  const id = ench.id || foundry.utils.randomID();
+  // O mesmo id já gravado aqui (o ✨ apertado de novo no mesmo item) é
+  // TROCADO, não repetido: dois registros com um id só e o "remover"
+  // tiraria os dois, o gasto de usos contaria em dobro.
+  const jaTinha = lista.findIndex((e) => e?.id === id);
+  if (jaTinha >= 0) lista.splice(jaTinha, 1);
   lista.push({
-    id: ench.id || foundry.utils.randomID(),
+    id,
     label: ench.label || "Encantamento",
     effects: foundry.utils.deepClone(ench.effects || []),
     rounds: String(ench.rounds ?? "0"),
-    // Só a contagem em rodadas tem "quantas faltam": nos modos de tempo o
-    // que vale é o instante de acabar, e em cena/permanente, nada.
-    remaining: prazo.mode === "rounds" ? rodadas : 0,
+    // Só a contagem em rodadas (ou turnos) tem "quantas faltam": nos modos
+    // de tempo o que vale é o instante de acabar, e em cena/permanente, nada.
+    remaining: (prazo.mode === "rounds" || prazo.mode === "turns") ? rodadas : 0,
     durMode: prazo.mode,
     until: prazo.until,
     source: ench.source || "",
@@ -167,6 +178,9 @@ export async function applyEnchantment(item, ench) {
     // ações. Vazio nos dois = encantamento comum, que só mexe na rolagem.
     appliesEffects: foundry.utils.deepClone(ench.appliesEffects || []),
     actions: [...(ench.actions || [])],
+    uses: sobra,
+    usesMax: usos,
+    spendOn: ench.spendOn === "hit" ? "hit" : "use",
   });
   // Encantar o item de OUTRO personagem é comum (um mago abençoa a espada do
   // guerreiro, um inimigo amaldiçoa a arma de quem ataca). Quem conjura
@@ -469,4 +483,207 @@ export async function expirarEncantamentosPorTempo(actor, agora = null) {
     }
   }
   return terminados;
+}
+
+/* ======================================================================== */
+/*  USOS: cada uso de uma ação que o encantamento afeta gasta um            */
+/* ======================================================================== */
+
+/**
+ * O encantamento age NESTA ação?
+ *
+ * Bônus na rolagem e no dano (`effects`) valem em todas as ações do item.
+ * Os efeitos que as ações aplicam (`appliesEffects`) valem nas ações
+ * escolhidas ao encantar — nenhuma escolhida, todas.
+ */
+function ageNaAcao(ench, chave) {
+  if ((ench?.effects || []).length) return true;
+  if ((ench?.appliesEffects || []).length) {
+    const quais = (ench.actions || []).filter(Boolean);
+    return !quais.length || quais.includes(chave);
+  }
+  return false;
+}
+
+/**
+ * GASTA UM USO de cada encantamento do item que age na ação usada.
+ *
+ * Chamado quando a ação ACONTECEU (as saídas de "desistiu" ficam antes). Um
+ * encantamento "só ao acertar" gasta quando a ação acertou alguém — ação sem
+ * alvo nenhum não acerta ninguém, então não gasta nesse modo. No zero o
+ * encantamento acaba; se ele vinha do ✨ da ficha, o efeito que o segurava
+ * sai junto.
+ *
+ * @param {Item} item
+ * @param {object} action
+ * @param {object} [opts]
+ * @param {boolean} [opts.acertou] A ação acertou pelo menos um alvo?
+ * @returns {Promise<string>} linhas para o cartão da ação ("" se nada mudou)
+ */
+export async function gastarUsosDosEncantamentos(item, action, { acertou = false } = {}) {
+  const lista = item?.system?.enchantments || [];
+  if (!lista.length) return "";
+  const chave = normalizeKey(action?.label || "");
+  const novos = [];
+  const restam = [];
+  const esgotados = [];
+  for (const ench of lista) {
+    const max = Number(ench?.usesMax) || 0;
+    const gasta = ench && !ench.disabled && max > 0 && ageNaAcao(ench, chave)
+      && (ench.spendOn !== "hit" || acertou);
+    if (!gasta) { novos.push(ench); continue; }
+    const resta = Math.max(0, (Number(ench.uses) || 0) - 1);
+    if (resta <= 0) { esgotados.push(ench); continue; }
+    novos.push({ ...ench, uses: resta });
+    restam.push(`${ench.label} ${resta}/${max}`);
+  }
+  if (!restam.length && !esgotados.length) return "";
+  const res = await updateItemAsGM(item, { "system.enchantments": novos });
+  if (!res.ok) {
+    console.warn("Ligeia | não foi possível gastar o uso do encantamento:", res);
+    return "";
+  }
+  if (esgotados.length) await retirarEfeitosQueSeguravam(item, esgotados);
+  const linhas = [];
+  if (restam.length) linhas.push(`<div class="lig-atk-fx">✨ Usos: ${restam.join(" · ")}</div>`);
+  for (const e of esgotados) {
+    linhas.push(`<div class="lig-atk-fx">✨ <strong>${e.label}</strong> se esgotou — ${item.name} não está mais encantado por ele</div>`);
+  }
+  return linhas.join("");
+}
+
+/**
+ * O ✨ da aba Efeitos deixa o efeito na ficha, SEGURANDO o encantamento
+ * (mesmo id). Esgotados os usos, o efeito não tem mais o que segurar.
+ */
+async function retirarEfeitosQueSeguravam(item, esgotados) {
+  const actor = item?.parent;
+  if (actor?.documentName !== "Actor") return;
+  const ids = new Set(esgotados.map((e) => e?.id).filter(Boolean));
+  const atuais = actor.system?.appliedEffects || [];
+  const ficam = atuais.filter((ae) => !(ae?.fxId && ids.has(ae.fxId) && ae.enchantItemId === item.id));
+  if (ficam.length === atuais.length) return;
+  const res = await updateActorAsGM(actor, { "system.appliedEffects": ficam });
+  if (!res.ok) console.warn("Ligeia | não foi possível tirar o efeito do encantamento esgotado:", res);
+}
+
+/* ======================================================================== */
+/*  DURAÇÃO EM TURNOS                                                       */
+/* ======================================================================== */
+
+/**
+ * Desconta UM TURNO dos encantamentos que duram turnos, nos itens de todo
+ * mundo que está no combate — turno é a vez de uma criatura, e ele passa
+ * para todos quando qualquer um age. É a mesma conta dos efeitos aplicados
+ * (processTurnsForCombat); sem ela, um encantamento "em turnos" nunca
+ * acabava.
+ *
+ * @param {Combat} combat
+ * @returns {Promise<string[]>} o que acabou, com o nome do item
+ */
+export async function tickEnchantmentTurnsForCombat(combat) {
+  const terminados = [];
+  for (const c of combat?.combatants ?? []) {
+    const actor = c?.actor;
+    if (!actor?.isOwner) continue;
+    for (const item of actor.items || []) {
+      const lista = item.system?.enchantments || [];
+      if (!lista.some((e) => (e?.durMode || "rounds") === "turns")) continue;
+      const restantes = [];
+      for (const ench of lista) {
+        if ((ench.durMode || "rounds") !== "turns") { restantes.push(ench); continue; }
+        const turnos = resolveEffectValue(ench.rounds, actor);
+        if (turnos <= 0) { restantes.push(ench); continue; }
+        const falta = (ench.remaining > 0 ? ench.remaining : turnos) - 1;
+        if (falta <= 0) terminados.push(`${ench.label} (${item.name})`);
+        else restantes.push({ ...ench, remaining: falta });
+      }
+      const res = await updateItemAsGM(item, { "system.enchantments": restantes });
+      if (!res.ok) console.warn("Ligeia | falha ao descontar turno de encantamento:", res);
+    }
+  }
+  return terminados;
+}
+
+/* ======================================================================== */
+/*  O QUE A LINHA DO ENCANTAMENTO MOSTRA                                    */
+/* ======================================================================== */
+
+/**
+ * Quanto falta, em palavras, para a linha do encantamento no item. Toda
+ * duração diz alguma coisa — antes, cena e permanente saíam em branco, e
+ * parecia que o encantamento não tinha duração.
+ */
+export function duracaoDoEncantamento(ench) {
+  if (!ench) return "";
+  if (ench.until != null) return durationLeftLabel({ until: ench.until });
+  const modo = ench.durMode || "rounds";
+  if (modo === "scene") return "até o fim da cena";
+  if (modo === "permanent") return "permanente";
+  if (modo === "rounds" || modo === "turns") {
+    const n = Number(ench.remaining) || 0;
+    if (n > 0) {
+      const [um, varios] = modo === "turns" ? ["turno", "turnos"] : ["rodada", "rodadas"];
+      return `${n} ${n === 1 ? um : varios}`;
+    }
+    // Sem contagem: o que vem de um item ligado dura enquanto ele estiver
+    // ligado; o resto, para sempre.
+    return String(ench.id || "").startsWith("item-") ? "enquanto o item que encanta estiver ligado" : "permanente";
+  }
+  return "";
+}
+
+/** "2/3 usos · gasta ao acertar" — vazio quando não há limite de usos. */
+export function usosDoEncantamento(ench) {
+  const max = Number(ench?.usesMax) || 0;
+  if (max <= 0) return "";
+  const resta = Math.max(0, Number(ench.uses) || 0);
+  const quando = ench.spendOn === "hit" ? "gasta ao acertar" : "gasta a cada uso";
+  return `${resta}/${max} ${max === 1 ? "uso" : "usos"} · ${quando}`;
+}
+
+/* ======================================================================== */
+/*  O ✨ DA ABA EFEITOS                                                      */
+/* ======================================================================== */
+
+/**
+ * Encanta `alvo` com o efeito aplicado de posição `idx` da ficha de
+ * `actor`. O efeito fica na ficha, segurando o encantamento (mesmo id), e o
+ * encantamento herda o prazo dele — inclusive o instante de acabar, para o
+ * relógio não reiniciar na troca de item. Trocar de item também não
+ * recarrega os usos já gastos.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function encantarItemComEfeitoAplicado(actor, idx, alvo) {
+  const efeitos = foundry.utils.deepClone(actor?.system?.appliedEffects || []);
+  const ae = efeitos[idx];
+  if (!ae || !alvo) return false;
+
+  // De onde estava (outro item, ou este mesmo): os usos que sobravam.
+  let usosQueSobravam = null;
+  if (ae.enchantItemId) {
+    const antes = actor.items.get(ae.enchantItemId);
+    const encAntes = (antes?.system?.enchantments || []).find((e) => e?.id === ae.fxId);
+    if (encAntes && (Number(encAntes.usesMax) || 0) > 0) usosQueSobravam = Number(encAntes.uses) || 0;
+    // Troca de item: tira o encantamento do anterior. (No mesmo item,
+    // applyEnchantment troca o registro pelo id.)
+    if (antes && antes.id !== alvo.id) await removeEnchantment(antes, ae.fxId);
+  }
+  const ok = await applyEnchantment(alvo, {
+    id: ae.fxId,
+    label: ae.label || "Encantamento",
+    effects: ae.effects,
+    rounds: String(ae.duration?.rounds ?? "0"),
+    durMode: ae.duration?.mode || "rounds",
+    until: ae.duration?.until ?? null,
+    source: actor.name,
+    uses: resolveEffectValue(ae.enchantUses, actor),
+    usesLeft: usosQueSobravam,
+    spendOn: ae.enchantSpendOn,
+  });
+  if (!ok) return false;
+  efeitos[idx].enchantItemId = alvo.id;
+  await actor.update({ "system.appliedEffects": efeitos });
+  return true;
 }

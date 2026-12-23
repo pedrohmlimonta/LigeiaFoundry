@@ -186,6 +186,7 @@
     <span class="lig-macro-name">✨ {{ench.label}}{{#if ench.source}} — de {{ench.source}}{{/if}}{{#if ench.duracaoTexto}} ({{ench.duracaoTexto}}){{/if}}</span>
     <span class="lig-hint">{{ench.resumo}}</span>
     {{#if ench.aplicaTexto}}<span class="lig-hint lig-ench-aplica">{{ench.aplicaTexto}}</span>{{/if}}
+    {{#if ench.usosTexto}}<span class="lig-hint lig-ench-usos">{{ench.usosTexto}}</span>{{/if}}
     <button type="button" class="lig-mini-btn danger" data-action="removeEnchantment" data-id="{{ench.id}}" title="Remover este encantamento">✕</button>
   </div>
   {{/each}}
@@ -195,6 +196,33 @@
   {{/unless}}
 
   {{#if base}}{{#if (eq base "system.effects")}}
+  {{#if @root.algumEfeitoEncanta}}
+  {{!-- O encantamento que ESTE item cria ao ser ligado (efeitos marcados
+        "encantar"): duração própria e usos, como na ação e na ficha. --}}
+  <div class="lig-section-title">Encantamento que este item cria</div>
+  <div class="lig-item-row lig-ench-config">
+    <label title="Quanto o encantamento dura. 'Enquanto ligado' é o de sempre: ele sai quando este item é desligado. Com outra duração ele também acaba ao vencer — o que vier primeiro.">Duração
+      <select name="system.enchantDurMode">
+        <option value="" {{#unless system.enchantDurMode}}selected{{/unless}}>Enquanto este item estiver ligado</option>
+        {{selectOptions @root.durationModes selected=system.enchantDurMode}}
+      </select>
+    </label>
+    {{#if system.enchantDurMode}}{{#unless (or (eq system.enchantDurMode "scene") (eq system.enchantDurMode "permanent"))}}
+    <label title="A quantidade da duração: 3 com o modo 'dia' são três dias. Aceita fórmula com @variáveis.">Quantas
+      <input type="text" class="lig-narrow" name="system.enchantDurRounds" value="{{system.enchantDurRounds}}" placeholder="1"/>
+    </label>
+    {{/unless}}{{/if}}
+    <label title="Cada uso de uma ação do item encantado gasta um; no zero o encantamento acaba. Vazio ou 0 = sem limite. Aceita fórmula com @variáveis.">Usos
+      <input type="text" class="lig-narrow" name="system.enchantUses" value="{{system.enchantUses}}" placeholder="sem limite"/>
+    </label>
+    <label title="Quando o uso é gasto: a cada vez que a ação é usada, ou só quando ela acerta alguém.">Gastar
+      <select name="system.enchantSpendOn">
+        <option value="use" {{#unless (eq system.enchantSpendOn "hit")}}selected{{/unless}}>A cada uso da ação</option>
+        <option value="hit" {{#if (eq system.enchantSpendOn "hit")}}selected{{/if}}>Só quando acertar</option>
+      </select>
+    </label>
+  </div>
+  {{/if}}
   {{!-- Trava: tira o item da lista de escolha de "encantar um item". Só na
         ficha do item — numa lista de efeitos avulsa não há item nenhum. --}}
   <label class="lig-inline-check lig-no-enchant" title="Marcada, este item não aparece na lista quando alguém usa um efeito de encantar. Encantamentos já gravados continuam valendo.">

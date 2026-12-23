@@ -358,11 +358,47 @@ vira uma lista de marcar, limitada a esse número, e cada item escolhido
 recebe o seu encantamento — com a pergunta de *quais ações* feita por item,
 já que as ações de uma adaga não são as de um cajado.
 
-A **duração** é a do encantamento: rodadas, cena, uma hora, um dia, uma
-semana, um mês, um ano ou para sempre — o mesmo campo de duração do efeito
-que encanta. Quando ele expira, as ações do item voltam ao que eram. Cada
-efeito que as ações aplicam tem a **sua própria** duração no alvo, como
-qualquer efeito aplicado.
+**Duração do encantamento.** Por padrão é a do efeito que encanta:
+rodadas, turnos, cena, hora, dia, semana, mês, ano ou permanente. O campo
+**"Duração do encantamento"** (aparece ao marcar *Encantar um item do alvo*)
+dá a ele uma duração **própria** — é o que você quer quando o mesmo efeito
+também é o que as ações aplicam: a *Duração* do efeito passa a valer só em
+quem a arma acerta ("Abalado por 2 rodadas"), e a do encantamento vale no
+item ("a espada fica encantada por uma hora"). Quando ele expira, as ações
+do item voltam ao que eram. A linha do encantamento no item sempre diz
+quanto falta — inclusive "até o fim da cena" e "permanente", que antes
+saíam em branco. Encantamentos **em turnos** passam a acabar (antes só os
+de rodadas contavam).
+
+**Usos.** O campo **"Usos"** limita quantas vezes o encantamento serve:
+cada uso de uma ação do item **em que ele age** gasta um, e no zero ele
+acaba, com aviso no cartão da ação. Vazio ou 0 = sem limite (só a duração
+encerra); aceita fórmula. Duração e usos juntos: o que vier primeiro.
+- **"Gastar: a cada uso da ação"** — usar a ação gasta, acertando ou não.
+- **"Gastar: só quando acertar"** — gasta quando a ação acerta pelo menos
+  um alvo (um ataque gasta um uso, mesmo pegando vários). Ação sem alvo
+  nenhum não acerta ninguém, então não gasta nesse modo.
+
+"Age nela" quer dizer: bônus na rolagem e no dano valem em todas as ações
+do item; efeitos que as ações aplicam valem nas ações escolhidas ao
+encantar. Disparos automáticos (aura, gatilho) **não** gastam uso, como
+também não cobram ação. Desistir da ação (cancelar a rolagem, o custo ou a
+escolha) também não.
+
+Os três jeitos de encantar têm usos e modo de gasto:
+- **Ação** ("Encantar um item do alvo"): duração própria, usos e gasto no
+  próprio efeito da ação.
+- **Aba Efeitos da ficha** (o ✨): usos e gasto no efeito; a duração é a do
+  próprio efeito, que segura o encantamento. Esgotados os usos, o efeito sai
+  da ficha junto. Trocar de item ou apertar ✨ de novo **não** recarrega os
+  usos gastos (e não duplica o encantamento).
+- **Efeito de item marcado "encantar"** (ao ligar o item): a ficha do item
+  ganha o bloco **"Encantamento que este item cria"** — duração (padrão:
+  enquanto o item estiver ligado), usos e gasto. Esgotado, o encantamento
+  sai; desligar e ligar o item encanta de novo.
+
+Cada efeito que as ações aplicam tem a **sua própria** duração no alvo,
+como qualquer efeito aplicado.
 
 Os efeitos do encantamento entram **depois** dos da própria ação na lista,
 de propósito: a caixa de "quais efeitos aplicar" guarda índices, e inserir
