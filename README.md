@@ -334,8 +334,22 @@ Como se monta, na ação que encanta:
 3. Ao conjurar, abre a caixa com os **itens encantáveis do alvo** —
    equipamentos primeiro, e também magias, habilidades, traços e
    complicações, agrupados por tipo. Escolhido o item, o sistema pergunta
-   **em quais ações** dele o efeito vale. Sem marcar nenhuma, vale em
-   todas. Item com uma ação só não pergunta.
+   **em quais ações** dele o efeito vale — também quando o item tem uma
+   ação só, para você ver onde o encantamento vai agir. Sem marcar nenhuma,
+   vale em todas (inclusive as que o item ganhar depois). Item **sem ação
+   nenhuma** é encantado assim mesmo, com um aviso: os efeitos só passam a
+   valer quando ele tiver uma.
+
+**Desencantar** tira os efeitos das ações: eles moram no encantamento, não
+dentro da ação. O ✕ na linha do encantamento (ou *limpar todos*) e as ações
+voltam a aplicar só o que é delas. A linha mostra as ações escolhidas com o
+nome que elas têm no item.
+
+**Condição no alvo:** uma condição aplicada por ação — pela própria ou pela
+de um item encantado — chega na ficha do alvo como **Condição: Abalado** (ou
+a que for), editável ali. Até esta versão ela chegava marcada, mas a linha
+do efeito mostrava "Bônus em Rolagem" vazio; efeitos já aplicados desse
+jeito passam a aparecer certo sem precisar reaplicar.
 
 **Encantar vários de uma vez:** o campo **"Itens encantados"**, que aparece
 ao marcar *Encantar um item do alvo*, diz quantos o efeito alcança (aceita

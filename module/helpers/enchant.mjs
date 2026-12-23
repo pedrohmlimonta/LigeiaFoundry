@@ -194,8 +194,15 @@ export async function applyEnchantment(item, ench) {
  */
 export async function pedirAcoesDoItem(item, titulo = "Em quais ações?") {
   const acoes = (item?.system?.actions || []).filter(Boolean);
-  // Um item sem ação nenhuma, ou com uma só, não tem o que perguntar.
-  if (acoes.length <= 1) return [];
+  // Sem ação nenhuma não há o que escolher — e o encantamento fica parado
+  // até o item ganhar uma. Quem conjura precisa saber disso agora.
+  if (!acoes.length) {
+    ui.notifications?.warn(`${item?.name || "O item"} não tem ações: os efeitos do encantamento só vão valer quando ele tiver alguma.`);
+    return [];
+  }
+  // Com UMA ação também pergunta: escolher "esta ação" e escolher "todas"
+  // dão no mesmo hoje, mas não quando o item ganhar outra — e quem encanta
+  // precisa ver onde o encantamento vai agir.
 
   const escapar = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
   const linhas = acoes.map((a, i) => {

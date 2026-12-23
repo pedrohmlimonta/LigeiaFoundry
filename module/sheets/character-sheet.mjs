@@ -4,6 +4,7 @@
 import { rollLigeia, postRollToChat, rollItemAction, resolveAttr, rerollFor, critFor, hasAutoCrit, spendItemCosts, applyDamageToActor, applyHealingToActor, actorRollData,
          adjacencyMods } from "../helpers/dice.mjs";
 import { rollSingleEndEffect } from "../helpers/turn-effects.mjs";
+import { modificadoresComCondicao } from "../helpers/conditions.mjs";
 import { promptRollConfig, shouldPromptRoll, currentTargetActors, pedirFonteDeXp } from "../apps/roll-dialog.mjs";
 import { requestRollConfig } from "../helpers/roll-request.mjs";
 import { placeTemplateForAction, scheduleTransientCleanup } from "../helpers/template.mjs";
@@ -27,7 +28,7 @@ import { actionEconomyOn, spendActions, refundActions, restoreActions, actionPoo
          conditionActionLimits, ACTION_TYPES } from "../helpers/actions.mjs";
 import { artRowsFor, tokenArtFor, healthPercent } from "../helpers/token-art.mjs";
 import { visionModeChoices, lightAnimChoices, visionModeLabel } from "../helpers/vision.mjs";
-import { enriquecerEfeitos, contextoDoEditor } from "../helpers/effect-ui.mjs";
+import { enriquecerEfeitos, contextoDoEditor, mesclarEfeitosDoFormulario } from "../helpers/effect-ui.mjs";
 import { pedirItemParaEncantar, applyEnchantment, removeEnchantment } from "../helpers/enchant.mjs";
 import { theatreRowsFor, theatreActive } from "../helpers/theatre-art.mjs";
 
@@ -171,56 +172,14 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /**
-   * Mescla os efeitos aplicados vindos do FORMULÁRIO sobre os que já estão
-   * gravados, preservando o que o formulário não tem como enviar.
-   *
-   * A aba Efeitos & Condições mostra só parte de cada efeito: rótulo,
-   * duração, o primeiro modificador, o visual e a rolagem de encerramento.
-   * Tudo o mais — dano contínuo, regeneração, sobrevida vinculada, o id da
-   * barreira, a animação puxada, a condição marcada, o item encantado — não
-   * tem input nenhum. Sem esta mesclagem o DataModel repõe esses campos pelos
-   * valores iniciais a cada gravação, e qualquer digitada na ficha (mudar os
-   * PV à mão, por exemplo) zerava o dano contínuo, estourava as barreiras e
-   * apagava as animações.
-   *
-   * Também preserva os modificadores além do primeiro: a ficha edita apenas
-   * `effects.0`, mas um efeito vindo de uma ação pode trazer vários.
-   *
-   * @param {Array<object>} doForm
-   * @returns {Array<object>}
+   * Mescla os efeitos aplicados vindos do FORMULÁRIO sobre os gravados.
+   * A lógica mora em helpers/effect-ui.mjs (mesclarEfeitosDoFormulario),
+   * onde a bancada consegue executá-la.
    */
   #mergeAppliedEffects(doForm) {
-    const guardados = this.document.system?.appliedEffects || [];
-    // O formulário identifica cada efeito pela POSIÇÃO. Se a lista tiver
-    // mudado entre o desenho da ficha e a gravação (o Mestre aplicou um
-    // efeito no meio, por exemplo), a posição aponta para outro efeito e a
-    // mesclagem misturaria campos de dois. O id guardado resolve: quando a
-    // ficha desenhada trazia um, a mesclagem procura por ele primeiro.
-    const porId = new Map(guardados.filter((ae) => ae?.fxId).map((ae) => [ae.fxId, ae]));
-    const idsNoForm = this.#renderedFxIds || [];
-    return doForm.map((novo, i) => {
-      const idEsperado = idsNoForm[i];
-      const velho = (idEsperado && porId.get(idEsperado)) || guardados[i];
-      if (!velho) return novo;                    // efeito novo: nada a preservar
-      // A posição aponta para OUTRO efeito e não há id para reencontrar o
-      // certo: é mais seguro não mesclar do que misturar dois efeitos.
-      if (idEsperado && velho.fxId && velho.fxId !== idEsperado) return novo;
-      const base = foundry.utils.deepClone(velho.toObject?.() ?? velho);
-
-      // Os modificadores: o form traz só o primeiro; os demais ficam.
-      const efeitosVelhos = Array.isArray(base.effects) ? base.effects : [];
-      const efeitosNovos = Array.isArray(novo.effects) ? novo.effects : [];
-      const efeitos = efeitosVelhos.map((e, j) =>
-        (efeitosNovos[j] ? foundry.utils.mergeObject(e, efeitosNovos[j], { inplace: false }) : e),
-      );
-      for (let j = efeitosVelhos.length; j < efeitosNovos.length; j++) efeitos.push(efeitosNovos[j]);
-
-      const semEfeitos = { ...novo };
-      delete semEfeitos.effects;
-      const juntado = foundry.utils.mergeObject(base, semEfeitos, { inplace: false });
-      juntado.effects = efeitos;
-      return juntado;
-    });
+    return mesclarEfeitosDoFormulario(
+      this.document.system?.appliedEffects || [], doForm, this.#renderedFxIds || [],
+    );
   }
 
   /** @override */
@@ -443,7 +402,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     };
     this.#renderedFxIds = (sys.appliedEffects || []).map((ae) => ae?.fxId || "");
     context.appliedEffects = (sys.appliedEffects || []).map((ae, idx) => {
-      const e0 = (ae.effects && ae.effects[0]) || {};
+      // A condição de um efeito vindo de uma ação pode estar só em
+      // conditionId (forma antiga): ela entra como primeiro modificador,
+      // senão a linha mostrava "Bônus em Rolagem" vazio no lugar dela.
+      const e0 = modificadoresComCondicao(ae).efeitos[0] || {};
       const type0 = e0.type || "bonus";
       const escCtx = `e${idx}`;
       return {

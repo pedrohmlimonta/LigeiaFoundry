@@ -107,6 +107,37 @@ export function hasFullCover(defender) {
 }
 
 /**
+ * O MODIFICADOR que diz "este efeito é a condição X".
+ *
+ * É a forma que a aba Efeitos & Condições sempre usou, e a que as ações
+ * passaram a usar também: a condição como primeiro modificador do efeito.
+ */
+export function modificadorDeCondicao(id) {
+  return { type: "condition", target: String(id || ""), value: "0" };
+}
+
+/**
+ * Os modificadores de um efeito aplicado, com a CONDIÇÃO dele na frente.
+ *
+ * Uma condição já foi guardada de dois jeitos: como primeiro modificador
+ * (a aba Efeitos & Condições) ou só em `conditionId` (as ações, até esta
+ * versão). A ficha mostra e edita o PRIMEIRO modificador — então um Abalado
+ * vindo de uma ação aparecia como "Bônus em Rolagem" vazio, e quem mexesse
+ * na ficha gravava esse bônus vazio por cima. Esta função põe os dois
+ * jeitos na mesma forma, sem gravar nada.
+ *
+ * @param {object} ae Efeito aplicado.
+ * @returns {{efeitos: object[], inserida: boolean}} `inserida` diz se a
+ *   condição foi posta agora (o efeito estava na forma antiga).
+ */
+export function modificadoresComCondicao(ae) {
+  const efeitos = Array.isArray(ae?.effects) ? [...ae.effects] : [];
+  const cond = String(ae?.conditionId || "");
+  if (!cond || efeitos.some((e) => e?.type === "condition")) return { efeitos, inserida: false };
+  return { efeitos: [modificadorDeCondicao(cond), ...efeitos], inserida: true };
+}
+
+/**
  * Sincroniza os efeitos aplicados do tipo "condição" com a lista de condições
  * do ator: o efeito grava em conditionId a condição escolhida, ela é marcada
  * enquanto o efeito existir e sai quando ele é removido (a menos que outro

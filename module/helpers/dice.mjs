@@ -32,7 +32,7 @@ async function waitForDiceAnimation(fallbackMs = 1100) {
   await delay(fallbackMs);
 }
 
-import { conditionModifiers, attributeConditionDice, actorHasCondition, coverDefenseDice, hasFullCover } from "./conditions.mjs";
+import { conditionModifiers, attributeConditionDice, actorHasCondition, coverDefenseDice, hasFullCover, modificadorDeCondicao } from "./conditions.mjs";
 import { playActionAnimation } from "./integrations.mjs";
 import { executeActionMovement } from "./movement.mjs";
 import { executarConjuracoes, conjuracoesDaAcao } from "./summon.mjs";
@@ -1381,7 +1381,7 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
       const encantarItensDoAlvo = async (ae, modificadores) => {
         // A escolha é de QUEM ESTÁ CONJURANDO (este código roda no cliente
         // dele), mas a lista é dos itens do ALVO.
-        const origem = item?.name || action?.name || "Encantamento";
+        const origem = item?.name || action?.label || "Encantamento";
         const quantosItens = Math.max(1, resolveEffectValue(ae.fxEnchantCount, caster) || 1);
         const escolhidos = await pedirItemParaEncantar(
           tActor,
@@ -1601,7 +1601,10 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
           granted: concedidos,
           label: ae.label || (isCondition ? condLabel : "Efeito"),
           icon: isCondition ? (CONFIG.LIGEIA?.conditions?.[condId]?.icon || "icons/svg/aura.svg") : "icons/svg/aura.svg",
-          effects,
+          // A CONDIÇÃO vai também como primeiro modificador, que é como a
+          // ficha a mostra e a edita. Só em conditionId, o alvo via um
+          // "Bônus em Rolagem" vazio no lugar do Abalado que a ação mandou.
+          effects: isCondition && condId ? [modificadorDeCondicao(condId), ...effects] : effects,
           // DEGRAUS: viajam da ação para a ficha do alvo. Quem os aplica é a
           // rolagem de início de turno, a cada falha (ver turn-effects.mjs)
           // — menos os do degrau 0, que entram agora, logo abaixo.

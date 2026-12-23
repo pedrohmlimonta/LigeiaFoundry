@@ -14,7 +14,7 @@ import { WORDS_BY_TIER, WORD_TARGET_PREFIX, tipagensComoAlvos, weaponTagsOf, wea
          EMANATION_TARGET_PREFIX, FX_POLARITIES, FX_NATURES,
          FX_POLARITY_FILTERS, FX_NATURE_FILTERS,
          COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO,
-         DURATION_MODES, durationLeftLabel } from "../helpers/effects.mjs";
+         DURATION_MODES, durationLeftLabel, normalizeKey } from "../helpers/effects.mjs";
 import { actionEconomyOn, ACTION_TYPES } from "../helpers/actions.mjs";
 import { visionModeChoices, lightAnimChoices } from "../helpers/vision.mjs";
 import { conjuntosDeAlvo, alvosDoTipo, enriquecerEfeitos, TIPO_PARA_CONJUNTO, contextoDoEditor } from "../helpers/effect-ui.mjs";
@@ -731,7 +731,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       aplicaTexto: (e.appliesEffects || []).length
         ? `aplica ${(e.appliesEffects || []).map((x) => x.label || "efeito").join(", ")} ${
           (e.actions || []).length
-            ? `em: ${(e.actions || []).join(", ")}`
+            // Guardadas sem acento nem maiúscula; mostradas como a ação se
+            // chama no item. Uma que sumiu do item aparece como guardada.
+            ? `em: ${(e.actions || []).map((k) => (this.document.system?.actions || [])
+              .find((a) => normalizeKey(a?.label || "") === k)?.label || k).join(", ")}`
             : "em todas as ações"}`
         : "",
       resumo: (e.effects || [])

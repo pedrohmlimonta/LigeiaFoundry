@@ -3,6 +3,7 @@ import { WORD_TARGET_PREFIX, tipagensComoAlvos, defesasComoAlvos, resistenciasCo
          WEAPON_ANY_TARGET, EMANATION_TARGET_PREFIX, ADJACENCY_TYPES, splitTargetArg,
          CREATURE_TARGET_PREFIX } from "./effects.mjs";
 import { visionModeChoices, lightAnimChoices } from "./vision.mjs";
+import { modificadoresComCondicao } from "./conditions.mjs";
 import { COND_KINDS, COND_OPS, COND_RESOURCES, COND_WHO, FX_POLARITIES, FX_NATURES } from "./effects.mjs";
 
 /**
@@ -357,4 +358,66 @@ export function contextoDoEditor() {
     damageTypesWithAny: { "": "Qualquer", ...(CONFIG.LIGEIA?.damageTypes || {}) },
     conditionChoices: Object.fromEntries(Object.entries(condDefs).map(([id, d]) => [id, d.label])),
   };
+}
+
+/**
+ * Mescla os efeitos aplicados vindos do FORMULÁRIO sobre os que já estão
+ * gravados, preservando o que o formulário não tem como enviar.
+ *
+ * A aba Efeitos & Condições mostra só parte de cada efeito: rótulo,
+ * duração, o primeiro modificador, o visual e a rolagem de encerramento.
+ * Tudo o mais — dano contínuo, regeneração, sobrevida vinculada, o id da
+ * barreira, a animação puxada, a condição marcada, o item encantado — não
+ * tem input nenhum. Sem esta mesclagem o DataModel repõe esses campos pelos
+ * valores iniciais a cada gravação, e qualquer digitada na ficha (mudar os
+ * PV à mão, por exemplo) zerava o dano contínuo, estourava as barreiras e
+ * apagava as animações.
+ *
+ * Também preserva os modificadores além do primeiro: a ficha edita apenas
+ * `effects.0`, mas um efeito vindo de uma ação pode trazer vários.
+ *
+ * @param {Array<object>} guardados Os efeitos gravados na ficha agora.
+ * @param {Array<object>} doForm Os que o formulário mandou.
+ * @param {string[]} idsNoForm O fxId de cada posição, como a ficha foi desenhada.
+ * @returns {Array<object>}
+ */
+export function mesclarEfeitosDoFormulario(guardados, doForm, idsNoForm = []) {
+  guardados = guardados || [];
+  // O formulário identifica cada efeito pela POSIÇÃO. Se a lista tiver
+  // mudado entre o desenho da ficha e a gravação (o Mestre aplicou um
+  // efeito no meio, por exemplo), a posição aponta para outro efeito e a
+  // mesclagem misturaria campos de dois. O id guardado resolve: quando a
+  // ficha desenhada trazia um, a mesclagem procura por ele primeiro.
+  const porId = new Map(guardados.filter((ae) => ae?.fxId).map((ae) => [ae.fxId, ae]));
+  return doForm.map((novo, i) => {
+    const idEsperado = idsNoForm[i];
+    const velho = (idEsperado && porId.get(idEsperado)) || guardados[i];
+    if (!velho) return novo;                    // efeito novo: nada a preservar
+    // A posição aponta para OUTRO efeito e não há id para reencontrar o
+    // certo: é mais seguro não mesclar do que misturar dois efeitos.
+    if (idEsperado && velho.fxId && velho.fxId !== idEsperado) return novo;
+    const base = foundry.utils.deepClone(velho.toObject?.() ?? velho);
+
+    // Os modificadores: o form traz só o primeiro; os demais ficam.
+    // Na MESMA forma em que a ficha os mostrou: uma condição guardada só
+    // em conditionId apareceu como modificador 0, e é nessa posição que o
+    // formulário a devolve — sem isto, ela cairia em cima de outro.
+    const { efeitos: efeitosVelhos, inserida } = modificadoresComCondicao(base);
+    const efeitosNovos = Array.isArray(novo.effects) ? novo.effects : [];
+    const efeitos = efeitosVelhos.map((e, j) =>
+      (efeitosNovos[j] ? foundry.utils.mergeObject(e, efeitosNovos[j], { inplace: false }) : e),
+    );
+    for (let j = efeitosVelhos.length; j < efeitosNovos.length; j++) efeitos.push(efeitosNovos[j]);
+
+    const semEfeitos = { ...novo };
+    delete semEfeitos.effects;
+    const juntado = foundry.utils.mergeObject(base, semEfeitos, { inplace: false });
+    juntado.effects = efeitos;
+    // Trocou o tipo de uma condição na forma antiga: ela deixa de ser
+    // condição. Na forma nova quem percebe é a sincronização (ela vê a
+    // condição sumir do modificador 0); na antiga não havia modificador
+    // para ela comparar, então o aviso sai daqui.
+    if (inserida && efeitos[0]?.type !== "condition") juntado.conditionId = "";
+    return juntado;
+  });
 }
