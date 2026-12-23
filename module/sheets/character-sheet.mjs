@@ -1505,7 +1505,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       ui.notifications?.warn("Este efeito não tem nenhum modificador para encantar.");
       return;
     }
-    const alvo = await pedirItemParaEncantar(actor, `Encantar com "${ae.label || "efeito"}"`);
+    // A caixa devolve uma lista; este caminho encanta um item só.
+    const [alvo] = await pedirItemParaEncantar(actor, `Encantar com "${ae.label || "efeito"}"`) || [];
     if (!alvo) return;
 
     // Troca de item: tira o encantamento do anterior.

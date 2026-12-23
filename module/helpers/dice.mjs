@@ -1474,10 +1474,18 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           // A escolha é de QUEM ESTÁ CONJURANDO (este código roda no cliente
           // dele), mas a lista é dos itens do ALVO.
           const origem = item?.name || action?.name || "Encantamento";
-          const alvoItem = await pedirItemParaEncantar(
-            tActor, `${origem} — encantar um item de ${tActor.name}`,
+          const quantosItens = Math.max(1, resolveEffectValue(ae.fxEnchantCount, caster) || 1);
+          const escolhidos = await pedirItemParaEncantar(
+            tActor,
+            quantosItens > 1
+              ? `${origem} — encantar até ${quantosItens} itens de ${tActor.name}`
+              : `${origem} — encantar um item de ${tActor.name}`,
+            { quantos: quantosItens },
           );
-          if (alvoItem) {
+          // Cada item escolhido recebe o seu encantamento — e, quando há
+          // efeitos para as ações, a pergunta de EM QUAIS ações é feita por
+          // item: as ações de uma adaga não são as de um cajado.
+          for (const alvoItem of (escolhidos || [])) {
             // Quando o encantamento faz as ações APLICAREM efeitos, quem
             // conjura escolhe em quais. Sem marcar nenhuma, vale em todas.
             let quaisAcoes = [];

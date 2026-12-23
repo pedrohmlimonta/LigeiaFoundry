@@ -977,6 +977,12 @@
           <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchant" {{checked fx.fxEnchant}}/>
           Encantar um item do alvo
         </label>
+        {{#if fx.fxEnchant}}
+        <label title="Quantos itens este efeito encanta de uma vez. Com mais de 1, a caixa de escolha vira uma lista de marcar, limitada a este número. Aceita fórmula com @variáveis.">Itens encantados
+          <input type="text" class="lig-narrow" value="{{fx.fxEnchantCount}}" placeholder="1"
+                 name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantCount"/>
+        </label>
+        {{/if}}
         <label class="lig-inline-check" title="Este efeito não é aplicado a quem esta ação acertar. Ele viaja dentro do encantamento que esta mesma ação cria e passa a ser aplicado pelas AÇÕES do item encantado, a quem elas acertarem — 'esta espada agora envenena quem ela atingir'. Ao encantar, você escolhe em quais ações do item.">
           <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxViaEnchant" {{checked fx.fxViaEnchant}}/>
           Aplicar pelas ações do item encantado

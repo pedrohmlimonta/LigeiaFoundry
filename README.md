@@ -329,9 +329,18 @@ Como se monta, na ação que encanta:
    é literalmente a mesma da ação, não uma cópia reduzida. Muda só **quem o
    aplica e quando**: ele não toca em quem a magia acertou, vai junto com o
    encantamento e passa a ser aplicado pelas ações do item.
-3. Ao conjurar, depois de escolher o item, o sistema pergunta **em quais
-   ações** dele o efeito vale. Sem marcar nenhuma, vale em todas. Item com
-   uma ação só não pergunta.
+3. Ao conjurar, abre a caixa com os **itens encantáveis do alvo** —
+   equipamentos primeiro, e também magias, habilidades, traços e
+   complicações, agrupados por tipo. Escolhido o item, o sistema pergunta
+   **em quais ações** dele o efeito vale. Sem marcar nenhuma, vale em
+   todas. Item com uma ação só não pergunta.
+
+**Encantar vários de uma vez:** o campo **"Itens encantados"**, que aparece
+ao marcar *Encantar um item do alvo*, diz quantos o efeito alcança (aceita
+fórmula). Com 1, a caixa é uma lista suspensa, como sempre. Acima disso ela
+vira uma lista de marcar, limitada a esse número, e cada item escolhido
+recebe o seu encantamento — com a pergunta de *quais ações* feita por item,
+já que as ações de uma adaga não são as de um cajado.
 
 A **duração** é a do encantamento: rodadas, cena, uma hora, um dia, uma
 semana, um mês, um ano ou para sempre — o mesmo campo de duração do efeito

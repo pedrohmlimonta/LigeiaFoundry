@@ -759,7 +759,7 @@ Hooks.on("updateItem", async function (item, changes, options, userId) {
   const encEfeitos = (item.system?.effects || []).filter((e) => e?.enchant && e.enabled !== false);
   if (encEfeitos.length) {
     if (mudou === true) {
-      const alvo = await pedirItemParaEncantar(actor, `${item.name} — encantar um item`);
+      const [alvo] = await pedirItemParaEncantar(actor, `${item.name} — encantar um item`) || [];
       if (alvo) {
         await applyEnchantment(alvo, {
           id: `item-${item.id}`,

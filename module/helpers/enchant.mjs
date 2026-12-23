@@ -297,12 +297,18 @@ export async function removeEnchantment(item, id) {
 }
 
 /**
- * Pergunta qual item encantar. Devolve o Item escolhido, ou null se não há
- * o que escolher ou o usuário desistiu.
+ * Pergunta qual(is) item(ns) encantar.
+ *
+ * Com `quantos` acima de 1, a caixa vira uma lista de marcar e o efeito
+ * pode encantar vários itens de uma vez, até o limite.
+ *
  * @param {Actor} actor  dono dos itens
  * @param {string} titulo
+ * @param {object} [opts]
+ * @param {number} [opts.quantos] Quantos itens podem ser encantados (1 ou mais).
+ * @returns {Promise<Item[]|null>} Os itens escolhidos, ou null se desistiu.
  */
-export async function pedirItemParaEncantar(actor, titulo = "Encantar um item") {
+export async function pedirItemParaEncantar(actor, titulo = "Encantar um item", { quantos = 1 } = {}) {
   const itens = enchantableItemsOf(actor);
   if (!itens.length) {
     // Ou o alvo não carrega nada encantável, ou tudo que ele tem está
@@ -335,18 +341,67 @@ export async function pedirItemParaEncantar(actor, titulo = "Encantar um item") 
     return `<optgroup label="${rotulos[tipo] || tipo}">${linhas}</optgroup>`;
   }).join("");
 
-  const escolhido = await foundry.applications.api.DialogV2.wait({
-    window: { title: titulo },
-    content: `<p class="lig-hint">O efeito passa a valer nas ações deste item.</p>
-      <label>Item de ${escapar(actor?.name) || "—"}<select name="itemId" style="width:100%">${opcoes}</select></label>`,
+  // Encantar UM é o caso comum: uma lista suspensa basta e é mais rápida.
+  // Vários pede marcar, e aí o limite precisa aparecer e ser respeitado.
+  const limite = Math.max(1, Math.floor(Number(quantos) || 1));
+  if (limite === 1) {
+    const escolhido = await foundry.applications.api.DialogV2.wait({
+      window: { title: titulo },
+      content: `<p class="lig-hint">O efeito passa a valer nas ações deste item.</p>
+        <label>Item de ${escapar(actor?.name) || "—"}<select name="itemId" style="width:100%">${opcoes}</select></label>`,
+      buttons: [
+        { action: "ok", label: "Encantar", default: true, callback: (ev, btn) => btn.form.elements.itemId.value },
+        { action: "cancel", label: "Cancelar" },
+      ],
+      rejectClose: false,
+    });
+    if (!escolhido || escolhido === "cancel") return null;
+    const it = actor.items.get(escolhido);
+    return it ? [it] : null;
+  }
+
+  // Lista de marcar, agrupada do mesmo jeito.
+  const grupos = ENCHANTABLE_TYPES.map((tipo) => {
+    const doTipo = itens.filter((i) => i.type === tipo);
+    if (!doTipo.length) return "";
+    const linhas = doTipo.map((i) => {
+      const qtd = i.type === "equipamento" && (i.system?.qty ?? 1) > 1 ? ` ×${i.system.qty}` : "";
+      const jaTem = (i.system?.enchantments || []).length;
+      const nota = jaTem ? ` <span class="lig-hint">— já encantado (${jaTem})</span>` : "";
+      return `<label class="lig-inline-check" style="display:block">
+        <input type="checkbox" name="itemId" value="${i.id}"/> ${escapar(i.name)}${qtd}${nota}
+      </label>`;
+    }).join("");
+    return `<div class="lig-section-title">${rotulos[tipo] || tipo}</div>${linhas}`;
+  }).join("");
+
+  const escolhidos = await foundry.applications.api.DialogV2.wait({
+    window: { title: titulo, resizable: true },
+    position: { width: 520, height: 460 },
+    content: `<div class="ligeia-sheet-body">
+      <p class="lig-hint">O efeito passa a valer nas ações destes itens.
+        Marque até <strong>${limite}</strong> item(ns) de ${escapar(actor?.name) || "—"}.</p>
+      ${grupos}</div>`,
     buttons: [
-      { action: "ok", label: "Encantar", default: true, callback: (ev, btn) => btn.form.elements.itemId.value },
+      {
+        action: "ok", label: "Encantar", default: true,
+        callback: (ev, btn) => {
+          const campos = btn.form.elements.itemId;
+          const lista = campos?.length ? Array.from(campos) : [campos].filter(Boolean);
+          return lista.filter((c) => c?.checked).map((c) => c.value);
+        },
+      },
       { action: "cancel", label: "Cancelar" },
     ],
     rejectClose: false,
   });
-  if (!escolhido || escolhido === "cancel") return null;
-  return actor.items.get(escolhido) || null;
+  if (!Array.isArray(escolhidos) || !escolhidos.length) return null;
+  // Mais do que o limite: valem os primeiros, e a pessoa fica sabendo.
+  const dentro = escolhidos.slice(0, limite);
+  if (escolhidos.length > dentro.length) {
+    ui.notifications?.warn(`O efeito encanta até ${limite} item(ns); os ${escolhidos.length - dentro.length} últimos marcados ficaram de fora.`);
+  }
+  return dentro.map((id) => actor.items.get(id)).filter(Boolean);
 }
 
 /**

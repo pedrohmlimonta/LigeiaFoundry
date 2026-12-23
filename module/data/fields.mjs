@@ -449,6 +449,9 @@ export function appliesEffectsField() {
       // ENCANTAR: ao aplicar, pergunta qual ITEM do alvo encantar e grava o
       // efeito nele, valendo nas ações daquele item.
       fxEnchant: new fields.BooleanField({ initial: false }),
+      // QUANTOS ITENS este efeito encanta de uma vez. 1 por padrão; acima
+      // disso a caixa de escolha vira uma lista de marcar. Aceita fórmula.
+      fxEnchantCount: new fields.StringField({ blank: true, initial: "1" }),
       // VAI PELO ENCANTAMENTO: em vez de ser aplicado ao alvo desta ação,
       // este efeito é entregue ao ENCANTAMENTO que esta mesma ação cria, e
       // passa a ser aplicado pelas AÇÕES do item encantado, a quem elas
