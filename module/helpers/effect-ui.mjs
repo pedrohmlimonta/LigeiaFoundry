@@ -273,6 +273,9 @@ export function enriquecerEfeitos(lista, T = null, { abertos = null } = {}) {
       isItemTarget: String(e.target || "").startsWith(ITEM_TARGET_PREFIX),
       // Dobra: aberta mostra os campos, fechada mostra só o resumo.
       aberto: abertos ? abertos.has(i) : true,
+      // 0 é a "falha nenhuma": entra junto com o efeito principal, na hora
+      // em que ele é aplicado. Dizer "0ª falha" não ajudaria ninguém.
+      failureLabel: (parseInt(e.failure, 10) || 0) === 0 ? "de imediato" : `${parseInt(e.failure, 10)}ª falha`,
       resumo: resumoDoEfeito(e, choices),
     };
   });

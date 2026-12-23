@@ -7,10 +7,21 @@
       ao ler o HTML. Foi o que deixou o botão sem ninguém escutando. --}}
 <div class="ligeia-sheet-body lig-escalonamento">
   <p class="lig-esc-dica">
+    {{#unless permiteDegraus}}
+    Este efeito entra <strong>junto com o efeito principal</strong>, no instante
+    em que ele é aplicado. Para poder escaloná-lo por falha, ligue a
+    <strong>resistência por rodada</strong> no efeito principal.
+    {{else}}{{#if (eq efeito.failure "0")}}
+    Com <strong>falha nº 0</strong>, este efeito entra <strong>junto com o efeito
+    principal</strong>, no instante em que ele é aplicado — o alvo não precisa
+    falhar em nada. Sai junto com ele.
+    {{else}}
     Este efeito entra no alvo quando ele falhar pela {{#if efeito.failure}}{{efeito.failure}}{{else}}1{{/if}}ª
-    vez em se livrar do efeito principal, e sai junto com ele.
+    vez em se livrar do efeito principal, e sai junto com ele. Use
+    <strong>0</strong> para ele entrar de imediato, junto com o principal.
+    {{/if}}{{/unless}}
   </p>
 
   {{> systems/ligeia-rpg/templates/item/partials/effects.hbs
-      base="fx" titulo="Efeito escalonado" showFailure=true}}
+      base="fx" titulo="Efeito escalonado" showFailure=permiteDegraus}}
 </div>

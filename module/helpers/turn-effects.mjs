@@ -13,7 +13,7 @@
 
 import { rollLigeia, resolveAttr, rerollFor, critFor, applyHealingToActor, applyDamageToActor, attackCategories, categoryMods, mergeReroll, hasAutoCrit, creatureTypeMods } from "./dice.mjs";
 import { processWoundRollAtTurnStart } from "./wounds.mjs";
-import { resolveEffectValue, resistMods, durationExpired } from "./effects.mjs";
+import { resolveEffectValue, resistMods, durationExpired, entrarEscalonados } from "./effects.mjs";
 import { privateResource } from "./chat-privacy.mjs";
 import { tickEnchantmentsAtTurnStart, expirarEncantamentosPorTempo } from "./enchant.mjs";
 
@@ -283,20 +283,9 @@ export async function processDurationAtTurnStart(actor) {
 function escalarEfeito(ae) {
   const falha = (Number(ae.failures) || 0) + 1;
   ae.failures = falha;
-  const deEntrar = (ae.escalation || []).filter((e) => {
-    if (!e || e.enabled === false) return false;
-    return (parseInt(e.failure, 10) || 0) === falha;
-  });
-  if (!deEntrar.length) return [];
-
-  const entraram = [];
-  for (const e of deEntrar) {
-    const novo = foundry.utils.deepClone(e);
-    novo.fromEscalation = String(falha);
-    ae.effects = [...(ae.effects || []), novo];
-    entraram.push(novo.label || CONFIG.LIGEIA?.effectTypeLabels?.[novo.type] || novo.type || "efeito");
-  }
-  return entraram;
+  // Quem sabe quais entram é effects.mjs — a mesma conta que a aplicação
+  // usa para a falha 0, para não haver duas respostas à mesma pergunta.
+  return entrarEscalonados(ae, falha);
 }
 
 /**

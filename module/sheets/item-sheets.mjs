@@ -1058,6 +1058,18 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   }
 
   /* ---- Escalonamento (efeitos que entram a cada falha na resistência) ---- */
+  /**
+   * Este efeito aplicável pede resistência por rodada?
+   *
+   * É o que decide se dá para escalonar POR FALHA. Sem ela, o único degrau
+   * que existe é o 0 — o que entra junto com o efeito principal.
+   */
+  static #temResistencia(sheet, ctx) {
+    const onde = LigeiaItemSheetBase.#caminhoEsc(ctx);
+    if (!onde) return false;
+    return !!sheet.document.system.actions?.[onde.acao]?.appliesEffects?.[onde.fx]?.resist;
+  }
+
 
   /** O caminho do array de escalonamento a partir do contexto da linha. */
   static #caminhoEsc(ctx) {
@@ -1100,9 +1112,11 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     const ctx = target.dataset.ctx;
     if (!ctx) return;
     const { editarEfeitoEscalonado, efeitoEscalonadoNovo } = await import("../apps/escalation-dialog.mjs");
+    const podeDegraus = LigeiaItemSheetBase.#temResistencia(this, ctx);
     // A modal abre JÁ na criação: um efeito escalonado em branco não serve
     // para nada, e configurá-lo na hora é melhor do que criar e abrir.
-    const novo = await editarEfeitoEscalonado(efeitoEscalonadoNovo(), { titulo: "Novo efeito escalonado" });
+    const novo = await editarEfeitoEscalonado(efeitoEscalonadoNovo(podeDegraus),
+      { titulo: "Novo efeito escalonado", permiteDegraus: podeDegraus });
     if (!novo) return;
     await this._atualizarEscalonamento(ctx, (lista) => { lista.push(novo); });
   }
@@ -1125,7 +1139,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       : null;
     if (!atual) return;
     const { editarEfeitoEscalonado } = await import("../apps/escalation-dialog.mjs");
-    const novo = await editarEfeitoEscalonado(atual, { titulo: "Efeito escalonado" });
+    const novo = await editarEfeitoEscalonado(atual, {
+      titulo: "Efeito escalonado",
+      permiteDegraus: LigeiaItemSheetBase.#temResistencia(this, ctx),
+    });
     if (!novo) return;
     await this._atualizarEscalonamento(ctx, (lista) => { lista[i] = novo; });
   }

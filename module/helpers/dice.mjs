@@ -40,7 +40,7 @@ import { executarConjuracaoDeItens, conjuraEquipamento } from "./item-summon.mjs
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX, WORD_TARGET_PREFIX, ITEM_TARGET_PREFIX, CREATURE_TARGET_PREFIX, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, creatureModKey, splitCreatureTarget,
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX, WORD_TARGET_PREFIX, ITEM_TARGET_PREFIX, CREATURE_TARGET_PREFIX, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, creatureModKey, splitCreatureTarget, entrarEscalonados,
          ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
@@ -1513,7 +1513,8 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           icon: isCondition ? (CONFIG.LIGEIA?.conditions?.[condId]?.icon || "icons/svg/aura.svg") : "icons/svg/aura.svg",
           effects,
           // DEGRAUS: viajam da ação para a ficha do alvo. Quem os aplica é a
-          // rolagem de início de turno, a cada falha (ver turn-effects.mjs).
+          // rolagem de início de turno, a cada falha (ver turn-effects.mjs)
+          // — menos os do degrau 0, que entram agora, logo abaixo.
           escalation: foundry.utils.deepClone(ae.escalation || []),
           failures: 0,
           conditionId: condId,
@@ -1561,6 +1562,13 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           fxAaPersist: ae.fxAaPersist !== false,
           source: caster?.name || "",
         });
+        // DEGRAU 0 — "falha nenhuma": entra JUNTO com o efeito, agora, sem
+        // o alvo precisar falhar em nada. Os demais degraus esperam a
+        // rolagem de início de turno.
+        const jaEntraram = entrarEscalonados(cur[cur.length - 1], 0);
+        if (jaEntraram.length) {
+          grText += `<div class="lig-atk-fx">Com <strong>${jaEntraram.join(", ")}</strong> de imediato</div>`;
+        }
         // SUSTENTAÇÃO: o efeito mora na ficha do alvo, mas quem paga é quem
         // conjurou. Fica anotado para, depois de gravar no alvo, nascer o
         // vínculo na ficha do conjurador (ver helpers/sustain.mjs).

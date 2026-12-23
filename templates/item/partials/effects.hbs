@@ -26,7 +26,7 @@
   {{!-- FECHADO: só o resumo, a canetinha e o xis. Quem fecha e abre é a
         lista de escalonamento; as listas comuns vêm sempre abertas. --}}
   <div class="lig-fx-resumo {{#unless eff.enabled}}desligado{{/unless}}">
-    {{#if ../showFailure}}<span class="lig-fx-falha-tag">{{eff.failure}}ª falha</span>{{/if}}
+    {{#if ../showFailure}}<span class="lig-fx-falha-tag">{{eff.failureLabel}}</span>{{/if}}
     <span class="lig-fx-resumo-texto">{{eff.resumo}}</span>
     <button type="button" class="lig-mini-btn" data-action="{{../openAction}}"
             data-ctx="{{../ctx}}" data-index="{{i}}" title="Editar este efeito">✎</button>
@@ -36,7 +36,7 @@
   {{else}}
   <div class="lig-effect-row {{#if ../showEffectLevel}}has-level{{/if}}">
     {{#if ../showFailure}}
-    <label class="lig-fx-falha" title="Em qual falha do alvo este efeito entra: 1 é a primeira falha na rolagem de início de turno, 2 a segunda. Vários efeitos na mesma falha entram juntos.">falha nº
+    <label class="lig-fx-falha" title="Em qual falha do alvo este efeito entra: 1 é a primeira falha na rolagem de início de turno, 2 a segunda. Vários efeitos na mesma falha entram juntos. Use 0 para ele entrar JUNTO com o efeito principal, sem o alvo precisar falhar em nada.">falha nº
       <input type="text" name="{{../base}}.{{i}}.failure" value="{{eff.failure}}" placeholder="1"/>
     </label>
     {{/if}}

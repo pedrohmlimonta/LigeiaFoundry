@@ -1432,6 +1432,50 @@ export function durationLabel(mode, quantidade = 1) {
 /* ======================================================================== */
 
 /** O que a condição pode observar. */
+/**
+ * ESCALONAMENTO: põe no efeito os degraus marcados para UMA falha.
+ *
+ * Os efeitos do degrau entram na MESMA lista do efeito principal,
+ * carimbados com a falha de onde vieram. É de propósito: tudo que já lê os
+ * efeitos de um efeito aplicado passa a ler estes também, sem nenhum caso
+ * à parte — e quando o principal encerrar, eles saem junto, porque nunca
+ * foram outra coisa senão parte dele.
+ *
+ * A falha 0 é a "falha nenhuma": esses entram no instante em que o efeito
+ * é aplicado, junto com ele, sem o alvo precisar falhar em nada. Daí esta
+ * função ser chamada de dois lugares — da aplicação (com 0) e do início de
+ * turno (com 1, 2, 3...).
+ *
+ * @param {object} ae O efeito aplicado (alterado no lugar).
+ * @param {number} falha Qual degrau entra agora.
+ * @returns {string[]} Os nomes dos que entraram.
+ */
+export function entrarEscalonados(ae, falha) {
+  if (!ae) return [];
+  const deEntrar = (ae.escalation || []).filter((e) => {
+    if (!e || e.enabled === false) return false;
+    return (parseInt(e.failure, 10) || 0) === falha;
+  });
+  if (!deEntrar.length) return [];
+
+  return deEntrar.map((e) => entrarUmEscalonado(ae, e, falha));
+}
+
+/**
+ * Põe UM efeito escalonado no efeito, carimbado com a falha de onde veio.
+ *
+ * @param {object} ae O efeito aplicado (alterado no lugar).
+ * @param {object} e O efeito escalonado.
+ * @param {number} falha Qual degrau.
+ * @returns {string} O nome dele, para o aviso no chat.
+ */
+export function entrarUmEscalonado(ae, e, falha) {
+  const novo = foundry.utils.deepClone(e);
+  novo.fromEscalation = String(falha);
+  ae.effects = [...(ae.effects || []), novo];
+  return novo.label || CONFIG.LIGEIA?.effectTypeLabels?.[novo.type] || novo.type || "efeito";
+}
+
 export const COND_KINDS = {
   resource: "Recurso (PV, PM, PH…)",
   attribute: "Atributo",

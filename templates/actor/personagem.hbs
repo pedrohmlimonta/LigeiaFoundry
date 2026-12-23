@@ -432,21 +432,25 @@
         </label>
         {{/if}}
       </div>
-      {{#if ae.endRoll.enabled}}
       {{!-- ESCALONAMENTO: efeitos que entram a cada falha do alvo em se
             livrar deste efeito. Cada um diz em qual falha entra; vários na
             mesma falha entram juntos. O editor é o MESMO dos efeitos
             normais; só que aqui as linhas se dobram. --}}
       <div class="lig-esc-bloco">
+        {{#if ae.endRoll.enabled}}
         <span class="lig-esc-contagem" title="Falhas que este alvo já teve em se livrar do efeito.">{{ae.failures}} falha(s) até agora</span>
+        {{/if}}
         {{> systems/ligeia-rpg/templates/item/partials/effects.hbs
             effects=ae.escalationView base=ae.escalationBase ctx=ae.escalationCtx
             titulo="Escalonamento"
             addAction="addEscEffect" removeAction="removeEscEffect"
             openAction="openEscEffect"
-            showFailure=true}}
+            showFailure=ae.endRoll.enabled}}
+        {{#unless ae.endRoll.enabled}}
+        <p class="lig-hint">Sem a rolagem por rodada, estes efeitos entram
+          <strong>junto com o efeito</strong> (degrau 0).</p>
+        {{/unless}}
       </div>
-      {{/if}}
     </div>
     {{else}}<div class="lig-empty">Nenhum efeito ativo.</div>{{/each}}
   </section>

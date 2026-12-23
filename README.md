@@ -339,6 +339,20 @@ lugar nenhum.
 Pelo exemplo: o alvo falha a primeira vez e entram dois efeitos; falha de
 novo e entra mais um. Ele fica com o efeito inicial e mais três.
 
+**O escalonamento não depende da resistência.** O bloco aparece em qualquer
+efeito aplicável, com ou sem a rolagem por rodada. O que a caixa
+**"resistência por rodada"** decide é só uma coisa: se dá para usar um degrau
+**acima de 0**. Sem ela não há falha a contar, então todo efeito escalonado é
+degrau 0 — a modal nem mostra o campo, e um degrau maior guardado de antes é
+trazido de volta para 0.
+
+**Falha nº 0 entra junto com o efeito principal.** É a "falha nenhuma": o
+efeito escalonado é aplicado no instante em que o principal pousa no alvo,
+sem ele precisar falhar em nada. Serve para o que faz parte do efeito desde
+o começo, mas que você quer manter separado — e a linha mostra *de imediato*
+no lugar do número. Acrescentar um degrau 0 a um efeito que **já está** na
+ficha do alvo também o aplica na hora, porque não há falha a esperar.
+
 **Falhas além do último degrau não acrescentam nada** — se o maior degrau é
 2 e o alvo falha cinco vezes, as três últimas só contam. E quando ele
 finalmente passa na resistência, **tudo sai junto**: os efeitos escalonados

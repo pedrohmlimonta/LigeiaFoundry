@@ -916,7 +916,6 @@
           {{/if}}
           {{/if}}
         </div>
-        {{#if fx.resist}}
         {{!-- ESCALONAMENTO: efeitos que entram a cada falha do alvo em se
               livrar deste efeito. Cada um diz em qual falha entra; vários na
               mesma falha entram juntos. O editor é o MESMO dos efeitos
@@ -927,9 +926,13 @@
               titulo="Escalonamento"
               addAction="addEscEffect" removeAction="removeEscEffect"
               openAction="openEscEffect"
-              showFailure=true}}
+              showFailure=fx.resist}}
+          {{#unless fx.resist}}
+          <p class="lig-hint">Sem a resistência por rodada, estes efeitos entram
+            <strong>junto com o efeito principal</strong> (degrau 0). Ligue a
+            resistência acima para poder escalonar por falha.</p>
+          {{/unless}}
         </div>
-        {{/if}}
         <div class="lig-item-row">
           <label>Dano contínuo/rodada
             <input type="text" value="{{fx.tickAmount}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.appliesEffects.{{fi}}.tickAmount"/>

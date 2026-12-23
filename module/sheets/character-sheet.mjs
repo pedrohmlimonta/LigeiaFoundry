@@ -13,7 +13,7 @@ import { computeXpSpent, computeXpGained, xpPools, xpSourceOptions, xpSourceLabe
 import { purseOf, itemPriceInCopper, spendCopper, copperLabel, coinLabel,
          COIN_KINDS, COIN_LABELS } from "../helpers/coins.mjs";
 import { performRest, performMedicalCare, DEATH_HP } from "../helpers/wounds.mjs";
-import { effectIsActive, availableActionsOf, resolveEffectValue, WORD_TARGET_PREFIX, tipagensComoAlvos,
+import { effectIsActive, availableActionsOf, resolveEffectValue, entrarUmEscalonado, WORD_TARGET_PREFIX, tipagensComoAlvos,
          activationLevelChoices, activationLevelOf, LEVELED_TYPES,
          chainTargetKeys, actionShowsInSheet, defesasComoAlvos, resistenciasComoAlvos,
          tiposDeCriaturaComoAlvos, CREATURE_TARGET_PREFIX, ADJACENCY_TYPES,
@@ -1115,9 +1115,15 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const c = LigeiaCharacterSheet.#escDe(this, target.dataset.ctx);
     if (!c) return;
     const { editarEfeitoEscalonado, efeitoEscalonadoNovo } = await import("../apps/escalation-dialog.mjs");
-    const novo = await editarEfeitoEscalonado(efeitoEscalonadoNovo(), { titulo: "Novo efeito escalonado" });
+    const podeDegraus = !!c.ae.endRoll?.enabled;
+    const novo = await editarEfeitoEscalonado(efeitoEscalonadoNovo(podeDegraus),
+      { titulo: "Novo efeito escalonado", permiteDegraus: podeDegraus });
     if (!novo) return;
     c.ae.escalation.push(novo);
+    // Degrau 0 num efeito que JÁ está no alvo: não há falha a esperar, ele
+    // entra agora. (Na ação é a aplicação que faz isto; aqui o efeito já
+    // foi aplicado, então quem faz é a ficha.)
+    if ((parseInt(novo.failure, 10) || 0) === 0) entrarUmEscalonado(c.ae, novo, 0);
     await c.gravar();
   }
 
@@ -1135,7 +1141,10 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const c = LigeiaCharacterSheet.#escDe(this, target.dataset.ctx);
     if (!c || !Number.isInteger(i) || !c.ae.escalation[i]) return;
     const { editarEfeitoEscalonado } = await import("../apps/escalation-dialog.mjs");
-    const novo = await editarEfeitoEscalonado(c.ae.escalation[i], { titulo: "Efeito escalonado" });
+    const novo = await editarEfeitoEscalonado(c.ae.escalation[i], {
+      titulo: "Efeito escalonado",
+      permiteDegraus: !!c.ae.endRoll?.enabled,
+    });
     if (!novo) return;
     c.ae.escalation[i] = novo;
     await c.gravar();

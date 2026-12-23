@@ -27,8 +27,13 @@ const TEMPLATE = "systems/ligeia-rpg/templates/apps/escalonamento.hbs";
 const REDESENHA = /\.(type|lightDark|conditional\.(enabled|kind))$/;
 
 /** Um efeito escalonado vazio, do jeito que o esquema espera. */
-export function efeitoEscalonadoNovo() {
-  return { type: "bonus", target: "all", value: "0", enabled: true, label: "", failure: "1" };
+export function efeitoEscalonadoNovo(permiteDegraus = true) {
+  // Sem resistência por rodada não há falha para escalonar: o único degrau
+  // que faz sentido é o 0, que entra junto com o efeito principal.
+  return {
+    type: "bonus", target: "all", value: "0", enabled: true, label: "",
+    failure: permiteDegraus ? "1" : "0",
+  };
 }
 
 function renderizar() {
@@ -58,8 +63,9 @@ export function lerCampos(caixa) {
   const arvore = foundry.utils.expandObject(plano);
   const efeito = arvore.fx?.["0"];
   if (!efeito) return null;
-  // Pelo menos 1: um efeito na "falha 0" nunca entraria.
-  efeito.failure = String(Math.max(1, parseInt(efeito.failure, 10) || 1));
+  // 0 vale: é o degrau que entra JUNTO com o efeito principal, sem o alvo
+  // precisar falhar em nada. Abaixo disso não há o que significar.
+  efeito.failure = String(Math.max(0, parseInt(efeito.failure, 10) || 0));
   return efeito;
 }
 
@@ -71,7 +77,7 @@ export function lerCampos(caixa) {
  * @param {string} [opts.titulo] Título da janela.
  * @returns {Promise<object|null>} O efeito editado, ou null se cancelou.
  */
-export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalonado" } = {}) {
+export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalonado", permiteDegraus = true } = {}) {
   const render = renderizar();
   if (typeof render !== "function") {
     ui.notifications?.error("Ligeia | não encontrei como desenhar a modal do escalonamento.");
@@ -80,11 +86,16 @@ export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalona
 
   // O que está na tela agora. Antes de redesenhar, os campos são lidos para
   // cá — senão o que foi digitado até ali se perderia.
-  let atual = foundry.utils.deepClone(efeito || efeitoEscalonadoNovo());
+  let atual = foundry.utils.deepClone(efeito || efeitoEscalonadoNovo(permiteDegraus));
+  // Sem resistência por rodada, só o degrau 0 existe. Um degrau maior
+  // guardado antes (de quando a resistência estava ligada) é trazido para
+  // 0 em vez de ficar à espera de uma falha que não vai acontecer.
+  if (!permiteDegraus) atual.failure = "0";
 
   const T = conjuntosDeAlvo();
   const desenhar = () => render(TEMPLATE, {
     efeito: atual,
+    permiteDegraus,
     // Uma lista de um só, sempre aberta: a modal É a linha aberta.
     effects: enriquecerEfeitos([atual], T),
     ...contextoDoEditor(),
@@ -136,7 +147,9 @@ export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalona
           action: "salvar", label: "Salvar", icon: "fa-solid fa-check", default: true,
           callback: (ev, botao, dialogo) => {
             const raiz = dialogo?.element || botao?.closest?.(".application");
-            return lerCampos(caixaDe(raiz));
+            const lido = lerCampos(caixaDe(raiz));
+            if (lido && !permiteDegraus) lido.failure = "0";
+            return lido;
           },
         },
         { action: "cancelar", label: "Cancelar", icon: "fa-solid fa-xmark" },
@@ -163,7 +176,11 @@ export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalona
       buttons: {
         salvar: {
           label: "Salvar",
-          callback: (jq) => responder(lerCampos(caixaDe(jq?.[0] || jq))),
+          callback: (jq) => {
+            const lido = lerCampos(caixaDe(jq?.[0] || jq));
+            if (lido && !permiteDegraus) lido.failure = "0";
+            responder(lido);
+          },
         },
         cancelar: { label: "Cancelar", callback: () => responder(null) },
       },
