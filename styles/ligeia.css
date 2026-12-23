@@ -2474,6 +2474,36 @@ select.lig-xpsource:hover {
   white-space: nowrap;
 }
 
+/* ---- A modal do efeito escalonado veste a ficha ----
+   Ela usa as classes .ligeia.sheet, então herda fundo, cores e campos do
+   corpo da ficha. O que falta é só encaixar o form do próprio DialogV2
+   entre a janela e o nosso corpo, para a janela poder ser redimensionada
+   e o miolo rolar em vez de esconder campos. */
+.lig-dialogo-esc .window-content > form,
+.lig-dialogo-esc .window-content > .dialog-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 0;
+}
+.lig-dialogo-esc .lig-escalonamento {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* Os botões ficam colados embaixo, fora da rolagem. */
+.lig-dialogo-esc .dialog-buttons,
+.lig-dialogo-esc .form-footer {
+  flex: 0 0 auto;
+  padding: .6rem .8rem;
+  background: var(--lig-bg-deep);
+  border-top: 1px solid var(--lig-border);
+}
+/* As linhas do editor podem passar da largura sem espremer os campos. */
+.lig-dialogo-esc .lig-effect-row {
+  flex-wrap: wrap;
+}
+
 /* A linha fechada do efeito escalonado: só o resumo, a canetinha e o xis. */
 .lig-fx-resumo {
   display: flex;

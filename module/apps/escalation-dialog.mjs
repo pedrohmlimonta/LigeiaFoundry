@@ -121,8 +121,15 @@ export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalona
   const DV2 = globalThis.foundry?.applications?.api?.DialogV2;
   if (DV2?.wait) {
     const r = await DV2.wait({
-      window: { title: titulo, icon: "fa-solid fa-stairs" },
-      position: { width: 820 },
+      // As classes da ficha: é delas que vêm o fundo, as cores e o
+      // espaçamento dos campos. A modal não tem tema próprio — segue o
+      // mesmo CSS, para não divergir quando a ficha mudar.
+      classes: ["ligeia", "sheet", "lig-dialogo-esc"],
+      // resizable: a alça no canto, a mesma das fichas. A altura é um
+      // NÚMERO de propósito: com "auto" a janela encolhe de volta ao
+      // tamanho do conteúdo assim que a alça é solta.
+      window: { title: titulo, icon: "fa-solid fa-stairs", resizable: true },
+      position: { width: 860, height: 460 },
       content: conteudo,
       buttons: [
         {
@@ -163,6 +170,6 @@ export async function editarEfeitoEscalonado(efeito, { titulo = "Efeito escalona
       default: "salvar",
       close: () => responder(null),
       render: (jq) => ligar(jq?.[0] || jq),
-    }).render(true);
+    }, { classes: ["ligeia", "sheet", "lig-dialogo-esc"], resizable: true, width: 860, height: 460 }).render(true);
   });
 }
