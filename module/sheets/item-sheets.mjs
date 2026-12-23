@@ -195,10 +195,9 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       duplicateAction: LigeiaItemSheetBase._onDuplicateAction,
       removeAction: LigeiaItemSheetBase._onRemoveAction,
       addAppliesEffect: LigeiaItemSheetBase._onAddAppliesEffect,
-      addEscEffect: LigeiaItemSheetBase._onAddEscEffect,
-      removeEscEffect: LigeiaItemSheetBase._onRemoveEscEffect,
-      openEscEffect: LigeiaItemSheetBase._onOpenEscEffect,
-      closeEscEffect: LigeiaItemSheetBase._onCloseEscEffect,
+      addEscalation: LigeiaItemSheetBase._onAddEscalation,
+      editEscalation: LigeiaItemSheetBase._onEditEscalation,
+      removeEscalation: LigeiaItemSheetBase._onRemoveEscalation,
       removeAppliesEffect: LigeiaItemSheetBase._onRemoveAppliesEffect,
       addExtraDamage: LigeiaItemSheetBase._onAddExtraDamage,
       removeExtraDamage: LigeiaItemSheetBase._onRemoveExtraDamage,
@@ -816,11 +815,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
             : "",
         };
       }),
-      appliesEffects: (a.appliesEffects || []).map((fx, fxIdx) => {
-        // ESCALONAMENTO: a lista é de efeitos comuns, desenhada pelo mesmo
-        // partial. Caminho, contexto e linhas abertas vêm prontos daqui —
-        // o template não tem como montar um caminho de campo.
-        const escCtx = `a${idx}f${fxIdx}`;
+      appliesEffects: (a.appliesEffects || []).map((fx) => {
         // Alvo com argumento ("item:Espada Longa"): o seletor fica com o
         // prefixo e o texto vai num campo ao lado — o mesmo arranjo dos
         // efeitos do item. Sem isto dava para escolher "Item desta ficha" na
@@ -835,11 +830,6 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           fxTargetArgPrefix: pref,
           fxTargetArg: arg,
           fxIsItemTarget: String(fx.fxTarget || "").startsWith(ITEM_TARGET_PREFIX),
-          escalationBase: `system.actions.${idx}.appliesEffects.${fxIdx}.escalation`,
-          escalationCtx: escCtx,
-          escalationView: enriquecerEfeitos(fx.escalation || [], TARGETS, {
-            abertos: this._escalonamentosAbertos(escCtx),
-          }),
         };
       }),
     }));
@@ -1010,20 +1000,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   }
 
   /* ---- helpers para mutar arrays do system ---- */
-  /**
-   * Um caminho de update NUNCA pode ter índice de array no meio: o Foundry
-   * reconstrói aquele elemento só com o que vier, e o resto do objeto volta
-   * ao valor inicial. Quem precisa mexer fundo grava o array inteiro.
-   */
-  static #caminhoTemIndice(path) {
-    return /\.\d+(\.|$)/.test(String(path || ""));
-  }
-
   async _appendToArray(path, entry) {
-    if (LigeiaItemSheetBase.#caminhoTemIndice(path)) {
-      console.error(`Ligeia | caminho com índice de array em _appendToArray: ${path}`);
-      return;
-    }
     try {
       const sysPath = path.replace(/^system\./, "");
       const current = foundry.utils.getProperty(this.document.system, sysPath);
@@ -1039,10 +1016,6 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
   }
   async _removeFromArray(path, index) {
-    if (LigeiaItemSheetBase.#caminhoTemIndice(path)) {
-      console.error(`Ligeia | caminho com índice de array em _removeFromArray: ${path}`);
-      return;
-    }
     try {
       const sysPath = path.replace(/^system\./, "");
       const current = foundry.utils.getProperty(this.document.system, sysPath);
@@ -1058,96 +1031,50 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
   }
 
-  /* ---- Escalonamento (efeitos que entram a cada falha na resistência) ---- */
-  //
-  // Que linhas estão abertas é estado de TELA, não do item: mora na ficha
-  // aberta e morre com ela. Chave: "a{ação}f{efeito}".
-  #escAbertos = new Map();
-
-  /** As linhas abertas de uma lista de escalonamento. */
-  _escalonamentosAbertos(ctx) {
-    if (!this.#escAbertos.has(ctx)) this.#escAbertos.set(ctx, new Set());
-    return this.#escAbertos.get(ctx);
-  }
-
-  /** O caminho do array de escalonamento a partir do contexto da linha. */
-  static #caminhoEsc(ctx) {
-    const m = /^a(\d+)f(\d+)$/.exec(String(ctx || ""));
-    return m ? { acao: Number(m[1]), fx: Number(m[2]) } : null;
-  }
-
+  /* ---- Escalonamento (degraus que entram a cada falha na resistência) ---- */
   /**
-   * Mexe na lista de escalonamento de UM efeito aplicável e grava.
-   *
-   * Grava `system.actions` INTEIRO, de propósito. Um update com índice de
-   * array no caminho ("system.actions.0.appliesEffects.1.escalation") faz o
-   * Foundry reconstruir aquele elemento só com o que veio no update: todo o
-   * resto do efeito volta ao valor inicial — foi assim que acrescentar um
-   * efeito escalonado desmarcava a "Resistência por rodada".
-   *
-   * @param {string} ctx "a{ação}f{efeito}"
-   * @param {(lista:Array) => void} mexer
+   * O caminho do array de degraus de UM efeito aplicável.
    */
-  async _atualizarEscalonamento(ctx, mexer) {
-    const onde = LigeiaItemSheetBase.#caminhoEsc(ctx);
-    if (!onde) return;
-    const acoes = foundry.utils.deepClone(this.document.system?.actions || []);
-    const fx = acoes[onde.acao]?.appliesEffects?.[onde.fx];
-    if (!fx) return;
-    if (!Array.isArray(fx.escalation)) fx.escalation = [];
-    mexer(fx.escalation);
-    try {
-      this.#arrayOpInProgress = true;
-      await this.document.update({ "system.actions": acoes });
-    } catch (err) {
-      console.error("Ligeia | ERRO ao gravar o escalonamento:", err);
-      ui.notifications?.error("Ligeia: falha ao gravar o escalonamento. Veja o console.");
-    } finally {
-      this.#arrayOpInProgress = false;
-    }
+  static #caminhoDoDegrau(target) {
+    const ai = Number(target.dataset.acao);
+    const fi = Number(target.dataset.fx);
+    if (!Number.isInteger(ai) || !Number.isInteger(fi)) return null;
+    return `system.actions.${ai}.appliesEffects.${fi}.escalation`;
   }
 
-  static async _onAddEscEffect(event, target) {
-    const ctx = target.dataset.ctx;
-    if (!ctx) return;
-    await this._atualizarEscalonamento(ctx, (lista) => {
-      // O novo já nasce ABERTO: foi para preenchê-lo que o botão foi clicado.
-      this._escalonamentosAbertos(ctx).add(lista.length);
-      lista.push({
-        type: "bonus", target: "all", value: "0", enabled: true, label: "", failure: "1",
-      });
-    });
+  static async _onAddEscalation(event, target) {
+    const caminho = LigeiaItemSheetBase.#caminhoDoDegrau(target);
+    if (!caminho) return;
+    const { editarDegrau, degrauNovo } = await import("../apps/escalation-dialog.mjs");
+    // A modal abre JÁ na criação: um degrau sem efeito nenhum não serve
+    // para nada, e nomear na hora é melhor do que criar "Escalonamento"
+    // e ter de abrir em seguida.
+    const degrau = await editarDegrau(degrauNovo(), { titulo: "Novo degrau de escalonamento" });
+    if (!degrau) return;
+    await this._appendToArray(caminho, degrau);
   }
 
-  static async _onRemoveEscEffect(event, target) {
-    const ctx = target.dataset.ctx;
-    const i = Number(target.dataset.index);
-    if (!ctx || !Number.isInteger(i)) return;
-    await this._atualizarEscalonamento(ctx, (lista) => {
-      // As linhas abaixo da removida sobem um índice; o que está aberto
-      // precisa subir junto, senão a dobra abre na linha errada.
-      const abertos = this._escalonamentosAbertos(ctx);
-      const novos = new Set();
-      for (const a of abertos) { if (a < i) novos.add(a); else if (a > i) novos.add(a - 1); }
-      this.#escAbertos.set(ctx, novos);
-      lista.splice(i, 1);
-    });
+  static async _onEditEscalation(event, target) {
+    const caminho = LigeiaItemSheetBase.#caminhoDoDegrau(target);
+    const di = Number(target.dataset.degrau);
+    if (!caminho || !Number.isInteger(di)) return;
+    const sysPath = caminho.replace(/^system\./, "");
+    const lista = foundry.utils.getProperty(this.document.system, sysPath) || [];
+    const atual = lista[di];
+    if (!atual) return;
+    const { editarDegrau } = await import("../apps/escalation-dialog.mjs");
+    const degrau = await editarDegrau(atual, { titulo: `Degrau: ${atual.label || "escalonamento"}` });
+    if (!degrau) return;
+    const novo = foundry.utils.deepClone(lista);
+    novo[di] = degrau;
+    await this.document.update({ [caminho]: novo });
   }
 
-  static async _onOpenEscEffect(event, target) {
-    const ctx = target.dataset.ctx;
-    const i = Number(target.dataset.index);
-    if (!ctx || !Number.isInteger(i)) return;
-    this._escalonamentosAbertos(ctx).add(i);
-    this.render();
-  }
-
-  static async _onCloseEscEffect(event, target) {
-    const ctx = target.dataset.ctx;
-    const i = Number(target.dataset.index);
-    if (!ctx || !Number.isInteger(i)) return;
-    this._escalonamentosAbertos(ctx).delete(i);
-    this.render();
+  static async _onRemoveEscalation(event, target) {
+    const caminho = LigeiaItemSheetBase.#caminhoDoDegrau(target);
+    const di = Number(target.dataset.degrau);
+    if (!caminho || !Number.isInteger(di)) return;
+    await this._removeFromArray(caminho, di);
   }
 
   /* ---- Efeitos ---- */

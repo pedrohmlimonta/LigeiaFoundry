@@ -267,9 +267,9 @@ export async function processDurationAtTurnStart(actor) {
 
 /**
  * ESCALONAMENTO: o alvo falhou mais uma vez em se livrar do efeito, e os
- * efeitos marcados para esta falha entram agora.
+ * degraus marcados para esta falha entram agora.
  *
- * Eles são acrescentados à MESMA lista do efeito original,
+ * Os efeitos do degrau são acrescentados à MESMA lista do efeito original,
  * carimbados com a falha de onde vieram. É de propósito: tudo que já lê os
  * efeitos de um efeito aplicado passa a ler estes também, sem nenhum
  * caso à parte — e quando o efeito principal encerrar, eles saem junto,
@@ -283,18 +283,25 @@ export async function processDurationAtTurnStart(actor) {
 function escalarEfeito(ae) {
   const falha = (Number(ae.failures) || 0) + 1;
   ae.failures = falha;
-  const deEntrar = (ae.escalation || []).filter((e) => {
-    if (!e || e.enabled === false) return false;
-    return (parseInt(e.failure, 10) || 0) === falha;
+  const degraus = (ae.escalation || []).filter((d) => {
+    if (!d || d.enabled === false) return false;
+    return (parseInt(d.failure, 10) || 0) === falha;
   });
-  if (!deEntrar.length) return [];
+  if (!degraus.length) return [];
 
   const entraram = [];
-  for (const e of deEntrar) {
-    const novo = foundry.utils.deepClone(e);
-    novo.fromEscalation = String(falha);
-    ae.effects = [...(ae.effects || []), novo];
-    entraram.push(novo.label || CONFIG.LIGEIA?.effectTypeLabels?.[novo.type] || novo.type || "efeito");
+  for (const d of degraus) {
+    const efeitos = (d.effects || []).filter(Boolean);
+    if (!efeitos.length) continue;
+    for (const e of efeitos) {
+      const novo = foundry.utils.deepClone(e);
+      novo.fromEscalation = String(falha);
+      // Sem nome próprio, o efeito herda o do degrau: é assim que a ficha
+      // mostra de onde ele veio.
+      if (!novo.label) novo.label = d.label || "Escalonamento";
+      ae.effects = [...(ae.effects || []), novo];
+    }
+    entraram.push(d.label || "Escalonamento");
   }
   return entraram;
 }
@@ -308,8 +315,6 @@ async function avisarEscalonamento(actor, ae, entraram) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="ligeia-roll-flavor"><strong>${actor.name}</strong> — <em>${ae.label}</em> escalonou na ${ae.failures}ª falha: <strong>${entraram.join(", ")}</strong></div>`,
   });
-  // (nomes acima: o rótulo do efeito escalonado, ou o tipo dele quando não
-  // tiver nome — é o que o jogador vê no cartão.)
 }
 
 /**

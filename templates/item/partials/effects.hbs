@@ -11,28 +11,11 @@
 {{/if}}
 <div class="lig-effects">
   <div class="lig-section-title">
-    {{#if titulo}}{{titulo}}{{else}}Efeitos{{/if}}
-    <button type="button" class="lig-mini-btn" data-action="{{addAction}}" data-ctx="{{ctx}}">+ efeito</button>
+    Efeitos
+    <button type="button" class="lig-mini-btn" data-action="{{addAction}}">+ efeito</button>
   </div>
   {{#each effects as |eff i|}}
-  {{#unless eff.aberto}}
-  {{!-- FECHADO: só o resumo, a canetinha e o xis. Quem fecha e abre é a
-        lista de escalonamento; as listas comuns vêm sempre abertas. --}}
-  <div class="lig-fx-resumo {{#unless eff.enabled}}desligado{{/unless}}">
-    {{#if ../showFailure}}<span class="lig-fx-falha-tag">{{eff.failure}}ª falha</span>{{/if}}
-    <span class="lig-fx-resumo-texto">{{eff.resumo}}</span>
-    <button type="button" class="lig-mini-btn" data-action="{{../openAction}}"
-            data-ctx="{{../ctx}}" data-index="{{i}}" title="Editar este efeito">✎</button>
-    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}"
-            data-ctx="{{../ctx}}" data-index="{{i}}" title="Remover este efeito">✕</button>
-  </div>
-  {{else}}
   <div class="lig-effect-row {{#if ../showEffectLevel}}has-level{{/if}}">
-    {{#if ../showFailure}}
-    <label class="lig-fx-falha" title="Em qual falha do alvo este efeito entra: 1 é a primeira falha na rolagem de início de turno, 2 a segunda. Vários efeitos na mesma falha entram juntos.">falha nº
-      <input type="text" name="{{../base}}.{{i}}.failure" value="{{eff.failure}}" placeholder="1"/>
-    </label>
-    {{/if}}
     <select name="{{../base}}.{{i}}.type">
       {{selectOptions ../effectTypes selected=eff.type}}
     </select>
@@ -126,12 +109,7 @@
     <label class="lig-inline-check" title="Ativo">
       <input type="checkbox" name="{{../base}}.{{i}}.enabled" {{checked eff.enabled}}/>
     </label>
-    {{#if ../closeAction}}
-    <button type="button" class="lig-mini-btn" data-action="{{../closeAction}}"
-            data-ctx="{{../ctx}}" data-index="{{i}}" title="Salvar e minimizar">✓</button>
-    {{/if}}
-    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}"
-            data-ctx="{{../ctx}}" data-index="{{i}}">✕</button>
+    <button type="button" class="lig-mini-btn danger" data-action="{{../removeAction}}" data-index="{{i}}">✕</button>
   </div>
   <label class="lig-inline-check" title="Condicional: o efeito só vale enquanto a circunstância acontecer — PV pela metade, mana zerada, uma condição marcada, um item ligado.">
     <input type="checkbox" name="{{../base}}.{{i}}.conditional.enabled" {{checked eff.conditional.enabled}}/> condicional
@@ -162,7 +140,6 @@
     {{/if}}
   </div>
   {{/if}}
-  {{/unless}}
   {{/each}}
 
   {{!-- Encantamentos gravados NESTE item: valem nas ações dele --}}
@@ -180,12 +157,9 @@
   <div class="lig-empty">Sem efeitos.</div>
   {{/unless}}
 
-  {{#if base}}{{#if (eq base "system.effects")}}
-  {{!-- Trava: tira o item da lista de escolha de "encantar um item". Só na
-        ficha do item — numa lista de efeitos avulsa não há item nenhum. --}}
+  {{!-- Trava: tira o item da lista de escolha de "encantar um item" --}}
   <label class="lig-inline-check lig-no-enchant" title="Marcada, este item não aparece na lista quando alguém usa um efeito de encantar. Encantamentos já gravados continuam valendo.">
     <input type="checkbox" name="system.noEnchant" {{checked system.noEnchant}}/>
     Item não encantável
   </label>
-  {{/if}}{{/if}}
 </div>

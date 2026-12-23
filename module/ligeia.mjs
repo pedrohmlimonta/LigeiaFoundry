@@ -1065,6 +1065,7 @@ Hooks.once("setup", async function () {
     "systems/ligeia-rpg/templates/item/partials/header.hbs",
     "systems/ligeia-rpg/templates/item/partials/mode.hbs",
     "systems/ligeia-rpg/templates/item/partials/effects.hbs",
+    "systems/ligeia-rpg/templates/apps/escalonamento.hbs",
     "systems/ligeia-rpg/templates/item/partials/costs.hbs",
     "systems/ligeia-rpg/templates/item/partials/action.hbs",
     "systems/ligeia-rpg/templates/actor/partials/item-effects-inline.hbs",

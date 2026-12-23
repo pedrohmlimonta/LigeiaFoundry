@@ -2474,30 +2474,19 @@ select.lig-xpsource:hover {
   white-space: nowrap;
 }
 
-/* A linha fechada do efeito escalonado: só o resumo, a canetinha e o xis. */
-.lig-fx-resumo {
+/* A modal do degrau. */
+.lig-escalonamento .lig-esc-cab {
   display: flex;
-  align-items: center;
-  gap: .4rem;
-  padding: .25rem .4rem;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, .04);
+  gap: .6rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
 }
-.lig-fx-resumo + .lig-fx-resumo { margin-top: .2rem; }
-.lig-fx-resumo.desligado { opacity: .45; }
-.lig-fx-resumo-texto { flex: 1 1 auto; font-size: .9em; }
-.lig-fx-falha-tag {
-  flex: 0 0 auto;
-  padding: .05rem .35rem;
-  border-radius: 4px;
-  background: rgba(123, 45, 38, .45);
-  font-size: .75em;
-  font-weight: 600;
-  white-space: nowrap;
-}
-/* O campo "falha nº" na linha aberta. */
-.lig-fx-falha { flex: 0 0 6.5rem; font-size: .78em; opacity: .85; }
-.lig-fx-falha input { width: 2.6rem; }
+.lig-escalonamento .lig-esc-nome { flex: 1 1 16rem; }
+.lig-escalonamento .lig-esc-falha { flex: 0 0 9rem; }
+.lig-escalonamento .lig-esc-nome span,
+.lig-escalonamento .lig-esc-falha span { display: block; font-size: .8em; opacity: .75; }
+.lig-escalonamento .lig-esc-liga { display: flex; align-items: center; gap: .3rem; padding-bottom: .35rem; }
+.lig-escalonamento .lig-esc-dica { font-size: .82em; opacity: .7; margin: .5rem 0 .2rem; }
 
 .lig-volume-section {
   margin-top: .5rem;

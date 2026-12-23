@@ -798,18 +798,26 @@
             {{/if}}
           </div>
         {{#if ae.endRoll.enabled}}
-        {{!-- ESCALONAMENTO: efeitos que entram a cada falha do alvo em se
-              livrar deste efeito. Cada um diz em qual falha entra; vários na
-              mesma falha entram juntos. O editor é o MESMO dos efeitos
-              normais; só que aqui as linhas se dobram. --}}
         <div class="lig-esc-bloco">
-          <span class="lig-esc-contagem" title="Falhas que este alvo já teve em se livrar do efeito.">{{ae.failures}} falha(s) até agora</span>
-          {{> systems/ligeia-rpg/templates/item/partials/effects.hbs
-              effects=ae.escalationView base=ae.escalationBase ctx=ae.escalationCtx
-              titulo="Escalonamento"
-              addAction="addEscEffect" removeAction="removeEscEffect"
-              openAction="openEscEffect" closeAction="closeEscEffect"
-              showFailure=true}}
+          <div class="lig-section-title">
+            Escalonamento
+            <span class="lig-esc-contagem" title="Falhas que este alvo já teve em se livrar do efeito.">{{ae.failures}} falha(s) até agora</span>
+            <button type="button" class="lig-mini-btn" data-action="addEscalation"
+                    data-efeito="{{ae.index}}"
+                    title="Acrescenta um degrau: um pacote de efeitos que entra quando o alvo falhar em se livrar deste efeito.">+ degrau</button>
+          </div>
+          {{#each ae.escalation as |d di|}}
+          <div class="lig-esc-linha {{#unless d.enabled}}desligado{{/unless}}">
+            <span class="lig-esc-rotulo">{{d.label}}</span>
+            <span class="lig-esc-tag">{{d.failure}}ª falha · {{d.effects.length}} efeito(s)</span>
+            <button type="button" class="lig-mini-btn" data-action="editEscalation"
+                    data-efeito="{{ae.index}}" data-degrau="{{di}}" title="Editar este degrau">✎</button>
+            <button type="button" class="lig-mini-btn danger" data-action="removeEscalation"
+                    data-efeito="{{ae.index}}" data-degrau="{{di}}" title="Remover este degrau">✕</button>
+          </div>
+          {{else}}
+          <p class="lig-hint">Sem degraus: este efeito não escalona.</p>
+          {{/each}}
         </div>
         {{/if}}
         </div>
