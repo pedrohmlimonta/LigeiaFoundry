@@ -1792,6 +1792,63 @@ export function matchEffectsToRemove(lista, regra, { casterName = "", limite = 0
 }
 
 /**
+ * Por que uma regra de remoção não achou nada neste alvo.
+ *
+ * Uma dissipação que não encontra nada é indistinguível de uma quebrada —
+ * foi assim que "só negativos" passou despercebido não alcançando efeitos
+ * que ninguém marcou como negativos. Esta frase vai no cartão.
+ *
+ * @param {object} regra
+ * @param {Array<object>} lista Os efeitos ativos do alvo.
+ * @param {string} alvo Nome do alvo.
+ * @returns {string} A explicação, em uma linha.
+ */
+export function porQueNadaCasou(regra, lista, alvo = "o alvo") {
+  const todos = Array.isArray(lista) ? lista : [];
+  if (!todos.length) return `${alvo} não tem efeitos ativos`;
+
+  // "nenhum dos N" já nega sozinho; "o único" precisa do "não" no verbo,
+  // senão a frase diz o contrário do que aconteceu.
+  const quantos = todos.length;
+  const um = quantos === 1;
+  const n = um ? `o único efeito de ${alvo}` : `nenhum dos ${quantos} efeitos de ${alvo}`;
+  const nao = um ? "não " : "";
+
+  // Os filtros de classe são o motivo mais comum, e o mais invisível: a
+  // polaridade precisa estar marcada NO efeito que está no alvo.
+  const classe = [];
+  if (regra?.polarity && regra.polarity !== "any") {
+    classe.push(regra.polarity === "none" ? "sem polaridade"
+      : regra.polarity === "positive" ? "positivo" : "negativo");
+  }
+  if (regra?.nature && regra.nature !== "any") {
+    classe.push(regra.nature === "none" ? "sem natureza"
+      : regra.nature === "magical" ? "mágico" : "natural");
+  }
+  const passouClasse = todos.filter((ae) => fxMatchesClass(ae, {
+    polarity: regra?.polarity, nature: regra?.nature,
+  })).length;
+
+  if (classe.length && !passouClasse) {
+    return `${n} ${nao}está marcado como ${classe.join(" e ")}`;
+  }
+
+  const modo = regra?.mode || "label";
+  if (modo === "label") {
+    return regra?.value
+      ? `${n} ${nao}tem "${regra.value}" no nome`
+      : `a regra não diz qual nome procurar`;
+  }
+  if (modo === "condition") {
+    return regra?.value
+      ? `${n} ${nao}marca essa condição`
+      : `a regra não diz qual condição procurar`;
+  }
+  if (modo === "mine") return `${n} ${nao}foi aplicado por quem conjurou`;
+  return `${n} ${nao}foi alcançado pela regra`;
+}
+
+/**
  * Tira da lista os efeitos nos índices dados e devolve o que precisa ser
  * gravado: a lista nova, as condições que ficam órfãs e os itens que
  * precisam ser desencantados.

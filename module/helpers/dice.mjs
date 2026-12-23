@@ -40,7 +40,7 @@ import { executarConjuracaoDeItens, conjuraEquipamento } from "./item-summon.mjs
 import { cardapioDeTransformacao, escolherTransformacao, transformarAlvo } from "./transform.mjs";
 import { cardapioDeConcessao, concederItens } from "./grant.mjs";
 import { spendActions, actionEconomyOn, actionEconomyStrict, hasAction, actionLabel, actionPoolFor } from "./actions.mjs";
-import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX, WORD_TARGET_PREFIX, ITEM_TARGET_PREFIX, CREATURE_TARGET_PREFIX, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, creatureModKey, splitCreatureTarget, entrarEscalonados,
+import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvailable, actionIndexOf, activeEffectsOf, arcaneWordsOf, weaponTagsOf, WEAPON_ANY_TARGET, WEAPON_TAG_PREFIX, WORD_TARGET_PREFIX, ITEM_TARGET_PREFIX, CREATURE_TARGET_PREFIX, costsForLevel, resolvePreActivation, parsePreActivation, matchEffectsToRemove, removeEffectsAt, porQueNadaCasou, DEFENSE_ATTRS, normalizeKey, immuneToDamage, immuneToCondition, immunityReasonFor, fxClassLabel, durationFrom, durationLabel, creatureTypeOf, creatureTypeLabel, CREATURE_ANY_TARGET, creatureMatchesKey, creatureModKey, splitCreatureTarget, entrarEscalonados,
          ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
@@ -1245,6 +1245,7 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
       let lista = foundry.utils.deepClone(tActor.system?.appliedEffects || []);
       let condicoes = foundry.utils.deepClone(tActor.system?.conditions || []);
       const tirados = [];
+      const semNada = [];
       let mexeuCondicoes = false;
       for (const regra of remList) {
         const limite = resolveEffectValue(regra.count, caster);
@@ -1255,24 +1256,33 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
           const achados = matchEffectsToRemove(lista, regra, { casterName: caster?.name || "" });
           for (const i of achados) {
             const ae = lista[i];
-            if (!ae?.fxId) continue;
+            if (!ae) continue;
+            // Efeito antigo, sem identidade própria: vale pela POSIÇÃO. Sem
+            // isto ele casava com a regra e sumia da caixa de escolha — o
+            // caminho sem perguntar o removia, o que pergunta, não.
+            const fxId = ae.fxId || "";
             removeOut.push({
-              id: `${tActor.uuid}|${ae.fxId}`,
+              id: `${tActor.uuid}|${fxId || `#${i}`}`,
               alvoUuid: tActor.uuid,
               alvo: tActor.name,
-              fxId: ae.fxId,
+              fxId,
+              indice: i,
               label: ae.label || "Efeito",
               classe: fxClassLabel(ae),
               fonte: ae.source || "",
               limite,
             });
           }
+          if (!achados.length) semNada.push(porQueNadaCasou(regra, lista, tActor.name));
           continue;
         }
         const indices = matchEffectsToRemove(lista, regra, {
           casterName: caster?.name || "", limite,
         });
-        if (!indices.length) continue;
+        if (!indices.length) {
+          semNada.push(porQueNadaCasou(regra, lista, tActor.name));
+          continue;
+        }
         const r = removeEffectsAt(lista, indices, condicoes);
         lista = r.restantes;
         condicoes = r.condicoes;
@@ -1291,8 +1301,11 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
         if (mexeuCondicoes) upd["system.conditions"] = condicoes;
         await updateActorAsGM(tActor, upd);
         remText = `<div class="lig-atk-fx lig-atk-dispel">Efeitos removidos: <strong>${tirados.join(", ")}</strong></div>`;
-      } else if (!remList.some((r) => r.ask)) {
-        remText = `<div class="lig-atk-fx muted">Nada a remover.</div>`;
+      } else if (semNada.length) {
+        // Uma dissipação que não acha nada precisa dizer POR QUÊ: calada,
+        // ela é indistinguível de uma quebrada.
+        const motivos = [...new Set(semNada)];
+        remText = `<div class="lig-atk-fx muted">Nada a remover — ${motivos.join("; ")}.</div>`;
       }
     } else {
       remText = `<div class="lig-atk-fx muted">Efeitos a remover — nenhum Mestre conectado para alterar o alvo.</div>`;
@@ -1813,9 +1826,15 @@ export async function aplicarRemocaoEscolhida(candidatos, escolhidos, caster = n
 
     const atuais = foundry.utils.deepClone(alvo.system?.appliedEffects || []);
     let condicoes = foundry.utils.deepClone(alvo.system?.conditions || []);
-    const fora = new Set(lista.map((c) => c.fxId));
+    const fora = new Set(lista.map((c) => c.fxId).filter(Boolean));
+    // Os que não têm identidade própria são achados pela posição em que
+    // estavam quando a caixa foi montada.
+    const porPosicao = new Set(lista.filter((c) => !c.fxId && Number.isInteger(c.indice)).map((c) => c.indice));
     const indices = [];
-    atuais.forEach((ae, i) => { if (ae?.fxId && fora.has(ae.fxId)) indices.push(i); });
+    atuais.forEach((ae, i) => {
+      if (ae?.fxId && fora.has(ae.fxId)) indices.push(i);
+      else if (!ae?.fxId && porPosicao.has(i)) indices.push(i);
+    });
     if (!indices.length) continue;
 
     const r = removeEffectsAt(atuais, indices, condicoes);

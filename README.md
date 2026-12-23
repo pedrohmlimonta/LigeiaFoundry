@@ -314,6 +314,26 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
+### Remover efeitos do alvo (dissipar, purificar, encerrar condição)
+A ação pode tirar efeitos que já estão no alvo, antes de pôr os seus. Cada
+regra diz **o que procurar** (todos, por nome, por condição, ou só os que
+este personagem aplicou), **quantos** levar e, opcionalmente, **filtros de
+classe**: só negativos, só mágicos, ou os dois juntos.
+
+**Os filtros de classe só alcançam o que está marcado.** "Só negativos"
+encontra um efeito quando a **polaridade dele** diz *negativo* — na ficha do
+alvo, no seletor ao lado do efeito, ou na ação que o aplicou (campo
+*polaridade* do efeito aplicável). Um efeito prejudicial na mesa mas sem
+polaridade marcada **não** é alcançado: o sistema não adivinha.
+
+Com **escolher** marcado, os efeitos encontrados em todos os alvos aparecem
+numa caixa só e você decide quais anular, até o limite.
+
+Quando uma regra não acha nada, o cartão **diz por quê** — "nenhum dos 3
+efeitos de Tália está marcado como negativo", "Tália não tem efeitos ativos",
+"a regra não diz qual nome procurar". Calada, uma dissipação que não acha
+nada é indistinguível de uma quebrada.
+
 ### Escalonamento: o efeito que piora a cada falha
 Um efeito que o alvo precisa resistir pode **escalonar**: a cada falha dele
 na rolagem de início de turno para se livrar do efeito, os efeitos marcados
