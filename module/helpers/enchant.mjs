@@ -16,7 +16,7 @@
  * some. Cada um guarda de onde veio e quanto ainda dura.
  */
 
-import { resolveEffectValue, durationFrom, durationExpired } from "./effects.mjs";
+import { resolveEffectValue, durationFrom, durationExpired, normalizeKey } from "./effects.mjs";
 import { updateItemAsGM } from "./gm-proxy.mjs";
 
 /** Tipos de item que fazem sentido encantar (os que têm ações). */
@@ -163,6 +163,10 @@ export async function applyEnchantment(item, ench) {
     until: prazo.until,
     source: ench.source || "",
     disabled: false,
+    // O que as AÇÕES do item passam a aplicar no alvo delas, e em quais
+    // ações. Vazio nos dois = encantamento comum, que só mexe na rolagem.
+    appliesEffects: foundry.utils.deepClone(ench.appliesEffects || []),
+    actions: [...(ench.actions || [])],
   });
   // Encantar o item de OUTRO personagem é comum (um mago abençoa a espada do
   // guerreiro, um inimigo amaldiçoa a arma de quem ataca). Quem conjura
@@ -175,6 +179,107 @@ export async function applyEnchantment(item, ench) {
     else ui.notifications?.warn(`Não foi possível encantar ${item.name}.`);
   }
   return res.ok;
+}
+
+/**
+ * Pergunta em QUAIS ações do item o encantamento vai pôr seus efeitos.
+ *
+ * Devolve os rótulos normalizados das escolhidas, ou lista VAZIA para
+ * "todas" — que é como o resto do sistema lê "sem restrição". Devolve null
+ * se a pessoa desistiu.
+ *
+ * @param {Item} item
+ * @param {string} titulo
+ * @returns {Promise<string[]|null>}
+ */
+export async function pedirAcoesDoItem(item, titulo = "Em quais ações?") {
+  const acoes = (item?.system?.actions || []).filter(Boolean);
+  // Um item sem ação nenhuma, ou com uma só, não tem o que perguntar.
+  if (acoes.length <= 1) return [];
+
+  const escapar = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
+  const linhas = acoes.map((a, i) => {
+    const rot = a.label || `Ação ${i + 1}`;
+    return `<label class="lig-inline-check" style="display:block">
+      <input type="checkbox" name="acao" value="${escapar(normalizeKey(rot))}"/> ${escapar(rot)}
+    </label>`;
+  }).join("");
+
+  const r = await foundry.applications.api.DialogV2.wait({
+    window: { title: titulo },
+    content: `<p class="lig-hint">Marque as ações de <strong>${escapar(item?.name)}</strong> que vão
+      aplicar os efeitos do encantamento. Sem marcar nenhuma, vale para todas.</p>${linhas}`,
+    buttons: [
+      {
+        action: "ok", label: "Encantar", default: true,
+        callback: (ev, btn) => Array.from(btn.form.elements.acao?.length
+          ? btn.form.elements.acao : [btn.form.elements.acao])
+          .filter((c) => c?.checked).map((c) => c.value),
+      },
+      { action: "todas", label: "Todas as ações", callback: () => [] },
+      { action: "cancel", label: "Cancelar" },
+    ],
+    rejectClose: false,
+  });
+  if (r === "cancel" || r == null) return null;
+  return Array.isArray(r) ? r : [];
+}
+
+/**
+ * Os efeitos que UMA ação aplica no alvo: os dela mais os que os
+ * encantamentos do item acrescentaram.
+ *
+ * Um encantamento pode fazer as ações do item aplicarem efeitos — "esta
+ * espada agora envenena quem ela acertar". Os efeitos vêm na MESMA forma
+ * dos efeitos da própria ação, e entram DEPOIS deles: assim os índices dos
+ * efeitos da ação não mudam, e a caixa de "quais efeitos aplicar" continua
+ * apontando para os mesmos.
+ *
+ * Existe uma função só porque a pergunta é feita em dois lugares (a caixa
+ * de escolha e a hora de aplicar); duas listas diferentes fariam a pessoa
+ * escolher uma coisa e o alvo receber outra.
+ *
+ * @param {object} action A ação.
+ * @param {Item} [item] O item dono dela.
+ * @returns {Array<object>}
+ */
+export function efeitosAplicadosPelaAcao(action, item = null) {
+  const daAcao = action?.appliesEffects || [];
+  if (!item) return [...daAcao];
+  const chave = normalizeKey(action?.label || "");
+  const doEncanto = [];
+  for (const ench of activeEnchantmentsOf(item)) {
+    const lista = ench?.appliesEffects || [];
+    if (!lista.length) continue;
+    // Sem ações escolhidas, vale em todas.
+    const quais = (ench.actions || []).filter(Boolean);
+    if (quais.length && !quais.includes(chave)) continue;
+    for (const fx of lista) {
+      doEncanto.push({
+        ...foundry.utils.deepClone(fx),
+        // De onde veio, para o cartão poder dizer.
+        enchantLabel: ench.label || "Encantamento",
+      });
+    }
+  }
+  return [...daAcao, ...doEncanto];
+}
+
+/**
+ * Tira TODOS os encantamentos de um item de uma vez.
+ *
+ * @param {Item} item
+ * @returns {Promise<number>} Quantos saíram.
+ */
+export async function removeAllEnchantments(item) {
+  const quantos = (item?.system?.enchantments || []).length;
+  if (!quantos) return 0;
+  const res = await updateItemAsGM(item, { "system.enchantments": [] });
+  if (!res.ok) {
+    console.warn("Ligeia | não foi possível limpar os encantamentos:", res);
+    return 0;
+  }
+  return quantos;
 }
 
 /**

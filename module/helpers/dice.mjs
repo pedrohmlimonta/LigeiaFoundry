@@ -44,7 +44,7 @@ import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvail
          ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
-import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment } from "./enchant.mjs";
+import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment, efeitosAplicadosPelaAcao, pedirAcoesDoItem } from "./enchant.mjs";
 import { privateResource } from "./chat-privacy.mjs";
 // Re-export: outros módulos importam estas funções daqui.
 export { actorRollData, resolveEffectValue };
@@ -1315,10 +1315,15 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
   // Aplica EFEITOS (buffs/debuffs/condições) ao alvo quando acerta.
   // Com a escolha feita na ativação, só os marcados entram.
   let fxText = "";
-  const fxTodos = action.appliesEffects || [];
+  // Os da ação MAIS os que os encantamentos do item acrescentaram.
+  const fxTodos = efeitosAplicadosPelaAcao(action, item);
   let fxList = Array.isArray(fxEscolhidos)
     ? fxTodos.filter((_, i) => fxEscolhidos.includes(i))
     : fxTodos;
+  // Os marcados para ir PELO ENCANTAMENTO não são aplicados a quem esta
+  // ação acertou: eles viajam dentro do encantamento e serão aplicados
+  // pelas ações do item encantado, mais tarde.
+  fxList = fxList.filter((x) => !x?.fxViaEnchant);
   // LEGADO: a concessão já morou na AÇÃO inteira, antes de morar dentro de
   // cada efeito. O que estiver configurado lá entra no primeiro efeito que
   // a ação aplica, para nada se perder.
@@ -1460,7 +1465,12 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
 
         // ENCANTAR: em vez de ir para a ficha do alvo, o efeito é gravado num
         // ITEM dele, escolhido agora, e passa a valer nas ações daquele item.
-        if (ae.fxEnchant && effects.length) {
+        // Os efeitos desta ação marcados para ir PELO ENCANTAMENTO: não
+        // tocam no alvo de agora, viajam dentro do encantamento e passam a
+        // ser aplicados pelas ações do item encantado.
+        const viaEncanto = fxTodos.filter((x) => x?.fxViaEnchant);
+        const encantaAplicando = ae.fxEnchant && viaEncanto.length > 0;
+        if (ae.fxEnchant && (effects.length || encantaAplicando)) {
           // A escolha é de QUEM ESTÁ CONJURANDO (este código roda no cliente
           // dele), mas a lista é dos itens do ALVO.
           const origem = item?.name || action?.name || "Encantamento";
@@ -1468,10 +1478,21 @@ async function resolveHitOnActor(action, tActor, { damageRoll, extraDamageRolls 
             tActor, `${origem} — encantar um item de ${tActor.name}`,
           );
           if (alvoItem) {
+            // Quando o encantamento faz as ações APLICAREM efeitos, quem
+            // conjura escolhe em quais. Sem marcar nenhuma, vale em todas.
+            let quaisAcoes = [];
+            if (encantaAplicando) {
+              quaisAcoes = await pedirAcoesDoItem(
+                alvoItem, `${origem} — em quais ações de ${alvoItem.name}?`,
+              );
+              if (quaisAcoes === null) continue; // desistiu
+            }
             const qtdEnc = resolveEffectValue(ae.durationRounds, caster);
             const ok = await applyEnchantment(alvoItem, {
               label: ae.label || "Encantamento",
               effects,
+              appliesEffects: viaEncanto,
+              actions: quaisAcoes,
               rounds: String(qtdEnc),
               // O encantamento dura o que o efeito dura: rodadas, cena, uma
               // hora, um dia, uma semana, um mês, um ano ou para sempre.
@@ -3028,11 +3049,12 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
   // todos; desligado, a pessoa escolhe UMA vez, antes de resolver os alvos
   // — a escolha é da ação, não de cada alvo.
   let fxEscolhidos = null; // null = todos
-  if (action.applyAllEffects === false && (action.appliesEffects || []).length) {
+  const fxDaAcao = efeitosAplicadosPelaAcao(action, item);
+  if (action.applyAllEffects === false && fxDaAcao.length) {
     const { pedirEfeitosParaAplicar } = await import("../apps/roll-dialog.mjs");
-    const opcoes = (action.appliesEffects || []).map((ae, i) => ({
+    const opcoes = fxDaAcao.map((ae, i) => ({
       i,
-      label: ae.label || "Efeito",
+      label: `${ae.label || "Efeito"}${ae.enchantLabel ? ` (${ae.enchantLabel})` : ""}`,
       classe: fxClassLabel({ polarity: ae.fxPolarity, nature: ae.fxNature }),
       resumo: resumoDoEfeitoAplicado(ae),
     }));

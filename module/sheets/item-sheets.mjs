@@ -21,7 +21,7 @@ import { conjuntosDeAlvo, alvosDoTipo, enriquecerEfeitos, TIPO_PARA_CONJUNTO, co
 import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
-import { removeEnchantment } from "../helpers/enchant.mjs";
+import { removeEnchantment, removeAllEnchantments } from "../helpers/enchant.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -215,6 +215,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       pullFxAnim: LigeiaItemSheetBase._onPullFxAnim,
       clearAllAnims: LigeiaItemSheetBase._onClearAllAnims,
       removeEnchantment: LigeiaItemSheetBase._onRemoveEnchantment,
+      clearEnchantments: LigeiaItemSheetBase._onClearEnchantments,
       addPreActivation: LigeiaItemSheetBase._onAddPreActivation,
       removePreActivation: LigeiaItemSheetBase._onRemovePreActivation,
       addChainAction: LigeiaItemSheetBase._onAddChainAction,
@@ -726,6 +727,13 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       duracaoTexto: (e.until != null)
         ? durationLeftLabel({ until: e.until })
         : ((e.remaining > 0) ? `${e.remaining} rodada(s)` : ""),
+      // O que ele faz as AÇÕES deste item aplicarem, e em quais delas.
+      aplicaTexto: (e.appliesEffects || []).length
+        ? `aplica ${(e.appliesEffects || []).map((x) => x.label || "efeito").join(", ")} ${
+          (e.actions || []).length
+            ? `em: ${(e.actions || []).join(", ")}`
+            : "em todas as ações"}`
+        : "",
       resumo: (e.effects || [])
         .map((x) => `${x.type} ${Number(x.value) >= 0 ? "+" : ""}${x.value} ${x.target || ""}`.trim())
         .join(", "),
@@ -1743,6 +1751,22 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   }
 
   /** Remove um encantamento gravado neste item. */
+  /** Tira TODOS os encantamentos do item, com uma confirmação. */
+  static async _onClearEnchantments() {
+    const item = this.document;
+    const quantos = (item.system?.enchantments || []).length;
+    if (!quantos) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window: { title: "Limpar encantamentos" },
+      content: `<p>Tirar <strong>${quantos}</strong> encantamento(s) de <strong>${item.name}</strong>?</p>
+        <p class="lig-hint">Não dá para desfazer: quem os aplicou teria de aplicá-los de novo.</p>`,
+      rejectClose: false,
+    });
+    if (!ok) return;
+    const saiu = await removeAllEnchantments(item);
+    if (saiu) ui.notifications?.info(`${saiu} encantamento(s) removido(s) de ${item.name}.`);
+  }
+
   static async _onRemoveEnchantment(event, target) {
     await removeEnchantment(this.document, target.dataset.id);
   }

@@ -197,6 +197,18 @@ export function activatableFields() {
         until: new fields.NumberField({ required: false, nullable: true, initial: null }),
         source: new fields.StringField({ blank: true, initial: "" }),
         disabled: new fields.BooleanField({ initial: false }),
+        // EFEITOS QUE AS AÇÕES DO ITEM PASSAM A APLICAR NO ALVO.
+        //
+        // Diferente de `effects` acima: aqueles mexem na ROLAGEM e no DANO
+        // das ações do item (mais um bônus, mais um dado). Estes são
+        // aplicados a QUEM a ação acertar, como se a própria ação os
+        // tivesse. Mesma entrada da ação, de propósito: o resto do sistema
+        // não precisa saber de onde o efeito veio.
+        appliesEffects: appliesEffectsField(),
+        // EM QUAIS AÇÕES do item. Vazio = todas. Guarda o rótulo da ação
+        // normalizado (sem acento, minúsculo), que é como o sistema já
+        // identifica uma ação em "item:espada@@golpe forte".
+        actions: new fields.ArrayField(new fields.StringField(), { initial: [] }),
       }),
       { initial: [] },
     ),
@@ -296,6 +308,162 @@ export function activatableFields() {
  *  - damage / damageType: fórmula de dano e o tipo (corte, fogo, …).
  *    O dano só é aplicado/sugerido se houver dano definido.
  */
+/**
+ * EFEITOS QUE ALGO APLICA NO ALVO.
+ *
+ * Nasceu dentro da ação, que é onde quase sempre está. Virou fábrica quando
+ * o ENCANTAMENTO passou a poder fazer as ações de um item aplicarem efeitos
+ * também: os dois precisam da MESMA entrada, com os mesmos campos, para o
+ * resto do sistema não ter de saber de onde o efeito veio.
+ */
+export function appliesEffectsField() {
+  return new fields.ArrayField(
+    new fields.SchemaField({
+      label: new fields.StringField({ blank: true, initial: "Efeito" }),
+      // Degraus que entram a cada falha do alvo na resistência.
+      escalation: escalationField(),
+      // Tipo do modificador (mesma lista dos efeitos de itens + condição)
+      fxType: new fields.StringField({
+        initial: "bonus",
+        choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
+      }),
+      // ITENS QUE ESTE EFEITO TRAZ: habilidades, traços, equipamentos ou
+      // magias arrastados para dentro dele. Enquanto o efeito estiver na
+      // ficha do alvo, eles estão também; quando ele sai, eles saem.
+      //
+      // A duração é a DO EFEITO — não há uma segunda a configurar. Só o
+      // "permanente" escapa: aquele item fica mesmo depois que o efeito
+      // passa.
+      grants: new fields.ArrayField(
+        new fields.SchemaField({
+          enabled: new fields.BooleanField({ initial: true }),
+          itemUuid: new fields.StringField({ blank: true, initial: "" }),
+          itemName: new fields.StringField({ blank: true, initial: "" }),
+          itemType: new fields.StringField({ blank: true, initial: "" }),
+          img: new fields.StringField({ blank: true, initial: "" }),
+          permanent: new fields.BooleanField({ initial: false }),
+        }),
+        { initial: [] },
+      ),
+      // Alvo do modificador — depende do tipo (atributo, recurso, tipo de
+      // dano ou id de condição). Sempre escolhido por select.
+      fxTarget: new fields.StringField({ blank: true, initial: "all" }),
+      // Número OU fórmula com @variáveis do CONJURADOR, resolvida na hora
+      // de aplicar — ex.: "floor(@nivel/2)".
+      fxValue: new fields.StringField({ blank: true, initial: "0" }),
+      // A CADA QUANTOS, nos efeitos de adjacência (ver `per` em
+      // effectField): o valor conta uma vez a cada tantas criaturas.
+      fxPer: new fields.StringField({ blank: true, initial: "1" }),
+      // LUZ (ver os campos light* em effectField).
+      fxLightDim: new fields.StringField({ blank: true, initial: "" }),
+      fxLightColor: new fields.StringField({ blank: true, initial: "" }),
+      fxLightAlpha: new fields.StringField({ blank: true, initial: "0.5" }),
+      fxLightSpeed: new fields.StringField({ blank: true, initial: "5" }),
+      fxLightIntensity: new fields.StringField({ blank: true, initial: "5" }),
+      fxTargetAction: new fields.StringField({ blank: true, initial: "" }),
+      fxLightDark: new fields.BooleanField({ initial: false }),
+      fxLightPriority: new fields.StringField({ blank: true, initial: "0" }),
+      // Marcada, a luz NÃO vai para o alvo: fica acesa no lugar onde a área
+      // caiu, pelo tempo que a área durar (ver helpers/vision.mjs).
+      fxLightArea: new fields.BooleanField({ initial: false }),
+      // Para reroll: se true, rerrola TODOS os dados no valor alvo.
+      fxAll: new fields.BooleanField({ initial: false }),
+      // Duração: rodadas, até o fim da cena, um tempo do relógio do
+      // mundo (hora, dia, semana, mês, ano) ou permanente.
+      // Ver helpers/effects.mjs — DURATION_MODES.
+      durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
+      // A QUANTIDADE da duração: "3" com o modo "dia" são três dias.
+      // Cena e permanente ignoram este número.
+      durationRounds: new fields.StringField({ blank: true, initial: "1" }),
+        // CONDICIONAL: o efeito só vale quando a circunstância acontece.
+      // Desligado (o normal), o efeito vale sempre que o item estiver ativo.
+      conditional: new fields.SchemaField({
+        enabled: new fields.BooleanField({ initial: false }),
+        // O QUE se observa:
+        //   resource  — PV, PM, PH ou sobrevida (valor ou % do máximo)
+        //   attribute — um atributo primário ou secundário
+        //   condition — o personagem está com a condição marcada
+        //   itemActive— um item da ficha está ligado
+        //   itemUsed  — uma ação daquele item foi usada nesta cena
+        //   lastRoll  — o resultado da ÚLTIMA rolagem (em `target`, que
+        //               rolagem observar; em branco, qualquer uma)
+        kind: new fields.StringField({
+          initial: "resource",
+          choices: ["resource", "attribute", "condition", "itemActive", "itemUsed", "lastRoll"],
+        }),
+        // Qual recurso/atributo/condição, ou o NOME do item (itemActive,
+        // itemUsed). No nome, casa por trecho, sem acento nem maiúscula.
+        target: new fields.StringField({ blank: true, initial: "mp" }),
+        // Como comparar (só para resource/attribute).
+        op: new fields.StringField({
+          initial: "lte",
+          choices: ["lte", "lt", "eq", "gte", "gt", "ne"],
+        }),
+        // Com o que comparar — número ou fórmula com @variáveis.
+        value: new fields.StringField({ blank: true, initial: "0" }),
+        // Comparar com a PORCENTAGEM do máximo em vez do valor cru
+        // ("PV abaixo de 50%").
+        percent: new fields.BooleanField({ initial: false }),
+        // De quem é a circunstância: de quem CARREGA o efeito, ou de quem o
+        // aplicou. Um amuleto que acende com o PV do dono usa "self".
+        who: new fields.StringField({ initial: "self", choices: ["self", "caster"] }),
+      }),
+      // CLASSIFICAÇÃO do efeito que vai para o alvo — é com ela que uma
+      // dissipação sabe se pode anulá-lo.
+      fxPolarity: new fields.StringField({ initial: "none", choices: ["none", "positive", "negative"] }),
+      fxNature: new fields.StringField({ initial: "none", choices: ["none", "magical", "natural"] }),
+      // SUSTENTAÇÃO: quem conjurou paga esta ação a cada turno para o
+      // efeito continuar de pé no alvo. "none" = não precisa sustentar.
+      fxSustain: new fields.StringField({
+        initial: "none",
+        choices: ["none", "standard", "movement", "simple", "reaction", "free"],
+      }),
+      // Resistência por rodada
+      resist: new fields.BooleanField({ initial: false }),
+      resistAttr: new fields.StringField({ blank: true, initial: "vigor" }),
+      resistVsCast: new fields.BooleanField({ initial: true }),
+      resistDc: new fields.StringField({ blank: true, initial: "0" }),
+      // Quando true, a CD do teste de resistência é REFEITA a cada rodada:
+      // o atacante rola o atributo do ataque de novo (rolagem resistida
+      // fresca, ignorando alcance) para gerar a nova CD.
+      resistReroll: new fields.BooleanField({ initial: false }),
+      // Dano contínuo por rodada (0 = nenhum) — ex.: Corrosão
+      tickAmount: new fields.StringField({ blank: true, initial: "0" }),
+      tickType: new fields.StringField({ blank: true, initial: "" }),
+      tickResource: new fields.StringField({ initial: "hp", choices: ["hp", "mp", "heroic"] }),
+      // REGENERAÇÃO por rodada (0 = nenhuma): recupera o recurso no início
+      // dos turnos do portador enquanto o efeito durar (contraparte do
+      // dano contínuo acima).
+      tickHealAmount: new fields.StringField({ blank: true, initial: "0" }),
+      tickHealResource: new fields.StringField({ initial: "hp", choices: ["hp", "mp", "heroic"] }),
+      // Efeito visual PERSISTENTE preso ao alvo enquanto o efeito durar
+      // (caminho do Sequencer; some sozinho quando o efeito acaba).
+      fxFile: new fields.StringField({ blank: true, initial: "" }),
+      fxScale: new fields.StringField({ blank: true, initial: "1" }),
+      // Animação puxada do item para ESTE efeito (cada efeito da ação pode
+      // ter a sua). O portador do efeito é conjurador e alvo ao mesmo tempo.
+      fxAaConfig: new fields.ObjectField({ required: false, nullable: true, initial: null }),
+      fxAaName: new fields.StringField({ blank: true, initial: "" }),
+      // Mantém a animação no alvo enquanto o efeito durar (ver fields.mjs).
+      fxAaPersist: new fields.BooleanField({ initial: true }),
+      // ENCANTAR: ao aplicar, pergunta qual ITEM do alvo encantar e grava o
+      // efeito nele, valendo nas ações daquele item.
+      fxEnchant: new fields.BooleanField({ initial: false }),
+      // VAI PELO ENCANTAMENTO: em vez de ser aplicado ao alvo desta ação,
+      // este efeito é entregue ao ENCANTAMENTO que esta mesma ação cria, e
+      // passa a ser aplicado pelas AÇÕES do item encantado, a quem elas
+      // acertarem. É um efeito comum, com os campos de sempre — muda só
+      // quem o aplica, e quando.
+      fxViaEnchant: new fields.BooleanField({ initial: false }),
+      // SOBREVIDA VINCULADA (barreira): concede N de sobrevida ao aplicar.
+      // O efeito e a sobrevida vivem e morrem juntos: sobrevida zerou →
+      // o efeito termina; efeito terminou → a sobrevida some.
+      grantTempHp: new fields.StringField({ blank: true, initial: "0" }),
+    }),
+    { initial: [] },
+  );
+}
+
 /**
  * UMA entrada de ação. Um item pode ter VÁRIAS (array actionsField).
  * Cada ação tem sua própria rolagem, alvo, área/alcance, dano e condições.
@@ -567,145 +735,7 @@ export function actionEntryField() {
     // Efeitos aplicados ao ALVO quando a ação acerta. Cada um é como um
     // efeito de habilidade (qualquer tipo, incluindo "condition") e vira um
     // "efeito ativo" na ficha do alvo, com duração e resistência por rodada.
-    appliesEffects: new fields.ArrayField(
-      new fields.SchemaField({
-        label: new fields.StringField({ blank: true, initial: "Efeito" }),
-        // Degraus que entram a cada falha do alvo na resistência.
-        escalation: escalationField(),
-        // Tipo do modificador (mesma lista dos efeitos de itens + condição)
-        fxType: new fields.StringField({
-          initial: "bonus",
-          choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
-        }),
-        // ITENS QUE ESTE EFEITO TRAZ: habilidades, traços, equipamentos ou
-        // magias arrastados para dentro dele. Enquanto o efeito estiver na
-        // ficha do alvo, eles estão também; quando ele sai, eles saem.
-        //
-        // A duração é a DO EFEITO — não há uma segunda a configurar. Só o
-        // "permanente" escapa: aquele item fica mesmo depois que o efeito
-        // passa.
-        grants: new fields.ArrayField(
-          new fields.SchemaField({
-            enabled: new fields.BooleanField({ initial: true }),
-            itemUuid: new fields.StringField({ blank: true, initial: "" }),
-            itemName: new fields.StringField({ blank: true, initial: "" }),
-            itemType: new fields.StringField({ blank: true, initial: "" }),
-            img: new fields.StringField({ blank: true, initial: "" }),
-            permanent: new fields.BooleanField({ initial: false }),
-          }),
-          { initial: [] },
-        ),
-        // Alvo do modificador — depende do tipo (atributo, recurso, tipo de
-        // dano ou id de condição). Sempre escolhido por select.
-        fxTarget: new fields.StringField({ blank: true, initial: "all" }),
-        // Número OU fórmula com @variáveis do CONJURADOR, resolvida na hora
-        // de aplicar — ex.: "floor(@nivel/2)".
-        fxValue: new fields.StringField({ blank: true, initial: "0" }),
-        // A CADA QUANTOS, nos efeitos de adjacência (ver `per` em
-        // effectField): o valor conta uma vez a cada tantas criaturas.
-        fxPer: new fields.StringField({ blank: true, initial: "1" }),
-        // LUZ (ver os campos light* em effectField).
-        fxLightDim: new fields.StringField({ blank: true, initial: "" }),
-        fxLightColor: new fields.StringField({ blank: true, initial: "" }),
-        fxLightAlpha: new fields.StringField({ blank: true, initial: "0.5" }),
-        fxLightSpeed: new fields.StringField({ blank: true, initial: "5" }),
-        fxLightIntensity: new fields.StringField({ blank: true, initial: "5" }),
-        fxTargetAction: new fields.StringField({ blank: true, initial: "" }),
-        fxLightDark: new fields.BooleanField({ initial: false }),
-        fxLightPriority: new fields.StringField({ blank: true, initial: "0" }),
-        // Marcada, a luz NÃO vai para o alvo: fica acesa no lugar onde a área
-        // caiu, pelo tempo que a área durar (ver helpers/vision.mjs).
-        fxLightArea: new fields.BooleanField({ initial: false }),
-        // Para reroll: se true, rerrola TODOS os dados no valor alvo.
-        fxAll: new fields.BooleanField({ initial: false }),
-        // Duração: rodadas, até o fim da cena, um tempo do relógio do
-        // mundo (hora, dia, semana, mês, ano) ou permanente.
-        // Ver helpers/effects.mjs — DURATION_MODES.
-        durationMode: new fields.StringField({ initial: "scene", choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"] }),
-        // A QUANTIDADE da duração: "3" com o modo "dia" são três dias.
-        // Cena e permanente ignoram este número.
-        durationRounds: new fields.StringField({ blank: true, initial: "1" }),
-          // CONDICIONAL: o efeito só vale quando a circunstância acontece.
-        // Desligado (o normal), o efeito vale sempre que o item estiver ativo.
-        conditional: new fields.SchemaField({
-          enabled: new fields.BooleanField({ initial: false }),
-          // O QUE se observa:
-          //   resource  — PV, PM, PH ou sobrevida (valor ou % do máximo)
-          //   attribute — um atributo primário ou secundário
-          //   condition — o personagem está com a condição marcada
-          //   itemActive— um item da ficha está ligado
-          //   itemUsed  — uma ação daquele item foi usada nesta cena
-          //   lastRoll  — o resultado da ÚLTIMA rolagem (em `target`, que
-          //               rolagem observar; em branco, qualquer uma)
-          kind: new fields.StringField({
-            initial: "resource",
-            choices: ["resource", "attribute", "condition", "itemActive", "itemUsed", "lastRoll"],
-          }),
-          // Qual recurso/atributo/condição, ou o NOME do item (itemActive,
-          // itemUsed). No nome, casa por trecho, sem acento nem maiúscula.
-          target: new fields.StringField({ blank: true, initial: "mp" }),
-          // Como comparar (só para resource/attribute).
-          op: new fields.StringField({
-            initial: "lte",
-            choices: ["lte", "lt", "eq", "gte", "gt", "ne"],
-          }),
-          // Com o que comparar — número ou fórmula com @variáveis.
-          value: new fields.StringField({ blank: true, initial: "0" }),
-          // Comparar com a PORCENTAGEM do máximo em vez do valor cru
-          // ("PV abaixo de 50%").
-          percent: new fields.BooleanField({ initial: false }),
-          // De quem é a circunstância: de quem CARREGA o efeito, ou de quem o
-          // aplicou. Um amuleto que acende com o PV do dono usa "self".
-          who: new fields.StringField({ initial: "self", choices: ["self", "caster"] }),
-        }),
-        // CLASSIFICAÇÃO do efeito que vai para o alvo — é com ela que uma
-        // dissipação sabe se pode anulá-lo.
-        fxPolarity: new fields.StringField({ initial: "none", choices: ["none", "positive", "negative"] }),
-        fxNature: new fields.StringField({ initial: "none", choices: ["none", "magical", "natural"] }),
-        // SUSTENTAÇÃO: quem conjurou paga esta ação a cada turno para o
-        // efeito continuar de pé no alvo. "none" = não precisa sustentar.
-        fxSustain: new fields.StringField({
-          initial: "none",
-          choices: ["none", "standard", "movement", "simple", "reaction", "free"],
-        }),
-        // Resistência por rodada
-        resist: new fields.BooleanField({ initial: false }),
-        resistAttr: new fields.StringField({ blank: true, initial: "vigor" }),
-        resistVsCast: new fields.BooleanField({ initial: true }),
-        resistDc: new fields.StringField({ blank: true, initial: "0" }),
-        // Quando true, a CD do teste de resistência é REFEITA a cada rodada:
-        // o atacante rola o atributo do ataque de novo (rolagem resistida
-        // fresca, ignorando alcance) para gerar a nova CD.
-        resistReroll: new fields.BooleanField({ initial: false }),
-        // Dano contínuo por rodada (0 = nenhum) — ex.: Corrosão
-        tickAmount: new fields.StringField({ blank: true, initial: "0" }),
-        tickType: new fields.StringField({ blank: true, initial: "" }),
-        tickResource: new fields.StringField({ initial: "hp", choices: ["hp", "mp", "heroic"] }),
-        // REGENERAÇÃO por rodada (0 = nenhuma): recupera o recurso no início
-        // dos turnos do portador enquanto o efeito durar (contraparte do
-        // dano contínuo acima).
-        tickHealAmount: new fields.StringField({ blank: true, initial: "0" }),
-        tickHealResource: new fields.StringField({ initial: "hp", choices: ["hp", "mp", "heroic"] }),
-        // Efeito visual PERSISTENTE preso ao alvo enquanto o efeito durar
-        // (caminho do Sequencer; some sozinho quando o efeito acaba).
-        fxFile: new fields.StringField({ blank: true, initial: "" }),
-        fxScale: new fields.StringField({ blank: true, initial: "1" }),
-        // Animação puxada do item para ESTE efeito (cada efeito da ação pode
-        // ter a sua). O portador do efeito é conjurador e alvo ao mesmo tempo.
-        fxAaConfig: new fields.ObjectField({ required: false, nullable: true, initial: null }),
-        fxAaName: new fields.StringField({ blank: true, initial: "" }),
-        // Mantém a animação no alvo enquanto o efeito durar (ver fields.mjs).
-        fxAaPersist: new fields.BooleanField({ initial: true }),
-        // ENCANTAR: ao aplicar, pergunta qual ITEM do alvo encantar e grava o
-        // efeito nele, valendo nas ações daquele item.
-        fxEnchant: new fields.BooleanField({ initial: false }),
-        // SOBREVIDA VINCULADA (barreira): concede N de sobrevida ao aplicar.
-        // O efeito e a sobrevida vivem e morrem juntos: sobrevida zerou →
-        // o efeito termina; efeito terminou → a sobrevida some.
-        grantTempHp: new fields.StringField({ blank: true, initial: "0" }),
-      }),
-      { initial: [] },
-    ),
+    appliesEffects: appliesEffectsField(),
     // Largura da LINHA em metros (número ou fórmula)
     lineWidth: new fields.StringField({ blank: true, initial: "1.5" }),
     // Abertura do CONE em graus (padrão 45°)

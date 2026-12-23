@@ -314,6 +314,39 @@ cartão de rolagem mostra de onde veio a soma — *+2 (cerco ao alvo: 3)*. Dois
 tokens da mesma ficha não se contam, e quem não tem nenhum destes efeitos
 não paga o custo da contagem.
 
+### Encantamento que faz as ações do item aplicarem efeitos
+Um encantamento comum mexe na **rolagem e no dano** das ações do item
+encantado. Este faz outra coisa: as ações do item passam a **aplicar um
+efeito em quem elas acertarem** — "esta espada agora envenena quem ela
+atingir".
+
+Como se monta, na ação que encanta:
+1. No efeito que vai para o item, marque **"Encantar um item do alvo"**,
+   como sempre.
+2. No efeito que o item deve passar a aplicar, marque **"Aplicar pelas ações
+   do item encantado"**. Ele é um efeito aplicável comum, com todos os
+   campos de sempre — tipo, alvo, duração, condição, resistência: a entrada
+   é literalmente a mesma da ação, não uma cópia reduzida. Muda só **quem o
+   aplica e quando**: ele não toca em quem a magia acertou, vai junto com o
+   encantamento e passa a ser aplicado pelas ações do item.
+3. Ao conjurar, depois de escolher o item, o sistema pergunta **em quais
+   ações** dele o efeito vale. Sem marcar nenhuma, vale em todas. Item com
+   uma ação só não pergunta.
+
+A **duração** é a do encantamento: rodadas, cena, uma hora, um dia, uma
+semana, um mês, um ano ou para sempre — o mesmo campo de duração do efeito
+que encanta. Quando ele expira, as ações do item voltam ao que eram. Cada
+efeito que as ações aplicam tem a **sua própria** duração no alvo, como
+qualquer efeito aplicado.
+
+Os efeitos do encantamento entram **depois** dos da própria ação na lista,
+de propósito: a caixa de "quais efeitos aplicar" guarda índices, e inserir
+no começo faria você escolher um e o alvo receber outro.
+
+**Limpar todos:** o botão *limpar todos*, ao lado de "Encantamentos
+recebidos" na ficha do item, tira todos de uma vez. Pergunta antes, porque
+não dá para desfazer.
+
 ### Remover efeitos do alvo (dissipar, purificar, encerrar condição)
 A ação pode tirar efeitos que já estão no alvo, antes de pôr os seus. Cada
 regra diz **o que procurar** (todos, por nome, por condição, ou só os que

@@ -176,11 +176,16 @@
 
   {{!-- Encantamentos gravados NESTE item: valem nas ações dele --}}
   {{#if enchantments.length}}
-  <div class="lig-section-title">Encantamentos recebidos</div>
+  <div class="lig-section-title">
+    Encantamentos recebidos
+    <button type="button" class="lig-mini-btn danger" data-action="clearEnchantments"
+            title="Tira TODOS os encantamentos deste item de uma vez.">limpar todos</button>
+  </div>
   {{#each enchantments as |ench|}}
   <div class="lig-macro-bound">
     <span class="lig-macro-name">✨ {{ench.label}}{{#if ench.source}} — de {{ench.source}}{{/if}}{{#if ench.duracaoTexto}} ({{ench.duracaoTexto}}){{/if}}</span>
     <span class="lig-hint">{{ench.resumo}}</span>
+    {{#if ench.aplicaTexto}}<span class="lig-hint lig-ench-aplica">{{ench.aplicaTexto}}</span>{{/if}}
     <button type="button" class="lig-mini-btn danger" data-action="removeEnchantment" data-id="{{ench.id}}" title="Remover este encantamento">✕</button>
   </div>
   {{/each}}

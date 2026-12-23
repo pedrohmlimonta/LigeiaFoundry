@@ -977,6 +977,16 @@
           <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchant" {{checked fx.fxEnchant}}/>
           Encantar um item do alvo
         </label>
+        <label class="lig-inline-check" title="Este efeito não é aplicado a quem esta ação acertar. Ele viaja dentro do encantamento que esta mesma ação cria e passa a ser aplicado pelas AÇÕES do item encantado, a quem elas acertarem — 'esta espada agora envenena quem ela atingir'. Ao encantar, você escolhe em quais ações do item.">
+          <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxViaEnchant" {{checked fx.fxViaEnchant}}/>
+          Aplicar pelas ações do item encantado
+        </label>
+        {{#if fx.fxViaEnchant}}
+        <p class="lig-hint">Este efeito não toca o alvo desta ação: ele vai junto
+          com o encantamento que ela criar (marque <strong>Encantar um item do
+          alvo</strong> em algum efeito desta ação) e passa a ser aplicado pelas
+          ações do item encantado.</p>
+        {{/if}}
         <div class="lig-item-row">
           <label title="Concede sobrevida ao aplicar. Vidas ligadas: se a sobrevida zerar, o efeito termina; se o efeito terminar, a sobrevida some.">Sobrevida vinculada
             <input type="text" value="{{fx.grantTempHp}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.actions.{{i}}.appliesEffects.{{fi}}.grantTempHp"/>
