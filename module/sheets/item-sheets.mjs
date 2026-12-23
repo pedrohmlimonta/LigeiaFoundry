@@ -1010,7 +1010,20 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   }
 
   /* ---- helpers para mutar arrays do system ---- */
+  /**
+   * Um caminho de update NUNCA pode ter índice de array no meio: o Foundry
+   * reconstrói aquele elemento só com o que vier, e o resto do objeto volta
+   * ao valor inicial. Quem precisa mexer fundo grava o array inteiro.
+   */
+  static #caminhoTemIndice(path) {
+    return /\.\d+(\.|$)/.test(String(path || ""));
+  }
+
   async _appendToArray(path, entry) {
+    if (LigeiaItemSheetBase.#caminhoTemIndice(path)) {
+      console.error(`Ligeia | caminho com índice de array em _appendToArray: ${path}`);
+      return;
+    }
     try {
       const sysPath = path.replace(/^system\./, "");
       const current = foundry.utils.getProperty(this.document.system, sysPath);
@@ -1026,6 +1039,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
   }
   async _removeFromArray(path, index) {
+    if (LigeiaItemSheetBase.#caminhoTemIndice(path)) {
+      console.error(`Ligeia | caminho com índice de array em _removeFromArray: ${path}`);
+      return;
+    }
     try {
       const sysPath = path.replace(/^system\./, "");
       const current = foundry.utils.getProperty(this.document.system, sysPath);
@@ -1056,35 +1073,65 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   /** O caminho do array de escalonamento a partir do contexto da linha. */
   static #caminhoEsc(ctx) {
     const m = /^a(\d+)f(\d+)$/.exec(String(ctx || ""));
-    if (!m) return null;
-    return `system.actions.${m[1]}.appliesEffects.${m[2]}.escalation`;
+    return m ? { acao: Number(m[1]), fx: Number(m[2]) } : null;
+  }
+
+  /**
+   * Mexe na lista de escalonamento de UM efeito aplicável e grava.
+   *
+   * Grava `system.actions` INTEIRO, de propósito. Um update com índice de
+   * array no caminho ("system.actions.0.appliesEffects.1.escalation") faz o
+   * Foundry reconstruir aquele elemento só com o que veio no update: todo o
+   * resto do efeito volta ao valor inicial — foi assim que acrescentar um
+   * efeito escalonado desmarcava a "Resistência por rodada".
+   *
+   * @param {string} ctx "a{ação}f{efeito}"
+   * @param {(lista:Array) => void} mexer
+   */
+  async _atualizarEscalonamento(ctx, mexer) {
+    const onde = LigeiaItemSheetBase.#caminhoEsc(ctx);
+    if (!onde) return;
+    const acoes = foundry.utils.deepClone(this.document.system?.actions || []);
+    const fx = acoes[onde.acao]?.appliesEffects?.[onde.fx];
+    if (!fx) return;
+    if (!Array.isArray(fx.escalation)) fx.escalation = [];
+    mexer(fx.escalation);
+    try {
+      this.#arrayOpInProgress = true;
+      await this.document.update({ "system.actions": acoes });
+    } catch (err) {
+      console.error("Ligeia | ERRO ao gravar o escalonamento:", err);
+      ui.notifications?.error("Ligeia: falha ao gravar o escalonamento. Veja o console.");
+    } finally {
+      this.#arrayOpInProgress = false;
+    }
   }
 
   static async _onAddEscEffect(event, target) {
     const ctx = target.dataset.ctx;
-    const caminho = LigeiaItemSheetBase.#caminhoEsc(ctx);
-    if (!caminho) return;
-    const sysPath = caminho.replace(/^system\./, "");
-    const lista = foundry.utils.getProperty(this.document.system, sysPath) || [];
-    // O novo já nasce ABERTO: foi para preenchê-lo que o botão foi clicado.
-    this._escalonamentosAbertos(ctx).add(lista.length);
-    await this._appendToArray(caminho, {
-      type: "bonus", target: "all", value: "0", enabled: true, label: "", failure: "1",
+    if (!ctx) return;
+    await this._atualizarEscalonamento(ctx, (lista) => {
+      // O novo já nasce ABERTO: foi para preenchê-lo que o botão foi clicado.
+      this._escalonamentosAbertos(ctx).add(lista.length);
+      lista.push({
+        type: "bonus", target: "all", value: "0", enabled: true, label: "", failure: "1",
+      });
     });
   }
 
   static async _onRemoveEscEffect(event, target) {
     const ctx = target.dataset.ctx;
-    const caminho = LigeiaItemSheetBase.#caminhoEsc(ctx);
     const i = Number(target.dataset.index);
-    if (!caminho || !Number.isInteger(i)) return;
-    // As linhas abaixo da removida sobem um índice; o que está aberto
-    // precisa subir junto, senão a dobra abre na linha errada.
-    const abertos = this._escalonamentosAbertos(ctx);
-    const novos = new Set();
-    for (const a of abertos) { if (a < i) novos.add(a); else if (a > i) novos.add(a - 1); }
-    this.#escAbertos.set(ctx, novos);
-    await this._removeFromArray(caminho, i);
+    if (!ctx || !Number.isInteger(i)) return;
+    await this._atualizarEscalonamento(ctx, (lista) => {
+      // As linhas abaixo da removida sobem um índice; o que está aberto
+      // precisa subir junto, senão a dobra abre na linha errada.
+      const abertos = this._escalonamentosAbertos(ctx);
+      const novos = new Set();
+      for (const a of abertos) { if (a < i) novos.add(a); else if (a > i) novos.add(a - 1); }
+      this.#escAbertos.set(ctx, novos);
+      lista.splice(i, 1);
+    });
   }
 
   static async _onOpenEscEffect(event, target) {
