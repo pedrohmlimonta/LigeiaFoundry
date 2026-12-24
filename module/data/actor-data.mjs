@@ -5,7 +5,7 @@ import { expandConditions } from "../helpers/conditions.mjs";
 import { actorRollData } from "../helpers/dice.mjs";
 import { DEATH_HP } from "../helpers/wounds.mjs";
 import { aggregateEffectModifiers, resolveEffectValue } from "../helpers/effects.mjs";
-import { effectField, escalationField } from "./fields.mjs";
+import { effectField, escalationField, extraDamageField } from "./fields.mjs";
 import { migrateEffectTargets } from "./fields.mjs";
 
 const fields = foundry.data.fields;
@@ -151,6 +151,8 @@ function appliedEffectsField() {
       // quando cada uso é gasto — os mesmos da ação (ver fields.mjs).
       enchantUses: new fields.StringField({ blank: true, initial: "" }),
       enchantSpendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
+      // Dano extra que o encantamento faz as ações do item causarem.
+      enchantDamage: extraDamageField(),
       // Efeito visual PERSISTENTE preso ao token enquanto o efeito durar
       // (caminho do Sequencer; some sozinho quando o efeito sai).
       fxFile: new fields.StringField({ blank: true, initial: "" }),

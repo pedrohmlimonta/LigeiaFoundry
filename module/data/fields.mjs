@@ -5,6 +5,26 @@
 const fields = foundry.data.fields;
 
 /**
+ * PARCELAS DE DANO EXTRA: cada uma com fórmula, tipo, recurso e
+ * escalonamento próprios (podem repetir o tipo ou variar). A mesma forma
+ * no dano extra da ação e no dano que um ENCANTAMENTO faz as ações do item
+ * causarem — o motor rola e aplica as duas do mesmo jeito.
+ */
+export function extraDamageField() {
+  return new fields.ArrayField(
+    new fields.SchemaField({
+      formula: new fields.StringField({ blank: true, initial: "" }),
+      type: new fields.StringField({ blank: true, initial: "" }),
+      resource: new fields.StringField({ initial: "hp", choices: ["hp", "mp", "heroic"] }),
+      // Se esta parcela também recebe o dano escalonado (bônus por
+      // superar a defesa). Independente do escalonamento do dano principal.
+      scaling: new fields.BooleanField({ initial: false }),
+    }),
+    { initial: [] },
+  );
+}
+
+/**
  * Um efeito mecânico que um item pode conceder quando ativo.
  * Tipos: dice (+dados melhoria), bonus (+rolagem), stat (modifica valor),
  *        set (define valor fixo), damage, rd (redução de dano), tempHp
@@ -204,6 +224,9 @@ export function activatableFields() {
         usesMax: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
         // "use" = a cada uso da ação; "hit" = só quando ela acerta alguém.
         spendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
+        // DANO EXTRA que as ações do item passam a causar (nas escolhidas,
+        // e só nas que já causam dano). Ver danoExtraDoEncantamento.
+        extraDamage: extraDamageField(),
         // EFEITOS QUE AS AÇÕES DO ITEM PASSAM A APLICAR NO ALVO.
         //
         // Diferente de `effects` acima: aqueles mexem na ROLAGEM e no DANO
@@ -247,6 +270,7 @@ export function activatableFields() {
     enchantDurRounds: new fields.StringField({ blank: true, initial: "1" }),
     enchantUses: new fields.StringField({ blank: true, initial: "" }),
     enchantSpendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
+    enchantDamage: extraDamageField(),
     // Efeito visual PERSISTENTE enquanto o item estiver ligado (Sequencer)
     fxFile: new fields.StringField({ blank: true, initial: "" }),
     fxScale: new fields.StringField({ blank: true, initial: "1" }),
@@ -479,6 +503,10 @@ export function appliesEffectsField() {
       fxEnchantUses: new fields.StringField({ blank: true, initial: "" }),
       // Quando o uso é gasto: a cada uso da ação, ou só quando ela acerta.
       fxEnchantSpendOn: new fields.StringField({ initial: "use", choices: ["use", "hit"] }),
+      // DANO que o encantamento faz as ações do item causarem, além do
+      // delas: "+1d6 de fogo" numa espada de corte. Parcelas com tipo
+      // próprio (imunidade, RD e vulnerabilidade contam por parcela).
+      fxEnchantDamage: extraDamageField(),
       // VAI PELO ENCANTAMENTO: em vez de ser aplicado ao alvo desta ação,
       // este efeito é entregue ao ENCANTAMENTO que esta mesma ação cria, e
       // passa a ser aplicado pelas AÇÕES do item encantado, a quem elas
@@ -613,17 +641,7 @@ export function actionEntryField() {
     // Dano EXTRA: parcelas adicionais de dano, cada uma com sua fórmula e tipo
     // (podem repetir o tipo ou variar). Aplicadas junto do dano principal ao
     // acertar. Não recebem o escalonamento (esse é só do dano principal).
-    extraDamage: new fields.ArrayField(
-      new fields.SchemaField({
-        formula: new fields.StringField({ blank: true, initial: "" }),
-        type: new fields.StringField({ blank: true, initial: "" }),
-        resource: new fields.StringField({ initial: "hp", choices: ["hp", "mp", "heroic"] }),
-        // Se esta parcela extra também recebe o dano escalonado (bônus por
-        // superar a defesa). Independente do escalonamento do dano principal.
-        scaling: new fields.BooleanField({ initial: false }),
-      }),
-      { initial: [] },
-    ),
+    extraDamage: extraDamageField(),
     // Efeito de MOVIMENTO: teleporta, empurra, puxa, desloca lateralmente,
     // reposiciona (telecinese) ou joga para FORA DA ÁREA o alvo ou o próprio
     // conjurador. Aciona sob as mesmas regras da ação (CD fixa / resistida /

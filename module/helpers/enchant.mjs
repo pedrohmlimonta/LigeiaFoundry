@@ -181,6 +181,8 @@ export async function applyEnchantment(item, ench) {
     uses: sobra,
     usesMax: usos,
     spendOn: ench.spendOn === "hit" ? "hit" : "use",
+    // Só parcelas com fórmula: uma linha vazia no editor não vira dano.
+    extraDamage: foundry.utils.deepClone((ench.extraDamage || []).filter((x) => String(x?.formula || "").trim())),
   });
   // Encantar o item de OUTRO personagem é comum (um mago abençoa a espada do
   // guerreiro, um inimigo amaldiçoa a arma de quem ataca). Quem conjura
@@ -228,8 +230,9 @@ export async function pedirAcoesDoItem(item, titulo = "Em quais ações?") {
 
   const r = await foundry.applications.api.DialogV2.wait({
     window: { title: titulo },
-    content: `<p class="lig-hint">Marque as ações de <strong>${escapar(item?.name)}</strong> que vão
-      aplicar os efeitos do encantamento. Sem marcar nenhuma, vale para todas.</p>${linhas}`,
+    content: `<p class="lig-hint">Marque as ações de <strong>${escapar(item?.name)}</strong> em que o
+      encantamento age — os efeitos que elas aplicam e o dano extra (este, só nas que já causam
+      dano). Sem marcar nenhuma, vale para todas.</p>${linhas}`,
     buttons: [
       {
         action: "ok", label: "Encantar", default: true,
@@ -496,12 +499,13 @@ export async function expirarEncantamentosPorTempo(actor, agora = null) {
  * Os efeitos que as ações aplicam (`appliesEffects`) valem nas ações
  * escolhidas ao encantar — nenhuma escolhida, todas.
  */
-function ageNaAcao(ench, chave) {
+function ageNaAcao(ench, chave, action = null) {
   if ((ench?.effects || []).length) return true;
-  if ((ench?.appliesEffects || []).length) {
-    const quais = (ench.actions || []).filter(Boolean);
-    return !quais.length || quais.includes(chave);
-  }
+  const quais = (ench?.actions || []).filter(Boolean);
+  const naEscolhida = !quais.length || quais.includes(chave);
+  if ((ench?.appliesEffects || []).length && naEscolhida) return true;
+  // O dano extra só age em ação que já causa dano (ver danoExtraDoEncantamento).
+  if ((ench?.extraDamage || []).length && naEscolhida && acaoCausaDano(action)) return true;
   return false;
 }
 
@@ -529,7 +533,7 @@ export async function gastarUsosDosEncantamentos(item, action, { acertou = false
   const esgotados = [];
   for (const ench of lista) {
     const max = Number(ench?.usesMax) || 0;
-    const gasta = ench && !ench.disabled && max > 0 && ageNaAcao(ench, chave)
+    const gasta = ench && !ench.disabled && max > 0 && ageNaAcao(ench, chave, action)
       && (ench.spendOn !== "hit" || acertou);
     if (!gasta) { novos.push(ench); continue; }
     const resta = Math.max(0, (Number(ench.uses) || 0) - 1);
@@ -544,10 +548,11 @@ export async function gastarUsosDosEncantamentos(item, action, { acertou = false
     return "";
   }
   if (esgotados.length) await retirarEfeitosQueSeguravam(item, esgotados);
+  const esc = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
   const linhas = [];
-  if (restam.length) linhas.push(`<div class="lig-atk-fx">✨ Usos: ${restam.join(" · ")}</div>`);
+  if (restam.length) linhas.push(`<div class="lig-atk-fx">✨ Usos: ${esc(restam.join(" · "))}</div>`);
   for (const e of esgotados) {
-    linhas.push(`<div class="lig-atk-fx">✨ <strong>${e.label}</strong> se esgotou — ${item.name} não está mais encantado por ele</div>`);
+    linhas.push(`<div class="lig-atk-fx">✨ <strong>${esc(e.label)}</strong> se esgotou — ${esc(item.name)} não está mais encantado por ele</div>`);
   }
   return linhas.join("");
 }
@@ -681,9 +686,76 @@ export async function encantarItemComEfeitoAplicado(actor, idx, alvo) {
     uses: resolveEffectValue(ae.enchantUses, actor),
     usesLeft: usosQueSobravam,
     spendOn: ae.enchantSpendOn,
+    extraDamage: ae.enchantDamage,
   });
   if (!ok) return false;
   efeitos[idx].enchantItemId = alvo.id;
   await actor.update({ "system.appliedEffects": efeitos });
   return true;
+}
+
+/* ======================================================================== */
+/*  DANO DE OUTROS TIPOS                                                    */
+/* ======================================================================== */
+
+/** A ação causa dano por conta própria (principal ou parcela extra)? */
+export function acaoCausaDano(action) {
+  if (String(action?.damage || "").trim()) return true;
+  return (action?.extraDamage || []).some((x) => String(x?.formula || "").trim());
+}
+
+/**
+ * As PARCELAS DE DANO que os encantamentos do item somam a esta ação:
+ * "+1d6 de fogo" numa espada de corte. Valem nas ações escolhidas ao
+ * encantar (nenhuma escolhida, todas) e só nas que JÁ causam dano — senão
+ * encantar um cajado com fogo faria o "Curar" dele queimar o aliado.
+ *
+ * Cada parcela sai com `enchantLabel`, para o cartão dizer de onde veio. O
+ * motor rola e aplica como o dano extra da própria ação: imunidade, RD e
+ * vulnerabilidade contam pelo tipo de cada parcela.
+ *
+ * @param {object} action
+ * @param {Item} [item]
+ * @returns {Array<{formula:string,type:string,resource:string,scaling:boolean,enchantLabel:string}>}
+ */
+export function danoExtraDoEncantamento(action, item = null) {
+  if (!item || !acaoCausaDano(action)) return [];
+  const chave = normalizeKey(action?.label || "");
+  const out = [];
+  for (const ench of activeEnchantmentsOf(item)) {
+    const lista = (ench?.extraDamage || []).filter((x) => String(x?.formula || "").trim());
+    if (!lista.length) continue;
+    const quais = (ench.actions || []).filter(Boolean);
+    if (quais.length && !quais.includes(chave)) continue;
+    for (const x of lista) {
+      out.push({
+        formula: String(x.formula).trim(),
+        type: x.type || "",
+        resource: x.resource || "hp",
+        scaling: !!x.scaling,
+        enchantLabel: ench.label || "Encantamento",
+      });
+    }
+  }
+  return out;
+}
+
+/** "+1d6 Fogo, +2 Frio" — o dano extra de um encantamento, para a linha do item. */
+export function danoDoEncantamentoTexto(ench) {
+  const cfg = CONFIG.LIGEIA || {};
+  const rotulo = (t) => {
+    if (!t) return "";
+    if (t === (cfg.finalDamageType || "final")) return cfg.finalDamageLabel || "Final";
+    return cfg.damageTypes?.[t] || t;
+  };
+  const recurso = { mp: "de PM", heroic: "de PH" };
+  return (ench?.extraDamage || [])
+    .filter((x) => String(x?.formula || "").trim())
+    .map((x) => {
+      const quanto = String(x.formula).trim();
+      const sinal = /^[+-]/.test(quanto) ? "" : "+";
+      const tipo = (x.resource || "hp") === "hp" ? rotulo(x.type) : recurso[x.resource];
+      return `${sinal}${quanto}${tipo ? ` ${tipo}` : ""}`;
+    })
+    .join(", ");
 }

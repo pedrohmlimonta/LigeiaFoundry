@@ -44,7 +44,7 @@ import { areaFilterOverrideFor, actorRollData, resolveEffectValue, actionIsAvail
          ADJACENCY_SHORT, ADJACENCY_TYPES, ITEM_ACTION_SEP } from "./effects.mjs";
 import { DEATH_HP, WOUND_LEVELS, woundLevelFor, setWoundLevel } from "./wounds.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
-import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment, efeitosAplicadosPelaAcao, pedirAcoesDoItem, gastarUsosDosEncantamentos } from "./enchant.mjs";
+import { enchantmentMods, applyEnchantment, pedirItemParaEncantar, removeEnchantment, efeitosAplicadosPelaAcao, pedirAcoesDoItem, gastarUsosDosEncantamentos, danoExtraDoEncantamento } from "./enchant.mjs";
 import { privateResource } from "./chat-privacy.mjs";
 // Re-export: outros módulos importam estas funções daqui.
 export { actorRollData, resolveEffectValue };
@@ -1083,7 +1083,7 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
       ? Math.max(0, Number(caster?.system?.details?.level) || 0)
       : 0;
 
-    const applyParcel = async (total, type, resource, scaling, isMain) => {
+    const applyParcel = async (total, type, resource, scaling, isMain, origem = "") => {
       const isHp = resource === "hp";
       // IMUNIDADE ao tipo de dano: a parcela inteira não acontece.
       if (isHp && type && immuneToDamage(tActor, type)) {
@@ -1157,7 +1157,10 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
       } else if (applied.noPermission) {
         applyNote = `<div class="lig-dmg-applied muted">${relayFailNote(applied)}</div>`;
       }
-      const tag = isMain ? "" : ' <span class="lig-extra-tag">extra</span>';
+      // Parcela de encantamento diz qual; a da própria ação, só "extra".
+      const tag = isMain ? "" : (origem
+        ? ` <span class="lig-extra-tag">✨ ${foundry.utils.escapeHTML?.(String(origem)) ?? origem}</span>`
+        : ' <span class="lig-extra-tag">extra</span>');
       return `<div class="lig-atk-dmg">${resWord}: <strong>${dealt}</strong>${typeNote}${tag}${scaleNote}${critNote}${sizeNote}${enchNote}${rdNote}${vulnNote}${isMain ? multNote : ""}</div>${applyNote}`;
     };
 
@@ -1180,7 +1183,7 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
     // Parcelas de dano extra (cada uma com seu próprio toggle de escalonamento).
     for (const ex of extraDamageRolls) {
       const sc = ex.scaling ? scalingAmount : 0;
-      lines.push(await applyParcel(ex.roll.total, ex.type || "", ex.resource || "hp", sc, false));
+      lines.push(await applyParcel(ex.roll.total, ex.type || "", ex.resource || "hp", sc, false, ex.origem || ""));
     }
 
     dmgText = lines.join("");
@@ -1403,9 +1406,11 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
         // Cada item escolhido recebe o seu encantamento — e, quando há
         // efeitos para as ações, a pergunta de EM QUAIS ações é feita por
         // item: as ações de uma adaga não são as de um cajado.
+        // O dano extra que o encantamento leva (só as parcelas com fórmula).
+        const danoDoEncanto = (ae.fxEnchantDamage || []).filter((x) => String(x?.formula || "").trim());
         for (const alvoItem of escolhidos) {
           let quaisAcoes = [];
-          if (viaEncantoDaAcao.length) {
+          if (viaEncantoDaAcao.length || danoDoEncanto.length) {
             quaisAcoes = await pedirAcoesDoItem(
               alvoItem, `${origem} — em quais ações de ${alvoItem.name}?`,
             );
@@ -1421,6 +1426,9 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
             label: ae.label || "Encantamento",
             effects: modificadores,
             appliesEffects: viaEncantoDaAcao,
+            // DANO DE OUTRO TIPO: as ações do item passam a causar também
+            // estas parcelas (ex.: +1d6 de fogo), cada uma com o seu tipo.
+            extraDamage: danoDoEncanto,
             actions: quaisAcoes,
             rounds: String(qtdEnc),
             durMode: durPropria || ae.durationMode,
@@ -1560,7 +1568,8 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
         // VAI PARA O ITEM? Só quando há o que gravar nele: modificadores de
         // rolagem, ou efeitos que viajam. Um "encantar" sem nada disso cai
         // na aplicação normal — e aí a condição dele TEM de marcar o alvo.
-        const vaiParaOItem = !!ae.fxEnchant && (effects.length > 0 || viaEncantoDaAcao.length > 0);
+        const vaiParaOItem = !!ae.fxEnchant && (effects.length > 0 || viaEncantoDaAcao.length > 0
+          || (ae.fxEnchantDamage || []).some((x) => String(x?.formula || "").trim()));
 
         // Ativa a condição no alvo (marcador), se for o caso — menos quando
         // o efeito vai para o item: aí ele não chega no alvo.
@@ -2886,6 +2895,18 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
       extraDamageRolls.push({ roll: r, type: ex.type || "", resource: ex.resource || "hp", scaling: !!ex.scaling });
     } catch (e) { /* fórmula inválida — ignora esta parcela */ }
   }
+  // DANO DO ENCANTAMENTO: as parcelas que um encantamento do item faz esta
+  // ação causar (ex.: +1d6 de fogo numa espada de corte). Rolam uma vez e
+  // valem em cada alvo atingido, como as da própria ação — imunidade, RD e
+  // vulnerabilidade contam pelo tipo de cada uma.
+  for (const ex of danoExtraDoEncantamento(action, item)) {
+    try {
+      const r = new Roll(ex.formula, actorRollData(actor));
+      await r.evaluate();
+      atkRolls.push(r);
+      extraDamageRolls.push({ roll: r, type: ex.type, resource: ex.resource, scaling: ex.scaling, origem: ex.enchantLabel });
+    } catch (e) { /* fórmula inválida — ignora esta parcela */ }
+  }
 
   // Rola a CURA (uma vez; aplicada a cada afetado quando a ação acerta)
   let healRoll = null;
@@ -3432,7 +3453,8 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     };
     if (damageRoll) lines.push(dmgLine(damageRoll.total, action.damageType || "", action.damageResource || "hp"));
     for (const ex of (extraDamageRolls || [])) {
-      lines.push(dmgLine(ex.roll.total, ex.type || "", ex.resource || "hp") + ' <span class="lig-extra-tag">extra</span>');
+      lines.push(dmgLine(ex.roll.total, ex.type || "", ex.resource || "hp")
+        + (ex.origem ? ` <span class="lig-extra-tag">✨ ${foundry.utils.escapeHTML?.(String(ex.origem)) ?? ex.origem}</span>` : ' <span class="lig-extra-tag">extra</span>'));
     }
     if (healRoll) {
       const hRes = action.healResource || "hp";

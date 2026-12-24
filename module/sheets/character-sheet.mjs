@@ -69,6 +69,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       pullEffectAnim: LigeiaCharacterSheet.#onPullEffectAnim,
       enchantItem: LigeiaCharacterSheet.#onEnchantItem,
       unenchantItem: LigeiaCharacterSheet.#onUnenchantItem,
+      addEnchantDamageFx: LigeiaCharacterSheet.#onAddEnchantDamageFx,
+      removeEnchantDamageFx: LigeiaCharacterSheet.#onRemoveEnchantDamageFx,
       clearEffectAnim: LigeiaCharacterSheet.#onClearEffectAnim,
     },
     form: {
@@ -156,6 +158,11 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           for (const ae of sys.appliedEffects) {
             if (ae && ae.effects && !Array.isArray(ae.effects) && typeof ae.effects === "object") {
               ae.effects = Object.keys(ae.effects).sort((a, b) => Number(a) - Number(b)).map((k) => ae.effects[k]);
+            }
+            // As parcelas de dano do encantamento chegam do mesmo jeito
+            // ({0: …, 1: …}); viram lista antes da mesclagem.
+            if (ae && ae.enchantDamage && !Array.isArray(ae.enchantDamage) && typeof ae.enchantDamage === "object") {
+              ae.enchantDamage = Object.keys(ae.enchantDamage).sort((a, b) => Number(a) - Number(b)).map((k) => ae.enchantDamage[k]);
             }
           }
           // Alvos com argumento: o seletor manda o prefixo, o campo o texto.
@@ -1477,6 +1484,26 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /** Desfaz o encantamento deste efeito. */
+  /** Dano extra que o encantamento do ✨ faz as ações do item causarem. */
+  static async #onAddEnchantDamageFx(event, target) {
+    const actor = this.document;
+    const idx = Number(target.dataset.index);
+    const efeitos = foundry.utils.deepClone(actor.system?.appliedEffects || []);
+    if (!efeitos[idx]) return;
+    efeitos[idx].enchantDamage = efeitos[idx].enchantDamage || [];
+    efeitos[idx].enchantDamage.push({ formula: "", type: "", resource: "hp", scaling: false });
+    await actor.update({ "system.appliedEffects": efeitos });
+  }
+  static async #onRemoveEnchantDamageFx(event, target) {
+    const actor = this.document;
+    const idx = Number(target.dataset.index);
+    const di = Number(target.dataset.damageIndex);
+    const efeitos = foundry.utils.deepClone(actor.system?.appliedEffects || []);
+    if (!efeitos[idx]?.enchantDamage) return;
+    efeitos[idx].enchantDamage.splice(di, 1);
+    await actor.update({ "system.appliedEffects": efeitos });
+  }
+
   static async #onUnenchantItem(event, target) {
     const actor = this.document;
     const idx = Number(target.dataset.index);

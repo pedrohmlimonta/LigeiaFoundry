@@ -792,6 +792,39 @@
             </label>
           </div>
           <p class="lig-hint">O encantamento dura o que este efeito dura.</p>
+          <div class="lig-extra-damage lig-ench-damage">
+            <div class="lig-subtitle" title="As ações do item encantado passam a causar também este dano, cada parcela com o seu tipo — imunidade, RD e vulnerabilidade contam por parcela. Só nas ações que já causam dano (um 'Curar' não passa a queimar), e nas escolhidas ao encantar.">Dano extra nas ações do item</div>
+            {{#each ae.enchantDamage as |xd di|}}
+            <div class="lig-item-row lig-xd-row">
+              <label style="flex:1.4">Valor
+                <input type="text" name="system.appliedEffects.{{ae.index}}.enchantDamage.{{di}}.formula" value="{{xd.formula}}" placeholder="ex.: 2" title="Número fixo ou fórmula com variáveis do personagem: @forca, @nivel... ex.: floor(@nivel/2)"/>
+              </label>
+              <label>Recurso
+                <select name="system.appliedEffects.{{ae.index}}.enchantDamage.{{di}}.resource">
+                  <option value="hp" {{#if (eq xd.resource "hp")}}selected{{/if}}>PV</option>
+                  <option value="mp" {{#if (eq xd.resource "mp")}}selected{{/if}}>PM</option>
+                  <option value="heroic" {{#if (eq xd.resource "heroic")}}selected{{/if}}>PH</option>
+                </select>
+              </label>
+              {{#if (eq xd.resource "hp")}}
+              <label>Tipo
+                <select name="system.appliedEffects.{{ae.index}}.enchantDamage.{{di}}.type" class="lig-dmgtype-select">
+                  <option value="" {{#unless xd.type}}selected{{/unless}}>—</option>
+                  {{selectOptions @root.damageTypeChoices selected=xd.type}}
+                  <option class="lig-dmg-sep" disabled>──────────</option>
+                  <option value="final" {{#if (eq xd.type "final")}}selected{{/if}}>Final (não redutível)</option>
+                </select>
+              </label>
+              {{/if}}
+              <label class="lig-inline-check" title="Esta parcela também recebe o bônus de dano escalonado por superar a defesa.">
+                <input type="checkbox" name="system.appliedEffects.{{ae.index}}.enchantDamage.{{di}}.scaling" {{checked xd.scaling}}/>
+                Escalonado
+              </label>
+              <button type="button" class="lig-mini-btn danger" data-action="removeEnchantDamageFx" data-index="{{ae.index}}" data-damage-index="{{di}}" title="Remover este dano extra">✕</button>
+            </div>
+            {{/each}}
+            <button type="button" class="lig-mini-btn" data-action="addEnchantDamageFx" data-index="{{ae.index}}">+ dano extra</button>
+          </div>
           {{/if}}
           <div class="lig-applied-config">
             <label class="lig-inline-check">

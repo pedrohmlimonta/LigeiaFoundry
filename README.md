@@ -385,16 +385,34 @@ encantar. Disparos automáticos (aura, gatilho) **não** gastam uso, como
 também não cobram ação. Desistir da ação (cancelar a rolagem, o custo ou a
 escolha) também não.
 
-Os três jeitos de encantar têm usos e modo de gasto:
-- **Ação** ("Encantar um item do alvo"): duração própria, usos e gasto no
-  próprio efeito da ação.
-- **Aba Efeitos da ficha** (o ✨): usos e gasto no efeito; a duração é a do
+**Dano de outros tipos.** O bloco **"Dano extra nas ações do item"** faz
+as ações do item causarem, além do dano delas, parcelas com **tipo
+próprio**: uma espada de corte encantada com "+2 Fogo" acerta 3 de corte e 2
+de fogo. Cada parcela é um valor fixo (ou fórmula com @variáveis — o dano em
+Ligéia nunca é em dados), com tipo, recurso (PV, ou dreno de PM/PH) e a
+opção *Escalonado*, como o dano extra da própria ação. Imunidade, RD e
+vulnerabilidade contam **por parcela**: contra uma salamandra imune a fogo
+só o corte entra; contra RD 1 de fogo, o fogo entra com 1 e o corte inteiro.
+O cartão mostra de qual encantamento veio cada parcela.
+- Vale nas ações **escolhidas** ao encantar (a pergunta das ações aparece
+  também quando o encantamento só leva dano) e só nas que **já causam
+  dano** — encantar um cajado com fogo não faz o *Curar* dele queimar o
+  aliado.
+- Um efeito que encanta **só com dano** (sem modificador nem efeito que
+  viaja) vai para o item mesmo assim, sem marcar nada em quem conjura.
+- A linha do encantamento no item mostra o dano ("dano extra: +2 Fogo, +1
+  Frio"). Encantamento só de dano também gasta usos nas ações em que age.
+
+Os três jeitos de encantar têm usos, modo de gasto e dano extra:
+- **Ação** ("Encantar um item do alvo"): duração própria, usos, gasto e
+  dano extra no próprio efeito da ação.
+- **Aba Efeitos da ficha** (o ✨): usos, gasto e dano extra no efeito; a duração é a do
   próprio efeito, que segura o encantamento. Esgotados os usos, o efeito sai
   da ficha junto. Trocar de item ou apertar ✨ de novo **não** recarrega os
   usos gastos (e não duplica o encantamento).
 - **Efeito de item marcado "encantar"** (ao ligar o item): a ficha do item
   ganha o bloco **"Encantamento que este item cria"** — duração (padrão:
-  enquanto o item estiver ligado), usos e gasto. Esgotado, o encantamento
+  enquanto o item estiver ligado), usos, gasto e dano extra. Esgotado, o encantamento
   sai; desligar e ligar o item encanta de novo.
 
 Cada efeito que as ações aplicam tem a **sua própria** duração no alvo,

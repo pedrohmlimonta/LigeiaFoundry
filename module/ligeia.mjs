@@ -773,6 +773,7 @@ Hooks.on("updateItem", async function (item, changes, options, userId) {
           durMode: durPropria || "rounds",
           uses: resolveEffectValue(item.system?.enchantUses, actor),
           spendOn: item.system?.enchantSpendOn,
+          extraDamage: item.system?.enchantDamage,
           source: item.name,
         });
         ui.notifications?.info(`"${alvo.name}" encantado por ${item.name}.`);

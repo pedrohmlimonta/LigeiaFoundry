@@ -21,7 +21,7 @@ import { conjuntosDeAlvo, alvosDoTipo, enriquecerEfeitos, TIPO_PARA_CONJUNTO, co
 import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../helpers/grant.mjs";
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
-import { removeEnchantment, removeAllEnchantments, duracaoDoEncantamento, usosDoEncantamento } from "../helpers/enchant.mjs";
+import { removeEnchantment, removeAllEnchantments, duracaoDoEncantamento, usosDoEncantamento, danoDoEncantamentoTexto } from "../helpers/enchant.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -216,6 +216,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       clearAllAnims: LigeiaItemSheetBase._onClearAllAnims,
       removeEnchantment: LigeiaItemSheetBase._onRemoveEnchantment,
       clearEnchantments: LigeiaItemSheetBase._onClearEnchantments,
+      addEnchantDamage: LigeiaItemSheetBase._onAddEnchantDamage,
+      removeEnchantDamage: LigeiaItemSheetBase._onRemoveEnchantDamage,
+      addItemEnchantDamage: LigeiaItemSheetBase._onAddItemEnchantDamage,
+      removeItemEnchantDamage: LigeiaItemSheetBase._onRemoveItemEnchantDamage,
       addPreActivation: LigeiaItemSheetBase._onAddPreActivation,
       removePreActivation: LigeiaItemSheetBase._onRemovePreActivation,
       addChainAction: LigeiaItemSheetBase._onAddChainAction,
@@ -730,6 +734,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       // Toda duração diz alguma coisa (cena e permanente saíam em branco).
       duracaoTexto: duracaoDoEncantamento(e),
       usosTexto: usosDoEncantamento(e),
+      danoTexto: danoDoEncantamentoTexto(e),
       // O que ele faz as AÇÕES deste item aplicarem, e em quais delas.
       aplicaTexto: (e.appliesEffects || []).length
         ? `aplica ${(e.appliesEffects || []).map((x) => x.label || "efeito").join(", ")} ${
@@ -1758,6 +1763,41 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
 
   /** Remove um encantamento gravado neste item. */
   /** Tira TODOS os encantamentos do item, com uma confirmação. */
+  /* ---- Dano extra que um encantamento faz as ações do item causarem ---- */
+  /** No efeito de uma ação que encanta (data-action-index, data-fx-index). */
+  static async _onAddEnchantDamage(event, target) {
+    const ai = Number(target.dataset.actionIndex);
+    const fi = Number(target.dataset.fxIndex);
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    const fx = actions[ai]?.appliesEffects?.[fi];
+    if (!fx) return;
+    fx.fxEnchantDamage = fx.fxEnchantDamage || [];
+    fx.fxEnchantDamage.push({ formula: "", type: "", resource: "hp", scaling: false });
+    await this._replaceActions(actions);
+  }
+  static async _onRemoveEnchantDamage(event, target) {
+    const ai = Number(target.dataset.actionIndex);
+    const fi = Number(target.dataset.fxIndex);
+    const di = Number(target.dataset.index);
+    const actions = foundry.utils.deepClone(this.document.system.actions || []);
+    const lista = actions[ai]?.appliesEffects?.[fi]?.fxEnchantDamage;
+    if (!lista) return;
+    lista.splice(di, 1);
+    await this._replaceActions(actions);
+  }
+  /** No encantamento que ESTE item cria ao ser ligado. */
+  static async _onAddItemEnchantDamage() {
+    const lista = foundry.utils.deepClone(this.document.system.enchantDamage || []);
+    lista.push({ formula: "", type: "", resource: "hp", scaling: false });
+    await this.document.update({ "system.enchantDamage": lista });
+  }
+  static async _onRemoveItemEnchantDamage(event, target) {
+    const di = Number(target.dataset.index);
+    const lista = foundry.utils.deepClone(this.document.system.enchantDamage || []);
+    lista.splice(di, 1);
+    await this.document.update({ "system.enchantDamage": lista });
+  }
+
   static async _onClearEnchantments() {
     const item = this.document;
     const quantos = (item.system?.enchantments || []).length;
