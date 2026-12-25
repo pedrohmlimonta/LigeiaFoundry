@@ -275,15 +275,21 @@ export async function performRest(actor, { proper = true } = {}) {
   const hpAfter = Math.min(hp.max || 0, hpBefore + hpGain);
 
   // --- PM e Pontos Heroicos (o nível de ferimento não os limita) ---
-  const mpGainFull = Math.max(0, Math.min((mp.max || 0) - (mp.value || 0), mente));
-  const mpGain = proper ? mpGainFull : half(mpGainFull);
-  const phGainFull = Math.max(0, (ph.max || 0) - (ph.value || 0));
-  const phGain = proper ? phGainFull : half(phGainFull);
+  // Como o PV: o que o descanso dá SOMA ao que a pessoa já tem e para no
+  // máximo. Local inapropriado dá METADE do que viria — metade da Mente,
+  // metade do total de Pontos Heroicos (nível 6 → 3) — e não metade do que
+  // falta: com 1 PH de 6, descansar mal leva a 4 (1 + 3), não a 3. Nunca
+  // tira: quem está acima do máximo continua onde está.
+  const recupera = (atual, max, ganho) => Math.max(atual, Math.min(max, atual + Math.max(0, ganho)));
+  const mpAntes = mp.value || 0;
+  const mpGain = recupera(mpAntes, mp.max || 0, proper ? mente : half(mente)) - mpAntes;
+  const phAntes = ph.value || 0;
+  const phGain = recupera(phAntes, ph.max || 0, proper ? (ph.max || 0) : half(ph.max || 0)) - phAntes;
 
   const update = {
     "system.resources.hp.value": hpAfter,
-    "system.resources.mp.value": (mp.value || 0) + mpGain,
-    "system.resources.heroic.value": (ph.value || 0) + phGain,
+    "system.resources.mp.value": mpAntes + mpGain,
+    "system.resources.heroic.value": phAntes + phGain,
   };
   await actor.update(update);
 
@@ -291,11 +297,13 @@ export async function performRest(actor, { proper = true } = {}) {
 
   // --- Relatório no chat ---
   // Os valores de recurso são privados: só vê quem enxergaria a barra daquele
-  // ator no mapa (ver chat-privacy.mjs).
+  // ator no mapa (ver chat-privacy.mjs). O "antes" vem das variáveis
+  // guardadas antes de gravar, como o do PV: ler mp.value/ph.value aqui
+  // depende de o Foundry trocar o objeto ao gravar, em vez de mudá-lo.
   const linhas = [
     `<div class="lig-heal-applied">${privateResource(actor, `PV: ${hpBefore} → <strong>${hpAfter}</strong>/${hp.max || 0}${hpGain ? ` <span class="lig-atk-heal">(+${hpGain})</span>` : ""}`, "hp")}</div>`,
-    `<div class="lig-heal-applied">${privateResource(actor, `PM: ${mp.value || 0} → <strong>${(mp.value || 0) + mpGain}</strong>/${mp.max || 0}${mpGain ? ` <span class="lig-atk-heal">(+${mpGain})</span>` : ""}`, "mp")}</div>`,
-    `<div class="lig-heal-applied">${privateResource(actor, `Pontos Heroicos: ${ph.value || 0} → <strong>${(ph.value || 0) + phGain}</strong>/${ph.max || 0}${phGain ? ` <span class="lig-atk-heal">(+${phGain})</span>` : ""}`, "heroic")}</div>`,
+    `<div class="lig-heal-applied">${privateResource(actor, `PM: ${mpAntes} → <strong>${mpAntes + mpGain}</strong>/${mp.max || 0}${mpGain ? ` <span class="lig-atk-heal">(+${mpGain})</span>` : ""}`, "mp")}</div>`,
+    `<div class="lig-heal-applied">${privateResource(actor, `Pontos Heroicos: ${phAntes} → <strong>${phAntes + phGain}</strong>/${ph.max || 0}${phGain ? ` <span class="lig-atk-heal">(+${phGain})</span>` : ""}`, "heroic")}</div>`,
   ];
   const notas = [];
   if (!proper) notas.push("local inapropriado: metade da recuperação");

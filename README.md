@@ -928,6 +928,19 @@ carreira que cobra o seu preço em carne.
 Raça, herança e organização seguem sem esses campos: deslocamento é assunto
 da raça, e quem não concede PV/PM não mostra campo que não usa.
 
+### Descanso
+O botão **Descansar** da ficha pergunta o local e leva 8 horas. Num local
+**apropriado** recupera PV igual ao **Vigor** (limitado pelo nível de
+ferimento), PM igual à **Mente** e **todos** os Pontos Heroicos. Num local
+**inapropriado** (sem cama, colchão, peles ou ao menos um saco de dormir)
+recupera **metade** de cada um, arredondando para baixo: metade do Vigor,
+metade da Mente e metade do **total** de Pontos Heroicos.
+
+O que se recupera **soma** ao que você já tem e para no máximo: nível 6 com
+1 Ponto Heroico, descansando mal, recupera 3 e fica com 4 (antes o sistema
+dava metade do que faltava e parava em 3). Quem estiver acima do máximo, por
+um bônus temporário, não perde nada ao descansar.
+
 ### Nível pelo XP de progresso
 O nível **não se digita**: ele sobe sozinho quando o XP de progresso cruza
 cada marca da tabela — **100** para o 2, **210** para o 3, **330** para o 4,
