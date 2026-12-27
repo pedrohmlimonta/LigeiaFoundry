@@ -176,9 +176,11 @@ export function baseSkillCost(skillItem, level) {
  * HABILIDADES-CHAVE que as vocações do personagem concedem.
  *
  * Toda vocação tem uma ou mais habilidades-chave: elas já vêm com o
- * personagem e não custam XP. A comparação é por nome normalizado, então a
- * habilidade continua gratuita mesmo que tenha sido adicionada à mão, e
- * volta a custar se a vocação sair da ficha.
+ * personagem e o nível BÁSICO delas não custa XP; Avançado e Épico custam o
+ * preço normal de habilidade da lista (ver skillStepCosts). A comparação é
+ * por nome normalizado, então o Básico continua gratuito mesmo que a
+ * habilidade tenha sido adicionada à mão, e volta a custar se a vocação
+ * sair da ficha.
  *
  * @param {Actor} actor
  * @returns {Set<string>} nomes normalizados
@@ -220,6 +222,9 @@ export function skillCostFor(skillItem, accessLists, keySkills = null,
     base: ultimo.base || 0,
     onList: !!ultimo.onList,
     isKey: !!ultimo.isKey,
+    // A habilidade INTEIRA não custou nada: é chave e ainda está no Básico.
+    // Subiu de nível, passa a ter custo (o dos degraus de cima).
+    keyFree: !!ultimo.isKey && (ultimo.level || "B") === "B",
     isProgression: !!ultimo.isProgression,
     source: ultimo.source || "",
     multiplier: ultimo.multiplier ?? 1,
@@ -283,11 +288,14 @@ export function xpSourceOfStep(skillItem, level) {
 export function skillStepCosts(skillItem, accessLists, keySkills = null,
                                progression = null, source = null) {
   const name = normalizeName(skillItem?.name);
-  const onList = !!accessLists?.has(name);
-  const isProgression = !!progression?.has(name);
-  // Habilidade-chave de uma vocação do personagem: vem junto com a vocação
-  // e não custa nada, esteja ou não nas listas de acesso.
+  // Habilidade-chave de uma vocação do personagem: o BÁSICO vem junto com a
+  // vocação e não custa nada. O Avançado e o Épico se compram pelo preço
+  // normal, como os de qualquer habilidade DA LISTA do personagem — a chave
+  // conta como da lista, esteja ou não nas listas de acesso, então nunca
+  // dobra por "fora da lista".
   const isKey = !!keySkills?.has(name);
+  const onList = !!accessLists?.has(name) || isKey;
+  const isProgression = !!progression?.has(name);
   const dobro = CONFIG.LIGEIA?.offListMultiplier || 2;
 
   const nivel = skillItem?.system?.level || "B";
@@ -310,7 +318,9 @@ export function skillStepCosts(skillItem, accessLists, keySkills = null,
     // O MAIOR dos motivos, não a soma: progressão E fora da lista continua
     // sendo o dobro, nunca o quádruplo.
     const multiplier = (foraDaLista || progressaoNaCriacao) ? dobro : 1;
-    const reason = isKey ? "chave"
+    // Só o degrau Básico da chave é de graça.
+    const gratis = isKey && lv === "B";
+    const reason = gratis ? "chave"
       : (foraDaLista && progressaoNaCriacao) ? "fora da lista e de progressão, na criação"
         : foraDaLista ? "fora das suas listas"
           : progressaoNaCriacao ? "de progressão, paga na criação"
@@ -318,8 +328,8 @@ export function skillStepCosts(skillItem, accessLists, keySkills = null,
     passos.push({
       level: lv, levelLabel: LEVEL_LABELS[lv], base, increment,
       onList, isKey, isProgression, source: bolso,
-      multiplier: isKey ? 0 : multiplier,
-      total: isKey ? 0 : increment * multiplier,
+      multiplier: gratis ? 0 : multiplier,
+      total: gratis ? 0 : increment * multiplier,
       reason,
     });
   }
@@ -381,7 +391,7 @@ export function computeXpSpent(actor, { ignore = null } = {}) {
     if (item.system?.granted?.enabled) {
       perSkill.push({
         id: item.id, name: item.name, base: 0, total: 0, multiplier: 0,
-        onList: true, isKey: false, isProgression: false, isGranted: true,
+        onList: true, isKey: false, keyFree: false, isProgression: false, isGranted: true,
         source: "", sourceLabel: "", sourceField: "xpSource", steps: [],
         stepsLabel: "", reason: "concedida por um efeito",
         grantSource: item.system?.granted?.source || "",
@@ -409,7 +419,7 @@ export function computeXpSpent(actor, { ignore = null } = {}) {
       topStepLabel: LEVEL_LABELS[topo],
       // O detalhe por degrau, para a dica da linha ("B: 20 da criação · A: +20 do progresso").
       stepsLabel: cost.steps.length > 1
-        ? cost.steps.map((p) => `${p.level}: ${p.level === "B" ? "" : "+"}${p.total} (${xpSourceLabel(p.source)})`).join(" · ")
+        ? cost.steps.map((p) => `${p.level}: ${p.level === "B" ? "" : "+"}${p.total} (${p.reason === "chave" ? "chave, de graça" : xpSourceLabel(p.source)})`).join(" · ")
         : "",
     });
   }

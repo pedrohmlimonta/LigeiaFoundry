@@ -848,8 +848,9 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       }
 
       // HABILIDADES-CHAVE da vocação: vêm junto, sem precisar adicioná-las.
-      // Não custam XP (quem zera o custo é collectKeySkills, comparando o
-      // nome com as chaves das vocações que o personagem tem).
+      // O Básico não custa XP; Avançado e Épico custam como habilidade da
+      // lista (o custo sai de skillStepCosts, com collectKeySkills
+      // comparando o nome com as chaves das vocações que o personagem tem).
       for (const k of item.system?.keySkills || []) {
         if (!k?.name) continue;
         const exists = this.document.items.some(

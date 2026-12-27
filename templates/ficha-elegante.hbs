@@ -459,14 +459,14 @@
           <span class="lig-cost-tag granted" title="Concedida por um efeito{{#if cost.grantSource}} ({{cost.grantSource}}){{/if}}: foi emprestada, não comprada — não custa XP, e sai da ficha quando o efeito que a trouxe acabar (salvo se veio como permanente).">
             concedida · 0 XP
           </span>
-          {{else}}{{#if cost.isKey}}
-          <span class="lig-cost-tag is-key" title="Habilidade-chave de uma vocação do personagem: vem junto com ela e não custa XP.">
+          {{else}}{{#if cost.keyFree}}
+          <span class="lig-cost-tag is-key" title="Habilidade-chave de uma vocação do personagem: o nível Básico vem junto com ela e não custa XP. Avançado e Épico custam como os de uma habilidade da sua lista.">
             chave · 0 XP
           </span>
           {{else}}
           <span class="lig-cost-tag {{#if cost.multiplier}}{{#if (eq cost.multiplier 1)}}on-list{{else}}off-list{{/if}}{{/if}}"
-                title="{{#if cost.stepsLabel}}Por degrau — {{cost.stepsLabel}}. {{/if}}{{#if cost.reason}}O degrau atual custa dobrado: {{cost.reason}}.{{else}}Custo normal.{{/if}}">
-            {{cost.total}} XP{{#if (gt cost.multiplier 1)}} ×2{{/if}}
+                title="{{#if cost.isKey}}Habilidade-chave: o Básico veio de graça com a vocação; Avançado e Épico custam como os de uma habilidade da sua lista. {{/if}}{{#if cost.stepsLabel}}Por degrau — {{cost.stepsLabel}}. {{/if}}{{#if cost.reason}}O degrau atual custa dobrado: {{cost.reason}}.{{else}}Custo normal.{{/if}}">
+            {{#if cost.isKey}}chave · {{/if}}{{cost.total}} XP{{#if (gt cost.multiplier 1)}} ×2{{/if}}
           </span>
           <select class="lig-xpsource" data-field="{{cost.sourceField}}" title="Com qual XP o degrau {{cost.topStepLabel}} foi pago. Trocar aqui recalcula o custo pela regra do bolso novo; os degraus de baixo ficam como estão.">
             {{selectOptions @root.xpSourceShort selected=cost.source}}

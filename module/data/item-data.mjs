@@ -388,7 +388,8 @@ export class VocacaoData extends foundry.abstract.TypeDataModel {
       mpBonus: new fields.StringField({ blank: true, initial: "0" }),
       // HABILIDADES-CHAVE: toda vocação tem uma ou mais. Elas vêm com o
       // personagem assim que a vocação entra na ficha, sem precisar
-      // adicioná-las, e não custam XP (ver collectKeySkills em xp.mjs).
+      // adicioná-las, e o nível Básico delas não custa XP — Avançado e
+      // Épico custam como os de habilidade da lista (ver skillStepCosts).
       //
       // Guarda um instantâneo da habilidade, como grantedTraits faz com os
       // traços, para recriá-la na ficha do personagem.

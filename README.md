@@ -984,6 +984,15 @@ progressão dá acesso como a outra — o que está nela nunca é "fora da lista
 mas custa o dobro quando pago com o XP de criação. A mesma habilidade,
 comprada mais tarde com XP normal, custa o preço de sempre.
 
+**Habilidades-chave.** As habilidades-chave da vocação entram na ficha com
+ela, e só o nível **Básico** delas é de graça. **Avançado** e **Épico** custam
+o preço normal, como os de uma habilidade **da lista** do personagem: a
+chave conta como da lista mesmo que não esteja em nenhuma, então nunca dobra
+por "fora da lista". Subir uma chave para Avançado pergunta o bolso como
+qualquer subida; a linha dela mostra "chave · 0 XP" enquanto está no Básico
+e "chave · 40 XP" (por exemplo) depois. Sem a vocação na ficha, a habilidade
+deixa de ser chave e custa como qualquer outra.
+
 **Subir de nível é uma compra.** Do Básico para o Avançado, e do Avançado
 para o Épico: custa o preço **cheio** daquele nível, e sai de um bolso
 escolhido na hora, pela mesma caixa do arraste. Os níveis **somam**: uma
