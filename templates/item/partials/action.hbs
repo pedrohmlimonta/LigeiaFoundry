@@ -157,7 +157,11 @@
     </div>
     {{/if}}
 
-    {{#if (or (eq act.targetMode "target") (eq act.targetMode "area") (eq act.targetMode "aura"))}}
+    {{!-- Os mesmos modos em que o motor rola a defesa de quem é atingido
+          (needsDefense em dice.mjs: alvo, aura e as regiões — área, linha,
+          cone e linha livre). Antes linha e cone ficavam de fora: rolavam a
+          defesa, mas presos na Esquiva, sem campo para escolher. --}}
+    {{#if (or (eq act.targetMode "target") (eq act.targetMode "area") (eq act.targetMode "aura") (eq act.targetMode "line") (eq act.targetMode "cone") (eq act.targetMode "lineCustom"))}}
     <div class="lig-item-row">
       <label>Defesa do alvo
         <select name="system.actions.{{i}}.defenseAttr">{{selectOptions ../defenseAttrs selected=act.defenseAttr}}</select>
@@ -172,7 +176,7 @@
     {{/if}}
 
     <div class="lig-item-row">
-      <label>Dano (ex: 1d6+2)
+      <label>Dano (ex: 3)
         <input type="text" name="system.actions.{{i}}.damage" value="{{act.damage}}" placeholder="vazio = sem dano" title="Aceita variáveis do personagem: @forca, @nivel, @conjuracao... ex.: 1d6+floor(@nivel/2). O botão ƒx na ficha lista todas."/>
       </label>
       <label>Recurso afetado

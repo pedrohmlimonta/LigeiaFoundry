@@ -288,6 +288,12 @@ mira de cone e de linha, sempre. O **círculo** é outro caso: ali estar no
 meio é o ponto, e quem decide se a fonte é afetada é a opção *Afeta também
 a fonte* da ação.
 
+**Defesa de quem é atingido.** Ataque em **cone**, **linha** e **linha
+livre**, como em área, aura e alvo único, mostra **Defesa do alvo** e
+**Defesa alternativa (usa a melhor)**: cada criatura atingida rola a defesa
+escolhida, ou a melhor das duas. Antes, cone e linha rolavam a defesa mas
+ficavam presos na Esquiva, sem campo para escolher.
+
 ### Quem está em volta: cerco e aperto
 Três tipos de efeito leem o mapa na hora da rolagem e contam **criaturas
 adjacentes** — ao lado, em diagonal ou encostadas no corpo de um token
