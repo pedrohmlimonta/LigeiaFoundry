@@ -522,6 +522,16 @@ o **teto** da rodada (mais de uma ação padrão por rodada enquanto o efeito
 durar, ou até um turno inteiro a mais), enquanto este mexe no que foi gasto.
 Um dá uma ação nova; o outro perdoa a que você usou.
 
+### Uma animação para cada ação (inclusive em cadeia)
+Cada ação guarda a **sua** animação puxada do item: configure o item no
+Automated Animations, puxe para uma ação; reconfigure, puxe para a outra. Na
+hora de tocar, cada ação chega ao módulo com uma **origem própria**. O
+módulo pula o alvo que já tem um efeito da mesma origem, e antes as ações do
+mesmo item dividiam a origem do item: numa cadeia (Golpe → Explosão), a
+segunda animação não tocava enquanto a primeira ainda estava no alvo. Agora
+as duas tocam. A mesma ação repetida continua sendo a mesma origem, então
+uma animação persistente dela não se duplica.
+
 ### Volume das animações
 Dois controles, um dentro do outro:
 

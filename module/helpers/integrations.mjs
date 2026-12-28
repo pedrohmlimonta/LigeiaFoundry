@@ -626,6 +626,50 @@ export function escalarVolumeAA(cfg, fator) {
   return copia;
 }
 
+/**
+ * Um _id PRÓPRIO para o item temporário que carrega a animação de uma ação.
+ *
+ * O Automated Animations marca cada efeito com a ORIGEM — o uuid do item — e,
+ * antes de tocar, pula o alvo (ou quem age) que já tem um efeito daquela
+ * origem. Com o item temporário usando o id do item real, duas ações do
+ * MESMO item eram a mesma origem: numa cadeia, a segunda animação não tocava
+ * enquanto a primeira ainda estava no alvo, e parecia que uma animação só
+ * valia para as duas.
+ *
+ * O id é ESTÁVEL: a mesma ação (mesmo item, mesmo nome, mesma animação)
+ * gera sempre o mesmo, para o módulo continuar reconhecendo a repetição
+ * dela — uma aura persistente não se duplica a cada uso. Ações diferentes
+ * geram ids diferentes. 16 letras e números, o formato de id do Foundry.
+ *
+ * @param {Item} item
+ * @param {object} action
+ * @returns {string}
+ */
+export function idDaAnimacaoDaAcao(item, action) {
+  const base = `${item?.id || ""}|${action?.label || ""}|${JSON.stringify(action?.aaConfig ?? null)}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9 ^ base.length;
+  for (let i = 0; i < base.length; i++) {
+    const c = base.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c, 2246822519) >>> 0;
+  }
+  const txt = (h1.toString(36) + h2.toString(36)).replace(/[^a-z0-9]/g, "");
+  return `aa${txt}0000000000000000`.slice(0, 16);
+}
+
+/**
+ * Item temporário NÃO GRAVA. Se a animação guardada estiver numa versão
+ * antiga, o Automated Animations a atualiza chamando item.update(...) — no
+ * temporário com o id do item real, isso gravava no item de verdade (a
+ * animação da ação, ou os volumes já reduzidos, no lugar da dele). O módulo
+ * usa a versão atualizada que ele mesmo calculou; gravar não faz falta.
+ */
+function semGravar(temp) {
+  temp.update = async () => temp;
+  return temp;
+}
+
 export async function playAutomatedAnimation({ actor, item, action = null, targetActors = [], allowSelfTarget = false } = {}) {
   try {
     if (!isAutomatedAnimationsActive()) return;
@@ -671,7 +715,10 @@ export async function playAutomatedAnimation({ actor, item, action = null, targe
             ...(dados.flags || {}),
             autoanimations: escalarVolumeAA(foundry.utils.deepClone(cfg), fatorVolume),
           };
-          aaItem = new item.constructor(dados, { parent: item.parent });
+          // ORIGEM PRÓPRIA da ação (ver idDaAnimacaoDaAcao): sem isto, duas
+          // ações do mesmo item se bloqueavam no Automated Animations.
+          dados._id = idDaAnimacaoDaAcao(item, action);
+          aaItem = semGravar(new item.constructor(dados, { parent: item.parent }));
         } catch (e) {
           console.warn("Ligeia | não foi possível montar a animação própria da ação; usando a do item:", e);
           aaItem = item;
@@ -691,7 +738,9 @@ export async function playAutomatedAnimation({ actor, item, action = null, targe
             ...(dados.flags || {}),
             autoanimations: escalarVolumeAA(foundry.utils.deepClone(atual), fatorVolume),
           };
-          aaItem = new item.constructor(dados, { parent: item.parent });
+          // A animação GERAL do item mantém a origem do item (é ela mesma);
+          // só não pode gravar os volumes reduzidos nele.
+          aaItem = semGravar(new item.constructor(dados, { parent: item.parent }));
         } catch (e) {
           console.warn("Ligeia | não foi possível aplicar o volume à animação do item:", e);
         }
