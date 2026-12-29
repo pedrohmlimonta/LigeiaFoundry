@@ -392,6 +392,8 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           standard: "Ação padrão (devolver)", movement: "Ação de movimento (devolver)",
           simple: "Ação simples (devolver)", reaction: "Reação (devolver)",
         };
+        // Regeneração: qual recurso volta 1 ponto por rodada.
+        case "regen": return { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" };
         // Filtro de área forçado: enquanto o efeito durar, TODAS as áreas e
         // auras do dono passam a pegar só um lado.
         case "areaFilter": return { enemies: "Só inimigos", allies: "Só aliados" };
@@ -544,7 +546,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       dice: "Dados", rollDice: "Dados (rolagem)", bonus: "Bônus", stat: "Modifica", set: "Define",
       attr: "Atributo", damage: "Dano", rd: "Red. Dano", vuln: "Vulnerab.", tempHp: "Sobrevida", areaFilter: "Filtro de área", info: "Condição",
       vision: "Visão", light: "Luz", visionBlock: "Visão proibida",
-      restore: "Recuperação", pushOut: "Empurrão",
+      restore: "Recuperação", pushOut: "Empurrão", regen: "Regeneração (+1/rodada)",
     };
     context.effectTargetLabels = {
       all: "todas", forca: "Força", agilidade: "Agilidade", vigor: "Vigor",
@@ -556,6 +558,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       deslocamento: "Deslocamento", bloqueio: "Bloqueio", esquiva: "Esquiva",
       iniciativa: "Iniciativa", percepcao_passiva: "Perc. Passiva",
       allies: "só aliados", enemies: "só inimigos",
+      hp: "PV", mp: "PM", heroic: "PH",
     };
 
     // ---- Cálculo de XP gasto (com regra de dobro fora da lista) ----

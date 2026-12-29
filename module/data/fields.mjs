@@ -42,7 +42,7 @@ export function effectField() {
         // nada, só diz o que aquele efeito é. Sem ele nesta lista o
         // DataModel recusava a gravação inteira, e o efeito nunca chegava à
         // ficha do alvo — a habilidade entrava e ficava órfã.
-        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "info", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
+        choices: ["dice", "rollDice", "bonus", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "tempHp", "areaFilter", "condition", "size", "restore", "regen", "info", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
       }),
       // CLASSIFICAÇÃO (dois eixos de polos opostos, ver helpers/effects.mjs):
       // é o que a dissipação lê para saber o que pode anular.
@@ -381,7 +381,7 @@ export function appliesEffectsField() {
       // Tipo do modificador (mesma lista dos efeitos de itens + condição)
       fxType: new fields.StringField({
         initial: "bonus",
-        choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
+        choices: ["bonus", "dice", "rollDice", "attr", "stat", "set", "damage", "rd", "vuln", "reroll1", "reroll6", "crit", "fumble", "autocrit", "immune", "action", "emanation", "restore", "regen", "areaFilter", "condition", "size", "granted", "adjAlliesFoe", "adjAlliesSelf", "adjEnemiesSelf", "vision", "light", "visionBlock", "pushOut"],
       }),
       // ITENS QUE ESTE EFEITO TRAZ: habilidades, traços, equipamentos ou
       // magias arrastados para dentro dele. Enquanto o efeito estiver na

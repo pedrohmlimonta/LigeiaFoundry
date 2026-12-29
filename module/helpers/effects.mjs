@@ -1015,6 +1015,42 @@ export function aggregateEffectModifiers(actor) {
   return mods;
 }
 
+/** Os recursos que a REGENERAÇÃO DE RECURSO pode recuperar, na ordem do aviso. */
+export const REGEN_RESOURCES = ["hp", "mp", "heroic"];
+
+/**
+ * Quais recursos este portador regenera por rodada.
+ *
+ * A "Regeneração de recurso" NÃO ACUMULA: o que importa é haver ao menos uma
+ * ativa para aquele recurso — com duas, três ou dez de PV, volta 1 PV por
+ * rodada do mesmo jeito. Recursos diferentes contam cada um o seu. Vale de
+ * qualquer lugar: efeito de item ligado (ou passivo), efeito vindo de uma
+ * ação ou posto na ficha — desligado não conta, e a condicional é ouvida.
+ *
+ * (Não tem nada a ver com a regeneração de um efeito aplicado, o "tickHeal",
+ * que soma o valor de cada efeito.)
+ *
+ * @param {Actor} actor
+ * @returns {string[]} os recursos ("hp", "mp", "heroic"), cada um uma vez
+ */
+export function recursosQueRegeneram(actor) {
+  if (!actor) return [];
+  const achados = new Set();
+  const olha = (effect) => {
+    if (effect?.type !== "regen" || effect.enabled === false) return;
+    achados.add(REGEN_RESOURCES.includes(effect.target) ? effect.target : "hp");
+  };
+  for (const { effect } of collectActorEffects(actor)) olha(effect);
+  for (const ae of actor.system?.appliedEffects || []) {
+    if (ae?.disabled) continue;
+    for (const effect of ae.effects || []) {
+      if (effect?.conditional?.enabled && !conditionMet(effect.conditional, actor)) continue;
+      olha(effect);
+    }
+  }
+  return REGEN_RESOURCES.filter((r) => achados.has(r));
+}
+
 /** Alvos válidos do efeito "areaFilter" (filtro de área forçado). */
 const AREA_FILTER_TARGETS = ["allies", "enemies"];
 

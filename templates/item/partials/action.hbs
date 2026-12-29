@@ -715,6 +715,7 @@
               <option value="size" {{#if (eq fx.fxType "size")}}selected{{/if}}>Tamanho</option>
               <option value="restore" {{#if (eq fx.fxType "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
               <option value="pushOut" {{#if (eq fx.fxType "pushOut")}}selected{{/if}}>Empurrar para fora da área</option>
+              <option value="regen" {{#if (eq fx.fxType "regen")}}selected{{/if}}>Regeneração de recurso (+1 por rodada, não acumula)</option>
               <option value="areaFilter" {{#if (eq fx.fxType "areaFilter")}}selected{{/if}}>Forçar filtro de área (só aliados / só inimigos)</option>
               <option value="adjAlliesFoe" {{#if (eq fx.fxType "adjAlliesFoe")}}selected{{/if}}>Por aliados adjacentes ao alvo</option>
               <option value="adjAlliesSelf" {{#if (eq fx.fxType "adjAlliesSelf")}}selected{{/if}}>Por aliados adjacentes a você</option>
@@ -725,7 +726,7 @@
               <option value="granted" {{#if (eq fx.fxType "granted")}}selected{{/if}}>Aplicar item</option>
             </select>
           </label>
-          <label>{{#if (eq fx.fxType "condition")}}Condição{{else}}{{#if (eq fx.fxType "size")}}Categoria{{else}}{{#if (eq fx.fxType "restore")}}Recurso{{else}}{{#if (eq fx.fxType "light")}}Animação{{else}}{{#if (eq fx.fxType "vision")}}Modo{{else}}{{#if (eq fx.fxType "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
+          <label>{{#if (eq fx.fxType "condition")}}Condição{{else}}{{#if (eq fx.fxType "size")}}Categoria{{else}}{{#if (or (eq fx.fxType "restore") (eq fx.fxType "regen"))}}Recurso{{else}}{{#if (eq fx.fxType "light")}}Animação{{else}}{{#if (eq fx.fxType "vision")}}Modo{{else}}{{#if (eq fx.fxType "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
             <select name="system.actions.{{i}}.appliesEffects.{{fi}}.fxTarget">
               {{selectOptions fx.targetChoices selected=fx.fxTargetSel}}
             </select>
@@ -740,7 +741,7 @@
             <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxTargetAction" value="{{fx.fxTargetAction}}" placeholder="todas"/>
           </label>
           {{/if}}
-          {{#unless (eq fx.fxType "condition")}}
+          {{#unless (or (eq fx.fxType "condition") (eq fx.fxType "regen"))}}
           <label>{{#if (or (eq fx.fxType "reroll1") (eq fx.fxType "reroll6"))}}Qtd. dados{{else}}{{#if (eq fx.fxType "light")}}Raio total (m){{else}}{{#if (eq fx.fxType "vision")}}Alcance (m){{else}}Valor{{/if}}{{/if}}{{/if}}
             <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxValue" value="{{fx.fxValue}}" placeholder="ex.: 2 ou floor(@nivel/2)" title="Número ou fórmula com as SUAS @variáveis, resolvida na hora de aplicar (sem dados como 1d6)"/>
           </label>

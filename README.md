@@ -556,6 +556,24 @@ o **teto** da rodada (mais de uma ação padrão por rodada enquanto o efeito
 durar, ou até um turno inteiro a mais), enquanto este mexe no que foi gasto.
 Um dá uma ação nova; o outro perdoa a que você usou.
 
+### Regeneração de recurso
+Um tipo de efeito próprio, ao lado da Recuperação de recurso (que continua
+igual): **Regeneração de recurso (+1 por rodada, não acumula)**. Escolhe-se o
+recurso — PV, PM ou Pontos Heroicos — e não há valor a preencher: no começo
+de cada turno do portador, aquele recurso volta **1 ponto**, sem passar do
+máximo.
+
+**Não acumula.** O que conta é haver ao menos uma regeneração ativa para o
+recurso: com duas, três ou quantas forem de PV — de itens, de ações ou
+postas na ficha —, volta 1 PV por rodada do mesmo jeito. Recursos diferentes
+contam cada um o seu: uma de PV e uma de PM dão 1 de cada.
+
+Existe nos três lugares (efeito de item, efeito que a ação aplica e efeito
+na ficha) e nos degraus do escalonamento. Item desligado, efeito desligado
+ou condicional que não vale não regeneram. Recurso já no máximo não gera
+aviso no chat. A regeneração antiga de um efeito aplicado (a que soma um
+valor por turno) segue somando como antes, à parte desta.
+
 ### Uma animação para cada ação (inclusive em cadeia)
 Cada ação guarda a **sua** animação puxada do item: configure o item no
 Automated Animations, puxe para uma ação; reconfigure, puxe para a outra. Na
@@ -1116,9 +1134,32 @@ As rodadas descontam no combate, como sempre. As durações de tempo contam no
 esteja ou não alguém em combate — adiantar oito horas de descanso encerra o
 que durava uma hora e deixa de pé o que durava um mês. A ficha mostra quanto
 falta ("4 dias", "2 horas") e esconde o botão de passar rodada no que não
-conta por rodada. Cena e permanente não vencem sozinhas — saem pelo ✕ na
-ficha, por uma ação que as dissipe ou pelo fim do que as sustentava. Fichas,
-itens e ações de antes seguem em rodadas, como estavam.
+conta por rodada. Permanente não vence sozinha — sai pelo ✕ na ficha, por
+uma ação que a dissipe ou pelo fim do que a sustentava. Fichas, itens e ações
+de antes seguem em rodadas, como estavam.
+
+### Fim do combate
+Rodadas e turnos só andam dentro de um combate, e "até o fim da cena" é, na
+mesa, o fim da briga. Por isso, quando o combate é **encerrado**, acaba junto
+tudo o que durava **uma cena ou menos** — em rodadas, em turnos ou até o fim
+da cena:
+
+- os efeitos aplicados (vindos de ação ou postos na ficha), com as condições
+  que só eles marcavam;
+- os encantamentos com essa duração nos itens;
+- os itens ligados com duração em rodadas ou turnos (desligam);
+- os equipamentos conjurados por esse prazo, na ficha ou no chão;
+- as criaturas conjuradas e as áreas no mapa com esse prazo.
+
+**Só de quem lutou naquele combate.** Pode haver combates ao mesmo tempo:
+quem está em outro combate, ou fora de qualquer um, não perde nada. Quem
+está em dois também não — os efeitos dele seguem contando no combate que
+continua, e saem quando aquele acabar. Um combate que nem começou (rodada 0)
+não encerra nada.
+
+Fica como está o que não conta nada ("Em rodadas" sem número, como o vínculo
+de sustentação) e o que dura horas, dias ou para sempre. O chat avisa o que
+acabou e de quem.
 
 ### Caixa de rolagem
 Antes de cada rolagem abre uma caixa para ajustar bônus, dados de melhoria e

@@ -1558,6 +1558,15 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
         const fxVal = resolveEffectValue(ae.fxValue, caster);
         if (isGrantFx) {
           effects = [{ type: "granted", target: "all", value: 0, enabled: true }];
+        } else if (ae.fxType === "regen") {
+          // REGENERAÇÃO: não tem valor — é sempre 1 ponto por rodada, e não
+          // acumula com outras. Só o recurso viaja (e a condicional, se houver).
+          const eff = {
+            type: "regen", value: 1, enabled: true,
+            target: ["hp", "mp", "heroic"].includes(ae.fxTarget) ? ae.fxTarget : "hp",
+          };
+          if (ae.conditional?.enabled) eff.conditional = foundry.utils.deepClone(ae.conditional);
+          effects = [eff];
         } else if (!isCondition && (fxVal !== 0 || ae.fxAll)) {
           const eff = { type: ae.fxType || "bonus", target: ae.fxTarget || "all", value: fxVal, enabled: true };
           // ADJACÊNCIA: o "a cada quantos" viaja junto, senão o efeito

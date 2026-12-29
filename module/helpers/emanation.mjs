@@ -585,14 +585,7 @@ export function registerEmanationHooks() {
     if (ids.length) await deleteTemplates(scene, ids);
   });
 
-  // Limpeza: ao encerrar o combate, remove as emanações de duração por rodada.
-  Hooks.on("deleteCombat", async (combat) => {
-    if (!isResponsibleClient()) return;
-    const scene = combat?.scene || canvas?.scene;
-    if (!scene) return;
-    const ids = emanationTemplates(scene)
-      .filter((t) => (emanationOf(t)?.rounds || 0) > 0)
-      .map((t) => t.id);
-    if (ids.length) await apagarAreas(scene, ids);
-  });
+  // O FIM DO COMBATE não mora mais aqui: apagar toda área por rodada da
+  // cena levava também a de quem lutava em outro combate, ou em nenhum.
+  // Agora quem cuida é combat-end.mjs, só com as áreas de quem lutou.
 }

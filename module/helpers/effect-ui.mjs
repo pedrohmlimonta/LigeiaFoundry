@@ -92,6 +92,8 @@ export function conjuntosDeAlvo() {
     condition: condChoices,
     size: sizeTargets,
     restore: { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" },
+    // REGENERAÇÃO: o recurso que volta 1 ponto por rodada.
+    regen: { hp: "Vida (PV)", mp: "Mana (PM)", heroic: "Pontos Heroicos" },
     none: { all: "—" },
   };
   return TARGETS;
@@ -143,6 +145,8 @@ export function alvosDoTipo(type, fx = null, T = null) {
         standard: "Ação padrão (devolver)", movement: "Ação de movimento (devolver)",
         simple: "Ação simples (devolver)", reaction: "Reação (devolver)",
       };
+      // Regeneração: qual recurso volta 1 ponto por rodada.
+      case "regen": return TARGETS.regen;
       // Filtro de área forçado: enquanto durar, as áreas e auras do alvo
       // passam a pegar só um lado.
       case "areaFilter": return TARGETS.areaFilter;
@@ -199,6 +203,7 @@ export const TIPO_PARA_CONJUNTO = {
   condition: "condition",
   size: "size",
   restore: "restore",
+  regen: "regen",
   info: "none",
   // "Aplicar item" não mira nada: quem lista os itens é o próprio
   // efeito. Fica declarado para não depender do default.
@@ -322,6 +327,8 @@ export const ROTULOS_DE_TIPO = {
     condition: "Condição (marca enquanto durar)",
     size: "Tamanho (muda a categoria)",
     restore: "Recuperar recurso (ao aplicar)",
+    // Não acumula: com várias na ficha, cada recurso ainda volta só 1.
+    regen: "Regeneração de recurso (+1 por rodada, não acumula)",
     pushOut: "Empurrar para fora da área (ao aplicar)",
     vision: "Visão (alcance e modo)",
     light: "Luz pessoal (tocha)",

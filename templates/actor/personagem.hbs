@@ -273,6 +273,7 @@
                 <option value="size" {{#if (eq ae.fx0Type "size")}}selected{{/if}}>Tamanho</option>
             <option value="restore" {{#if (eq ae.fx0Type "restore")}}selected{{/if}}>Recuperar recurso (ao aplicar)</option>
             <option value="pushOut" {{#if (eq ae.fx0Type "pushOut")}}selected{{/if}}>Empurrar para fora da área</option>
+            <option value="regen" {{#if (eq ae.fx0Type "regen")}}selected{{/if}}>Regeneração de recurso (+1 por rodada, não acumula)</option>
             <option value="areaFilter" {{#if (eq ae.fx0Type "areaFilter")}}selected{{/if}}>Forçar filtro de área (só aliados / só inimigos)</option>
             <option value="adjAlliesFoe" {{#if (eq ae.fx0Type "adjAlliesFoe")}}selected{{/if}}>Por aliados adjacentes ao alvo</option>
             <option value="adjAlliesSelf" {{#if (eq ae.fx0Type "adjAlliesSelf")}}selected{{/if}}>Por aliados adjacentes a você</option>
@@ -283,7 +284,7 @@
             <option value="granted" {{#if (eq ae.fx0Type "granted")}}selected{{/if}}>Aplicar item</option>
           </select>
         </label>
-        <label>{{#if (eq ae.fx0Type "condition")}}Condição{{else}}{{#if (eq ae.fx0Type "size")}}Categoria{{else}}{{#if (eq ae.fx0Type "restore")}}Recurso{{else}}{{#if (eq ae.fx0Type "light")}}Animação{{else}}{{#if (eq ae.fx0Type "vision")}}Modo{{else}}{{#if (eq ae.fx0Type "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
+        <label>{{#if (eq ae.fx0Type "condition")}}Condição{{else}}{{#if (eq ae.fx0Type "size")}}Categoria{{else}}{{#if (or (eq ae.fx0Type "restore") (eq ae.fx0Type "regen"))}}Recurso{{else}}{{#if (eq ae.fx0Type "light")}}Animação{{else}}{{#if (eq ae.fx0Type "vision")}}Modo{{else}}{{#if (eq ae.fx0Type "visionBlock")}}Modo proibido{{else}}Alvo{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}
           {{#if (or (or (eq ae.fx0Type "damage") (eq ae.fx0Type "rd")) (eq ae.fx0Type "vuln"))}}
           <select name="system.appliedEffects.{{ae.index}}.effects.0.damageType">
             {{selectOptions ae.fx0TargetChoices selected=ae.fx0.damageType}}
@@ -299,9 +300,11 @@
           {{/if}}
           {{/if}}
         </label>
+        {{#unless (eq ae.fx0Type "regen")}}
         <label>{{#if ae.fx0IsReroll}}Qtd. dados{{else}}{{#if (eq ae.fx0Type "light")}}Raio total (m){{else}}{{#if (eq ae.fx0Type "vision")}}Alcance (m){{else}}Valor{{/if}}{{/if}}{{/if}}
           <input type="text"  value="{{ae.fx0.value}}" title="Aceita número ou fórmula com @variáveis: @nivel, ceil(@nivel/2), @forca+1 (sem dados como 1d6)." name="system.appliedEffects.{{ae.index}}.effects.0.value"/>
         </label>
+        {{/unless}}
         {{#if ae.fx0IsItemTarget}}
         <label class="lig-inline-mini" title="Limita o efeito a UMA ação do item, pelo nome dela. Em branco, vale em todas as ações dele.">ação
           <input type="text" name="system.appliedEffects.{{ae.index}}.effects.0.targetAction" value="{{ae.fx0.targetAction}}" placeholder="todas"/>

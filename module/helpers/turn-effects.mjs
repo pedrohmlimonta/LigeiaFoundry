@@ -13,10 +13,11 @@
 
 import { rollLigeia, resolveAttr, rerollFor, critFor, applyHealingToActor, applyDamageToActor, attackCategories, categoryMods, mergeReroll, hasAutoCrit, creatureTypeMods } from "./dice.mjs";
 import { processWoundRollAtTurnStart } from "./wounds.mjs";
-import { resolveEffectValue, resistMods, durationExpired, entrarEscalonados } from "./effects.mjs";
+import { resolveEffectValue, resistMods, durationExpired, entrarEscalonados, recursosQueRegeneram } from "./effects.mjs";
 import { privateResource } from "./chat-privacy.mjs";
 import { tickEnchantmentsAtTurnStart, expirarEncantamentosPorTempo, tickEnchantmentTurnsForCombat } from "./enchant.mjs";
 import { tickItensLigadosNoTurno, tickItensLigadosPorTurno, expirarItensLigadosPorTempo } from "./item-duration.mjs";
+import { encerrarOQueDuraACena, mensagemDoFimDoCombate } from "./combat-end.mjs";
 
 /** Detecta se ESTE cliente deve processar (apenas um GM ativo). */
 function isResponsibleClient() {
@@ -140,6 +141,37 @@ export async function processRegenAtTurnStart(actor) {
       content: `<div class="ligeia-roll-flavor"><strong>${actor.name}</strong> — <em>${ae.label}</em>: <span class="lig-atk-heal">regenera <strong>${amount}</strong> ${resLabel}</span>${applied.applied ? privateResource(actor, ` (${resLabel}: ${applied.newValue}/${applied.newMax})`, resource) : ""}</div>`,
     });
   }
+}
+
+/**
+ * REGENERAÇÃO DE RECURSO no início do turno (o tipo de efeito "regen"): cada
+ * recurso com ao menos uma regeneração ativa volta 1 ponto — uma vez por
+ * rodada, porque o turno do portador vem uma vez por rodada.
+ *
+ * NÃO ACUMULA: duas, três ou infinitas regenerações de PV dão 1 PV. É outra
+ * coisa que a regeneração acima (tickHeal), que soma o valor de cada efeito
+ * e segue igual. Recurso já no máximo não gera aviso.
+ *
+ * @returns {Promise<string[]>} os recursos que subiram
+ */
+export async function processResourceRegenAtTurnStart(actor) {
+  if (!actor) return [];
+  const subiram = [];
+  const partes = [];
+  for (const resource of recursosQueRegeneram(actor)) {
+    const r = await applyHealingToActor(actor, 1, resource);
+    if (!r?.applied || !(r.gained > 0)) continue;
+    const rotulo = { hp: "PV", mp: "PM", heroic: "PH" }[resource];
+    subiram.push(resource);
+    partes.push(`+1 ${rotulo}${privateResource(actor, ` (${rotulo}: ${r.newValue}/${r.newMax})`, resource)}`);
+  }
+  if (partes.length) {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="ligeia-roll-flavor"><strong>${actor.name}</strong> — Regeneração: <span class="lig-atk-heal">${partes.join(", ")}</span></div>`,
+    });
+  }
+  return subiram;
 }
 
 /**
@@ -406,6 +438,19 @@ export async function expireTimedEffects(actor, agora = null) {
 }
 
 export function registerTurnEffectHooks() {
+  // FIM DO COMBATE: o que durava rodadas, turnos ou a cena acaba junto —
+  // só de quem lutou NESTE combate (ver combat-end.mjs). Encerrar o combate
+  // no Foundry apaga o documento, e é isso que dispara este gancho.
+  Hooks.on("deleteCombat", async (combat) => {
+    if (!isResponsibleClient()) return;
+    try {
+      const content = mensagemDoFimDoCombate(await encerrarOQueDuraACena(combat));
+      if (content) await ChatMessage.create({ content });
+    } catch (e) {
+      console.warn("Ligeia | falha ao encerrar o que durava a cena:", e);
+    }
+  });
+
   // O RELÓGIO DO MUNDO avançou: o que durava horas, dias ou anos pode ter
   // vencido. É o que faz uma maldição de uma semana cair num descanso
   // longo, sem depender de combate nenhum.
@@ -458,6 +503,8 @@ export function registerTurnEffectHooks() {
     // passa (desconto de 1 rodada de duração).
     await processTickDamageAtTurnStart(actor);
     await processRegenAtTurnStart(actor);
+    // A regeneração de recurso: 1 ponto por recurso, sem acumular.
+    await processResourceRegenAtTurnStart(actor);
     await processEndRollsAtTurnStart(actor);
     await processDurationAtTurnStart(actor);
     // Encantamentos com duração nos itens deste personagem, e os itens
