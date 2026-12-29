@@ -34,6 +34,7 @@ import { applyHealingToActor } from "./helpers/dice.mjs";
 import { persistentFxName, playEffectFx, endEffectFx, limparFxOrfaos, resyncEffectFx } from "./helpers/integrations.mjs";
 import { pedirItemParaEncantar, applyEnchantment, removeEnchantment } from "./helpers/enchant.mjs";
 import { registerTurnEffectHooks } from "./helpers/turn-effects.mjs";
+import { prazoAoLigar } from "./helpers/item-duration.mjs";
 import { registerBarrierHooks } from "./helpers/barrier.mjs";
 import { applyTempHpToActor } from "./helpers/dice.mjs";
 import { activeEffectsOf, resolveEffectValue, autoActivationChanges } from "./helpers/effects.mjs";
@@ -739,6 +740,16 @@ Hooks.on("preUpdateItem", function (item, changes, options) {
   // CARIMBO DE ATIVAÇÃO: entra na mesma gravação que liga o item, para que a
   // pilha de visão e luz saiba quem foi ligado por último (helpers/vision.mjs).
   if (will === true) foundry.utils.setProperty(changes, "system.activeSince", Date.now());
+  // DURAÇÃO LIGADO: o prazo começa ao LIGAR, por qualquer caminho (botão,
+  // ativação automática, macro); desligar zera. Religar recomeça a conta.
+  if (will === true && item.system?.active === false) {
+    const prazo = prazoAoLigar(item);
+    foundry.utils.setProperty(changes, "system.activeRemaining", prazo.activeRemaining);
+    foundry.utils.setProperty(changes, "system.activeUntil", prazo.activeUntil);
+  } else if (will === false && item.system?.active === true) {
+    foundry.utils.setProperty(changes, "system.activeRemaining", 0);
+    foundry.utils.setProperty(changes, "system.activeUntil", null);
+  }
 });
 
 /* ------------------------------------------------------------------ */

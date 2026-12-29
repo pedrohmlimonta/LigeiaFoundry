@@ -22,6 +22,7 @@ import { GRANTABLE_TYPES, GRANTABLE_LABELS, GRANT_DURATION_MODES } from "../help
 import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
 import { removeEnchantment, removeAllEnchantments, duracaoDoEncantamento, usosDoEncantamento, danoDoEncantamentoTexto } from "../helpers/enchant.mjs";
+import { MODOS_QUE_ACABAM, faltaDoItemLigado } from "../helpers/item-duration.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -594,6 +595,12 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     context.skillList = item.system.skillList || [];
     context.mode = item.system.mode;
     context.active = item.system.active;
+    // DURAÇÃO LIGADO: os modos que acabam sozinhos (cena e permanente seriam
+    // o mesmo que "sem duração") e quanto falta, se estiver ligado agora.
+    context.activeDurModes = Object.fromEntries(
+      Object.entries(DURATION_MODES).filter(([k]) => MODOS_QUE_ACABAM.includes(k)),
+    );
+    context.ligadoFalta = faltaDoItemLigado(item);
 
     // Opções para selects
     context.attrChoices = {

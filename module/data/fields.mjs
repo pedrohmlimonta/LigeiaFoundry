@@ -89,6 +89,14 @@ export function effectField() {
       // Para "vuln": se true, o valor é PERCENTUAL (+50 = +50%, +100 = dobro);
       // se false (padrão), é um acréscimo fixo de dano (+N), espelhando a RD.
       vulnPercent: new fields.BooleanField({ required: false, initial: false }),
+      // RD que ACUMULA. A regra é "proteções contra o mesmo tipo de dano não
+      // se acumulam: vale a maior"; marcada, esta soma por cima das outras,
+      // venham de onde vierem (ver damageReductionFor em dice.mjs).
+      rdStack: new fields.BooleanField({ required: false, initial: false }),
+      // RD que acumula SÓ COM AS DO MESMO ITEM (só nos efeitos de um item):
+      // soma com as outras RD daquele item; contra as de outros itens,
+      // continua valendo a maior.
+      rdStackItem: new fields.BooleanField({ required: false, initial: false }),
       // A CADA QUANTOS, nos efeitos de adjacência: o valor é somado uma vez
       // a cada `per` criaturas adjacentes. Com per=2 e valor=1, dois
       // aliados dão +1 e quatro dão +2; com per=1 e valor=2, cada aliado
@@ -301,6 +309,15 @@ export function activatableFields() {
     // efeitos que mexem na mesma coisa, vale o ativado por último; quando ele
     // é desligado, volta a valer o anterior (ver helpers/vision.mjs).
     activeSince: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+    // DURAÇÃO LIGADO: ligado, o item desliga sozinho ao fim dela. Vazio =
+    // sem duração (fica ligado até alguém desligar). Rodadas, turnos ou o
+    // relógio do mundo (ver helpers/item-duration.mjs).
+    activeDurMode: new fields.StringField({ blank: true, initial: "" }),
+    activeDurRounds: new fields.StringField({ blank: true, initial: "1" }),
+    // O que falta, gravado AO LIGAR: rodadas/turnos restantes, ou o
+    // instante (relógio do mundo) em que acaba. Zerados ao desligar.
+    activeRemaining: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
+    activeUntil: new fields.NumberField({ required: false, nullable: true, initial: null }),
     // ATIVAÇÃO AUTOMÁTICA: o item se liga sozinho quando a circunstância
     // acontece — o amuleto que acende quando o PV cai pela metade, a lâmina
     // que desperta quando a mana acaba. Mesmo desenho do efeito condicional.
@@ -407,6 +424,11 @@ export function appliesEffectsField() {
       fxLightArea: new fields.BooleanField({ initial: false }),
       // Para reroll: se true, rerrola TODOS os dados no valor alvo.
       fxAll: new fields.BooleanField({ initial: false }),
+      // RD aplicada que ACUMULA por cima das outras (vira rdStack no
+      // efeito do alvo). Campo próprio, e não o fxAll de "Todos"/"%": um
+      // efeito que já foi vulnerabilidade com % e virou RD não pode chegar
+      // acumulativo sem ninguém ter marcado.
+      fxRdStack: new fields.BooleanField({ initial: false }),
       // Duração: rodadas, até o fim da cena, um tempo do relógio do
       // mundo (hora, dia, semana, mês, ano) ou permanente.
       // Ver helpers/effects.mjs — DURATION_MODES.

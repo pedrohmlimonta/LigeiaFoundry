@@ -790,6 +790,12 @@
             Percentual (%)
           </label>
           {{/if}}
+          {{#if (eq fx.fxType "rd")}}
+          <label class="lig-inline-check" title="RD do mesmo tipo não acumula: vale a maior. Marcada, esta SOMA por cima das outras RD do alvo, venham de onde vierem.">
+            <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxRdStack" {{checked fx.fxRdStack}}/>
+            Acumulativa
+          </label>
+          {{/if}}
         </div>
         {{#unless (eq fx.fxType "restore")}}
         <div class="lig-item-row">

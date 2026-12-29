@@ -705,6 +705,12 @@
               Percentual (%)
             </label>
             {{/if}}
+            {{#if ae.fx0IsRd}}
+            <label class="lig-inline-check" title="RD do mesmo tipo não acumula: vale a maior. Marcada, esta SOMA por cima das outras, venham de onde vierem.">
+              <input type="checkbox" name="system.appliedEffects.{{ae.index}}.effects.0.rdStack" {{checked ae.fx0.rdStack}}/>
+              Acumulativa
+            </label>
+            {{/if}}
             {{#if ae.fx0IsReroll}}
             <label class="lig-inline-check" title="Rerrolar TODOS os dados que caírem nesse valor">
               <input type="checkbox" name="system.appliedEffects.{{ae.index}}.effects.0.rerollAll" {{checked ae.fx0.rerollAll}}/>

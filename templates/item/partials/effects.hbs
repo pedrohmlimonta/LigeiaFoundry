@@ -107,6 +107,16 @@
       <input type="checkbox" name="{{../base}}.{{i}}.vulnPercent" {{checked eff.vulnPercent}}/> %
     </label>
     {{/if}}
+    {{#if eff.isRd}}
+    <label class="lig-inline-check" title="RD do mesmo tipo não acumula: vale a maior. Marcada, esta SOMA por cima das outras, venham de onde vierem.">
+      <input type="checkbox" name="{{../base}}.{{i}}.rdStack" {{checked eff.rdStack}}/> acumulativa
+    </label>
+    {{#if (eq ../base "system.effects")}}
+    <label class="lig-inline-check" title="Soma com as outras RD deste MESMO item (o item vira uma proteção só). Contra as RD de outros itens e efeitos, continua valendo a maior.">
+      <input type="checkbox" name="{{../base}}.{{i}}.rdStackItem" {{checked eff.rdStackItem}}/> acumula no item
+    </label>
+    {{/if}}
+    {{/if}}
     {{#if eff.isDamageType}}
     <select name="{{../base}}.{{i}}.damageType" class="lig-fx-dmgtype" title="Tipo de dano (RD desse tipo / dano desse tipo)">
       {{selectOptions @root.damageTypesWithAny selected=eff.damageType}}

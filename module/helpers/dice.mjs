@@ -826,32 +826,57 @@ export function dmgTypeLabel(type) {
  * proteção contra aquele dano. RD 2 geral com RD 3 contundente dá 3 contra
  * contundente e 2 contra todo o resto.
  *
- * @returns {number} a maior proteção aplicável (0 se não houver nenhuma)
+ * AS EXCEÇÕES QUE ACUMULAM (pedido do Pedro):
+ *  - "Acumulativa" (rdStack): soma POR CIMA de tudo, venha de onde vier;
+ *  - "acumula no item" (rdStackItem, só em efeito de item): soma com as
+ *    outras RD do MESMO item. O item vira uma proteção só — a maior RD
+ *    comum dele mais essas —, e essa proteção disputa com as dos outros
+ *    itens e efeitos pela maior.
+ *
+ *   RD = maior proteção entre as fontes + soma das "Acumulativa"
+ *
+ * Armadura com RD 2 corte e RD 1 corte "acumula no item" protege 3; um
+ * escudo com RD 2 corte não soma (vale a maior, 3); uma magia com RD 1
+ * "Acumulativa" soma: 4. O total nunca fica abaixo de 0 — dano a mais é
+ * assunto da vulnerabilidade, não da proteção.
+ *
+ * @returns {number} a proteção aplicável (0 se não houver nenhuma)
  */
 export function damageReductionFor(actor, damageType) {
   // Dano "Final" não é redutível: ignora qualquer Redução de Dano.
   if (damageType === (CONFIG.LIGEIA?.finalDamageType || "final")) return 0;
-  let rd = 0;
-  const disputa = (e) => {
-    if (e.type !== "rd" || e.enabled === false) return;
+  const vale = (e) => {
+    if (!e || e.type !== "rd" || e.enabled === false) return false;
     const t = e.damageType || "";
-    if (t && t !== "all" && t !== damageType) return;
-    // A maior vence. Começando em 0, uma RD negativa nunca piora o dano:
-    // dano a mais é assunto da vulnerabilidade, não da proteção.
-    rd = Math.max(rd, resolveEffectValue(e.value, actor));
+    return !t || t === "all" || t === damageType;
+  };
+  let maior = 0;      // a maior proteção entre as fontes (não acumulam)
+  let acumulada = 0;  // as "Acumulativa": somam por cima de tudo
+  // Uma FONTE é um item, ou um efeito aplicado na ficha.
+  const fonte = (lista, { doItem = false } = {}) => {
+    let comum = 0;    // a maior RD comum desta fonte (começa em 0: negativa não piora)
+    let noItem = 0;   // as "acumula no item" desta fonte
+    for (const e of lista) {
+      if (!vale(e)) continue;
+      const v = resolveEffectValue(e.value, actor);
+      if (e.rdStack) acumulada += v;
+      else if (doItem && e.rdStackItem) noItem += v;
+      else comum = Math.max(comum, v);
+    }
+    maior = Math.max(maior, comum + noItem);
   };
   for (const item of actor?.items || []) {
     // activeEffectsOf cuida de modo (ativo/passivo), liga/desliga e nível
     // B/A/E — a conferência manual que havia aqui ignorava o nível, então
     // uma RD de nível épico contava numa habilidade ainda básica.
-    for (const e of activeEffectsOf(item)) disputa(e);
+    fonte(activeEffectsOf(item), { doItem: true });
   }
   // Efeitos aplicados na ficha (buffs de resistência) entram na mesma disputa.
   for (const ae of actor?.system?.appliedEffects || []) {
     if (ae.disabled) continue;
-    for (const e of ae.effects || []) disputa(e);
+    fonte(ae.effects || []);
   }
-  return rd;
+  return Math.max(0, maior + acumulada);
 }
 
 /**
@@ -1561,6 +1586,8 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
           }
           // Vulnerabilidade: a flag "Todos" vira o modo percentual.
           if (ae.fxType === "vuln") eff.vulnPercent = !!ae.fxAll;
+          // RD: a caixa "Acumulativa" da ação viaja para o efeito do alvo.
+          if (ae.fxType === "rd") eff.rdStack = !!ae.fxRdStack;
           // Para reroll, propaga a flag "todos".
           if (ae.fxType === "reroll1" || ae.fxType === "reroll6") eff.rerollAll = !!ae.fxAll;
           effects = [eff];

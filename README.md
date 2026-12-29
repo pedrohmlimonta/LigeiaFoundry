@@ -242,6 +242,26 @@ aplicado na ficha disputam todos no mesmo lugar. **Dano Final** continua
 atravessando tudo, e **vulnerabilidade continua somando** — o livro fala de
 proteções não se acumularem, e fraqueza não é proteção.
 
+**As exceções que acumulam.** Toda RD tem a caixa **Acumulativa**,
+desmarcada por padrão: marcada, aquela RD **soma por cima** das outras,
+venham de onde vierem. Ela existe no efeito de item, no efeito que uma ação
+aplica, no efeito aplicado na ficha e no escalonamento. Nos efeitos **de um
+item** há ainda **acumula no item**: aquela RD soma com as outras RD do
+**mesmo item**, que vira uma proteção só; contra as de outros itens, vale a
+maior.
+
+> RD = a maior proteção entre as fontes + a soma das **Acumulativa**
+
+| Você tem (contra corte) | RD |
+|---|---|
+| Armadura RD 2 **e** RD 1 *acumula no item* | **3** |
+| essa armadura **e** escudo RD 2 | **3** (vale a maior) |
+| tudo isso **e** magia RD 1 *Acumulativa* | **4** |
+| dois itens, cada um com RD 2 *acumula no item* | **2** (itens diferentes) |
+
+Uma Acumulativa negativa desconta (armadura rachada: −1), mas o total nunca
+fica abaixo de 0.
+
 ### Efeitos condicionais
 Qualquer efeito pode ganhar a caixa **condicional**: enquanto a circunstância
 não acontecer, ele não pesa. A circunstância pode ser um **recurso** (PV, PM,
@@ -250,6 +270,20 @@ PH, sobrevida — por valor ou por porcentagem do máximo), um **atributo**, uma
 pode olhar quem carrega o efeito ou quem o aplicou. O mesmo desenho serve ao
 item que **se liga sozinho** quando a circunstância acontece (e se desliga
 quando ela passa, se você quiser).
+
+### Item ligado com duração
+No bloco **Custos para usar** de um item ativável, **Duração ligado** faz o
+item **desligar sozinho** ao fim do prazo: em rodadas (contam no começo do
+turno do dono), em turnos (contam cada vez que alguém age no combate) ou
+pelo relógio do mundo (horas, dias, semanas, meses, anos). *Sem duração* é o
+de sempre: fica ligado até alguém desligar.
+
+O prazo começa quando o item **liga**, por qualquer caminho — o botão da
+ficha, a ativação automática ou uma macro — e religar recomeça a conta. A
+ficha do item mostra quanto falta enquanto ele está ligado. Ao acabar, o
+item desliga como se você tivesse desligado à mão: o vínculo de sustentação
+(se for sustentável) é solto, o encantamento que ele criou sai, o visual e a
+aura apagam, e o chat avisa.
 
 ### Classificação dos efeitos e dissipação
 Todo efeito se classifica em **dois eixos de polos opostos**, independentes

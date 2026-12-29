@@ -265,6 +265,7 @@ export function enriquecerEfeitos(lista, T = null, { abertos = null } = {}) {
       isDamageType: e.type === "damage" || e.type === "rd" || e.type === "vuln",
       // vuln mostra o toggle de valor percentual
       isVuln: e.type === "vuln",
+      isRd: e.type === "rd",
       // reroll1/reroll6 mostram o campo "todos" e o valor é uma contagem
       isReroll: e.type === "reroll1" || e.type === "reroll6",
       // Os de adjacência ganham o campo "a cada quantos".

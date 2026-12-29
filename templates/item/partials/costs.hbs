@@ -78,6 +78,25 @@
     {{/if}}
   </div>
 
+  {{!-- DURAÇÃO LIGADO: ligado, o item desliga sozinho ao fim dela (só nos
+        ativáveis — um passivo não liga nem desliga). --}}
+  {{#if (eq system.mode "active")}}
+  <div class="lig-item-row lig-active-duration">
+    <label title="Ligado, o item desliga sozinho ao fim desta duração. 'Sem duração' fica ligado até alguém desligar. Rodadas contam no começo do turno do dono; turnos, a cada vez que alguém age no combate; horas, dias e o resto, pelo relógio do mundo. Religar recomeça a conta.">Duração ligado
+      <select name="system.activeDurMode">
+        <option value="" {{#unless system.activeDurMode}}selected{{/unless}}>Sem duração (até desligar)</option>
+        {{selectOptions activeDurModes selected=system.activeDurMode}}
+      </select>
+    </label>
+    {{#if system.activeDurMode}}
+    <label title="A quantidade: 3 com 'Em rodadas' são três rodadas, com 'Horas' são três horas. Aceita fórmula com @variáveis.">Quantas
+      <input type="text" class="lig-narrow" name="system.activeDurRounds" value="{{system.activeDurRounds}}" placeholder="1"/>
+    </label>
+    {{/if}}
+    {{#if ligadoFalta}}<span class="lig-hint lig-active-left">ligado agora — faltam {{ligadoFalta}}</span>{{/if}}
+  </div>
+  {{/if}}
+
   {{#if hasLevels}}
   <p class="lig-hint">Cada custo diz quando é cobrado, conforme o nível que for
     <strong>ativado</strong>. Os modos “+” somam os níveis abaixo: um custo em

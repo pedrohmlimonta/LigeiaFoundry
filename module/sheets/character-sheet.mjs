@@ -447,6 +447,7 @@ export class LigeiaCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         })(),
         fx0IsReroll: type0 === "reroll1" || type0 === "reroll6",
         fx0IsVuln: type0 === "vuln",
+        fx0IsRd: type0 === "rd",
         // Os de adjacência ganham o campo "a cada quantos".
         fx0IsAdjacency: ADJACENCY_TYPES.has(type0),
         // Nome do item que este efeito encantou (para mostrar na ficha).

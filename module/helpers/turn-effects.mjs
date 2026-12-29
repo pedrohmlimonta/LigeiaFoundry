@@ -16,6 +16,7 @@ import { processWoundRollAtTurnStart } from "./wounds.mjs";
 import { resolveEffectValue, resistMods, durationExpired, entrarEscalonados } from "./effects.mjs";
 import { privateResource } from "./chat-privacy.mjs";
 import { tickEnchantmentsAtTurnStart, expirarEncantamentosPorTempo, tickEnchantmentTurnsForCombat } from "./enchant.mjs";
+import { tickItensLigadosNoTurno, tickItensLigadosPorTurno, expirarItensLigadosPorTempo } from "./item-duration.mjs";
 
 /** Detecta se ESTE cliente deve processar (apenas um GM ativo). */
 function isResponsibleClient() {
@@ -415,6 +416,8 @@ export function registerTurnEffectHooks() {
         const idos = await expireTimedEffects(actor, worldTime);
         // Os encantamentos gravados nos itens contam pelo mesmo relógio.
         idos.push(...(await expirarEncantamentosPorTempo(actor, worldTime)));
+        // Itens ligados com duração no relógio: desligam sozinhos.
+        idos.push(...(await expirarItensLigadosPorTempo(actor, worldTime)));
         if (idos.length) {
           await ChatMessage.create({
             speaker: ChatMessage.getSpeaker({ actor }),
@@ -440,6 +443,8 @@ export function registerTurnEffectHooks() {
     const turnosFim = await processTurnsForCombat(combat);
     // Encantamentos "em turnos" contam igual, nos itens de todo mundo.
     turnosFim.push(...(await tickEnchantmentTurnsForCombat(combat)));
+    // Itens ligados "em turnos", nas mãos de todo mundo, também.
+    turnosFim.push(...(await tickItensLigadosPorTurno(combat)));
     if (turnosFim.length) {
       await ChatMessage.create({
         content: `<div class="ligeia-roll-flavor">Passou o turno: <strong>${turnosFim.join(", ")}</strong></div>`,
@@ -455,8 +460,10 @@ export function registerTurnEffectHooks() {
     await processRegenAtTurnStart(actor);
     await processEndRollsAtTurnStart(actor);
     await processDurationAtTurnStart(actor);
-    // Encantamentos com duração nos itens deste personagem.
+    // Encantamentos com duração nos itens deste personagem, e os itens
+    // ligados "em rodadas" dele (desligam sozinhos ao fim da duração).
     const encFim = await tickEnchantmentsAtTurnStart(actor);
+    encFim.push(...(await tickItensLigadosNoTurno(actor)));
     if (encFim.length) {
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor }),
