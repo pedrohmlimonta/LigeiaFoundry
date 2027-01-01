@@ -12,6 +12,14 @@
  *
  * O que é conjurado leva uma marca com a duração. Quando o prazo vence, some
  * sozinho — da ficha onde estava ou do mapa, conforme onde nasceu.
+ *
+ * CONJURÁVEIS: o botão 🎒 no topo da ficha de um equipamento da barra lateral
+ * o marca como conjurável, como o 🐾 faz com as criaturas. Uma ação que
+ * "oferece os conjuráveis" põe esses equipamentos no cardápio, ao lado dos
+ * arrastados para ela — com o lugar, a duração e o número geral da ação.
+ *
+ * NA HORA DE USAR, a ação pode soltar tudo o que está na lista (o de sempre)
+ * ou perguntar: apenas 1, ou vários.
  */
 
 import { resolveEffectValue, durationFrom } from "./effects.mjs";
@@ -41,9 +49,125 @@ export function cardapioDeEquipamentos(action) {
     .filter((s) => s && s.enabled !== false && s.itemUuid);
 }
 
-/** A ação conjura algum equipamento? */
+/** A ação conjura algum equipamento? (a lista dela, ou os conjuráveis) */
 export function conjuraEquipamento(action) {
-  return cardapioDeEquipamentos(action).length > 0;
+  return cardapioDeEquipamentos(action).length > 0 || !!action?.itemSummonConjuraveis;
+}
+
+/* ======================================================================== */
+/*  Conjuráveis: os equipamentos marcados no topo da ficha                  */
+/* ======================================================================== */
+
+/** O equipamento está marcado como CONJURÁVEL (o 🎒 no topo da ficha)? */
+export function ehItemConjuravel(item) {
+  return !!(item?.getFlag?.(FLAG, "conjuravel") ?? item?.flags?.[FLAG]?.conjuravel);
+}
+
+/**
+ * Quem pode marcar, e onde: o Mestre ou o dono, num EQUIPAMENTO da barra
+ * lateral — como o 🐾 das criaturas, que vale para as fichas do mundo. Não
+ * num item dentro de uma ficha, nem de compêndio, nem numa cópia que já
+ * nasceu de uma conjuração.
+ */
+export function podeMarcarConjuravel(item, user = globalThis.game?.user) {
+  if (!item || item.documentName !== "Item" || item.type !== "equipamento") return false;
+  if (item.parent || item.pack) return false;
+  if (marcaDe(item)?.conjurado) return false;
+  return !!(user?.isGM || item.isOwner);
+}
+
+/** O botão do cabeçalho: se aparece, se está aceso e o que ele diz. */
+export function dadosDoBotaoConjuravel(item, user = globalThis.game?.user) {
+  if (!podeMarcarConjuravel(item, user)) return null;
+  const ativo = ehItemConjuravel(item);
+  return {
+    ativo,
+    dica: ativo
+      ? "Conjurável: aparece no cardápio das ações que oferecem os conjuráveis. Clique para desmarcar."
+      : "Marcar como conjurável: passa a aparecer no cardápio das ações que oferecem os conjuráveis.",
+  };
+}
+
+/** Liga/desliga a marca. @returns {Promise<boolean>} o novo estado */
+export async function alternarItemConjuravel(item) {
+  const novo = !ehItemConjuravel(item);
+  if (novo) await item.setFlag(FLAG, "conjuravel", true);
+  else await item.unsetFlag(FLAG, "conjuravel");
+  return novo;
+}
+
+/** Os equipamentos conjuráveis do mundo, por ordem de nome. */
+export function itensConjuraveis(itens = globalThis.game?.items) {
+  return [...(itens ?? [])]
+    .filter((i) => i?.type === "equipamento" && !i.parent && ehItemConjuravel(i) && !marcaDe(i)?.conjurado)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt"));
+}
+
+/**
+ * Como a ação escolhe na hora de usar: "all" (sai tudo o que está na lista,
+ * sem perguntar — o de sempre), "one" (apenas 1) ou "many" (vários).
+ * Com os conjuráveis no cardápio não existe "sai tudo": vale "apenas 1",
+ * que é o que a ficha mostra.
+ */
+export function modoDeEscolha(action) {
+  const p = String(action?.itemSummonPick || "all");
+  const modo = ["all", "one", "many"].includes(p) ? p : "all";
+  return action?.itemSummonConjuraveis && modo === "all" ? "one" : modo;
+}
+
+/**
+ * Os conjuráveis como entradas do cardápio: cada um com o lugar, a duração
+ * e o número geral DA AÇÃO. O que também está na lista arrastada fica só lá,
+ * com a configuração da própria linha.
+ */
+export function entradasConjuraveis(action, itens = itensConjuraveis()) {
+  const arrastados = new Set((action?.itemSummons || []).map((s) => s?.itemUuid).filter(Boolean));
+  const geral = String(action?.itemSummonCount ?? "1");
+  const onde = ["self", "target", "ground"].includes(action?.itemSummonWhere) ? action.itemSummonWhere : "self";
+  return [...(itens ?? [])].filter((i) => i?.uuid && !arrastados.has(i.uuid)).map((i, k) => ({
+    itemUuid: i.uuid, itemName: i.name, img: i.img || "",
+    where: onde,
+    durationMode: action?.itemSummonDurationMode || "scene",
+    rounds: String(action?.itemSummonRounds ?? "0"),
+    count: geral, useGlobalCount: true, countEff: geral,
+    enabled: true, conjuravel: true, index: `c${k}`,
+  }));
+}
+
+/** O cardápio inteiro: a lista da ação e, se ela oferece, os conjuráveis. */
+export function cardapioCompleto(action, itens) {
+  const proprios = cardapioDeEquipamentos(action);
+  if (!action?.itemSummonConjuraveis) return proprios;
+  return [...proprios, ...entradasConjuraveis(action, itens ?? itensConjuraveis())];
+}
+
+/**
+ * O que ESTA ativação conjura.
+ *
+ * "Sai tudo" não pergunta nada. "Apenas 1" e "vários" perguntam na hora,
+ * numa caixa com o cardápio; com uma opção só não há o que perguntar, e ela
+ * sai direto (como na conjuração de criaturas).
+ *
+ * @param {object} action
+ * @param {object} [opts]
+ * @param {boolean} [opts.perguntar=true]  quem usa pode responder à caixa?
+ * @param {Function} [opts.pedir]  a caixa (menu, modo) → chaves | null
+ * @param {Item[]} [opts.itens]    os conjuráveis (padrão: os do mundo)
+ * @returns {Promise<object[]|null>} as entradas ([] = cardápio vazio; null =
+ *          desistiu na caixa)
+ */
+export async function escolherEquipamentos(action, { perguntar = true, pedir = null, itens } = {}) {
+  const menu = cardapioCompleto(action, itens);
+  if (!menu.length) return [];
+  const modo = modoDeEscolha(action);
+  if (modo === "all") return menu;
+  if (menu.length === 1 || !perguntar) return [menu[0]];
+  const caixa = pedir ?? (await import("../apps/roll-dialog.mjs")).pedirEquipamentosConjurados;
+  const chaves = await caixa(menu, modo);
+  if (chaves == null) return null;
+  const quero = new Set([].concat(chaves).map(String));
+  const escolhidos = menu.filter((e) => quero.has(String(e.index)));
+  return modo === "one" ? escolhidos.slice(0, 1) : escolhidos;
 }
 
 /**
@@ -72,14 +196,20 @@ export function marcaDeConjuracao(actor, action, prazo) {
  * @param {object} ctx.action  a ação
  * @param {Actor[]} ctx.alvos  quem foi atingido (para o modo "na ficha do alvo")
  * @param {number} ctx.gasto   custo escolhido na ativação, para as fórmulas
+ * @param {Function} [ctx.pedir]  a caixa do cardápio (para testes e macros)
  * @returns {Promise<string>}  as linhas para o cartão
  */
-export async function executarConjuracaoDeItens({ actor, action, alvos = [], gasto = 0 }) {
-  const cardapio = cardapioDeEquipamentos(action);
-  if (!cardapio.length) return "";
+export async function executarConjuracaoDeItens({ actor, action, alvos = [], gasto = 0, pedir = null }) {
+  const escolhidos = await escolherEquipamentos(action, { perguntar: !!actor?.isOwner, pedir });
+  if (escolhidos === null) return ""; // desistiu na caixa
+  if (!escolhidos.length) {
+    return action?.itemSummonConjuraveis && !cardapioDeEquipamentos(action).length
+      ? `<div class="lig-summon-line muted">Nenhum equipamento conjurável — marque um com o 🎒 no topo da ficha dele (barra lateral de Itens).</div>`
+      : "";
+  }
 
   const linhas = [];
-  for (const conj of cardapio) {
+  for (const conj of escolhidos) {
     const base = await fromUuid(conj.itemUuid).catch(() => null);
     if (!base || base.documentName !== "Item") {
       linhas.push(`<div class="lig-summon-line muted">${conj.itemName || "equipamento"} (não encontrado)</div>`);

@@ -23,6 +23,7 @@ import { activateTagInputs } from "../apps/tag-input.mjs";
 import { CHAIN_WHEN_LABELS } from "../helpers/dice.mjs";
 import { removeEnchantment, removeAllEnchantments, duracaoDoEncantamento, usosDoEncantamento, danoDoEncantamentoTexto } from "../helpers/enchant.mjs";
 import { MODOS_QUE_ACABAM, faltaDoItemLigado } from "../helpers/item-duration.mjs";
+import { dadosDoBotaoConjuravel, podeMarcarConjuravel, alternarItemConjuravel } from "../helpers/item-summon.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -230,8 +231,43 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       clearFxAnim: LigeiaItemSheetBase._onClearFxAnim,
       clearAnim: LigeiaItemSheetBase._onClearAnim,
       toggleAnim: LigeiaItemSheetBase._onToggleAnim,
+      toggleConjuravel: LigeiaItemSheetBase._onToggleConjuravel,
     },
   };
+
+  /**
+   * O 🎒 CONJURÁVEL no topo da ficha de um equipamento da barra lateral —
+   * o mesmo papel do 🐾 nas fichas de criatura: marcado, o equipamento entra
+   * no cardápio das ações que oferecem os conjuráveis.
+   */
+  static async _onToggleConjuravel(event, target) {
+    event?.preventDefault?.();
+    const item = this.document;
+    if (!podeMarcarConjuravel(item)) return;
+    const agora = await alternarItemConjuravel(item);
+    ui.notifications?.info(agora
+      ? `${item.name} é conjurável: aparece no cardápio das ações que oferecem os conjuráveis.`
+      : `${item.name} deixou de ser conjurável.`);
+  }
+
+  /** Desenha (ou tira) o 🎒 no cabeçalho da janela — a cada render, aceso ou apagado. */
+  _desenharBotaoConjuravel() {
+    const header = this.element?.querySelector?.(".window-header");
+    if (!header) return;
+    header.querySelector(".lig-conjuravel-btn")?.remove();
+    const dados = dadosDoBotaoConjuravel(this.document);
+    if (!dados) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `header-control lig-conjuravel-btn${dados.ativo ? " ativo" : ""}`;
+    btn.dataset.action = "toggleConjuravel";
+    btn.dataset.tooltip = dados.dica;
+    btn.setAttribute("aria-label", dados.dica);
+    btn.setAttribute("aria-pressed", String(dados.ativo));
+    btn.textContent = "🎒";
+    const antes = header.querySelector('[data-action="toggleControls"]') ?? header.querySelector('[data-action="close"]');
+    header.insertBefore(btn, antes ?? null);
+  }
 
   /**
    * Protege os campos de array (effects, costs, metamagics, skillList) de
@@ -343,6 +379,16 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
           // parcial não a traz, e sem isto a lista sumiria.
           if (arr[i].itemSummons === undefined) arr[i].itemSummons = cur.itemSummons || [];
           if (arr[i].itemSummonCount === undefined) arr[i].itemSummonCount = cur.itemSummonCount || "1";
+          // O modo de escolha só é desenhado quando há o que conjurar, e o
+          // lugar/duração dos conjuráveis só com a caixa deles marcada —
+          // desmarcar e marcar de novo não pode perder o que foi configurado.
+          if (arr[i].itemSummonConjuraveis === undefined) arr[i].itemSummonConjuraveis = false;
+          if (arr[i].itemSummonPick === undefined) arr[i].itemSummonPick = cur.itemSummonPick || "all";
+          if (arr[i].itemSummonWhere === undefined) arr[i].itemSummonWhere = cur.itemSummonWhere || "self";
+          if (arr[i].itemSummonDurationMode === undefined) {
+            arr[i].itemSummonDurationMode = cur.itemSummonDurationMode || "scene";
+          }
+          if (arr[i].itemSummonRounds === undefined) arr[i].itemSummonRounds = cur.itemSummonRounds ?? "0";
           if (arr[i].defenseRollAttr === undefined) arr[i].defenseRollAttr = cur.defenseRollAttr || "";
           if (arr[i].defenseVs === undefined) arr[i].defenseVs = cur.defenseVs || "any";
           if (arr[i].animVolume === undefined) arr[i].animVolume = cur.animVolume ?? 0.8;
@@ -907,6 +953,13 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
     const root = this.element;
     if (!root) return;
+
+    // O 🎒 CONJURÁVEL no cabeçalho (só em equipamento da barra lateral).
+    try {
+      this._desenharBotaoConjuravel();
+    } catch (e) {
+      console.warn("Ligeia | não foi possível desenhar o botão de conjurável:", e);
+    }
 
     // Os botões de adicionar/remover itens de lista (efeitos, custos, ações,
     // etc.) são tratados pelo dispatcher nativo de `actions` do ApplicationV2

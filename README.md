@@ -162,6 +162,20 @@ Desligada por padrão; liga-se em **Configurações → Opções do Sistema →
   Para largar antes, basta desligar ou remover o vínculo — não há aba de
   concentração: o que o personagem está segurando está nos efeitos dele.
 
+### Perguntar quanto gastar na ativação
+Com **"Perguntar quanto gastar na ativação"** marcada, a ação abre uma caixa
+pedindo um valor entre o **mínimo** e o **máximo**, e o que foi escolhido
+entra como **@gasto** nas fórmulas de dano, cura, área, alcance e bônus na
+rolagem (e na quantidade do que a ação conjura). O valor sai do recurso
+escolhido — PM, PV, Sobrevida ou PH — somado ao custo fixo do mesmo recurso.
+
+No recurso há também **Nenhum (só escolher o valor)**: a caixa pergunta o
+valor do mesmo jeito e ele amplia o que estiver marcado, mas **nada sai da
+ficha** — para quando o custo básico da habilidade, traço, magia ou
+equipamento já paga qualquer valor. Sem recurso não há "o que o personagem
+tiver", então o teto é o máximo da ação (vazio ou 0 = sem limite). O cartão
+mostra o valor escolhido, marcado "sem gastar recurso".
+
 ### Escolher quais efeitos aplicar
 Uma ação que concede vários efeitos tem a caixa **"Aplicar todos os
 efeitos"**, ligada por padrão. Desligada, ao executar a ação uma caixa
@@ -810,6 +824,12 @@ conferida na hora de pegar; só o Mestre entrega de qualquer distância.
 Um equipamento no chão **não entra em combate**: um Ctrl+A seguido de
 "adicionar ao combate" ignora o que é tralha do mapa.
 
+**A ficha dele é a do equipamento.** Abrir o que está no chão — duplo clique
+no token, o HUD ou a barra lateral — abre a **ficha do equipamento**, a mesma
+que ele tem dentro da ficha de um personagem, e não uma ficha de criatura. O
+que se muda ali muda o equipamento que está no chão (é ele que vai para a mão
+de quem pegar), e o nome e a imagem acompanham no token do mapa.
+
 ### Anti-magia
 A caixa **"Anti-magia"** numa ação não cria um efeito novo: faz o que a ação
 já faz passar a valer **contra a magia**, na forma que ela já tem — área,
@@ -854,6 +874,28 @@ geral ou próprio de cada um), quanto duram e **onde aparecem**:
 
 O que é conjurado carrega a duração consigo. Vencido o prazo, some sozinho —
 da ficha onde estava ou do mapa, conforme onde nasceu.
+
+**Na hora de usar**, a ação faz uma de três coisas:
+
+| Escolha | O que acontece |
+|---|---|
+| **Sai tudo o que está na lista** | o de sempre: um de cada entrada ativa, sem perguntar |
+| **Escolher apenas 1** | uma caixa pergunta **qual** equipamento conjurar |
+| **Escolher vários** | uma caixa pergunta **quais** — marque quantos quiser |
+
+Com uma opção só no cardápio, ela sai direto, sem caixa. Cada escolhido sai
+na quantidade dele (o número geral ou o próprio da linha).
+
+**Conjuráveis.** Como o 🐾 nas fichas de criatura, o botão **🎒 no topo da
+ficha** de um equipamento da barra lateral de Itens o marca como
+**conjurável** (o Mestre ou o dono; aceso, ele brilha). Uma ação com
+**"Oferecer os equipamentos conjuráveis"** marcada põe todos eles no
+cardápio, ao lado dos arrastados para ela — e aí a escolha é sempre na hora
+(apenas 1 ou vários). Os conjuráveis aparecem **onde** a ação mandar (na sua
+ficha, na do alvo ou no chão), com a duração dela e o número geral; um
+equipamento que também esteja na lista arrastada usa a configuração da linha
+dele. Vale para os equipamentos da barra lateral — os de compêndio, importe
+antes de marcar.
 
 ### Bônus em um item (e numa ação dele)
 O alvo **"Item desta ficha"** dá o efeito às ações de um item. O campo ao

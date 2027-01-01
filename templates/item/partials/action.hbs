@@ -532,14 +532,21 @@
             <option value="hp" {{#if (eq act.variableCost.resource "hp")}}selected{{/if}}>PV (vida)</option>
             <option value="hpTemp" {{#if (eq act.variableCost.resource "hpTemp")}}selected{{/if}}>Sobrevida</option>
             <option value="heroic" {{#if (eq act.variableCost.resource "heroic")}}selected{{/if}}>PH (heroico)</option>
+            <option value="none" {{#if (eq act.variableCost.resource "none")}}selected{{/if}}>Nenhum (só escolher o valor)</option>
           </select>
         </label>
         <label>Mínimo
           <input type="text" value="{{act.variableCost.min}}" title="O menor gasto aceito. Aceita fórmula com @variáveis." name="system.actions.{{i}}.variableCost.min"/>
         </label>
+        {{#if (eq act.variableCost.resource "none")}}
+        <label>Máximo
+          <input type="text" value="{{act.variableCost.max}}" title="O maior valor aceito. Sem recurso não há &quot;o que o personagem tiver&quot;: vazio ou 0 = sem limite." name="system.actions.{{i}}.variableCost.max" placeholder="sem limite"/>
+        </label>
+        {{else}}
         <label>Máximo
           <input type="text" value="{{act.variableCost.max}}" title="O maior gasto aceito. Vazio ou 0 = o que o personagem tiver." name="system.actions.{{i}}.variableCost.max" placeholder="o que tiver"/>
         </label>
+        {{/if}}
       </div>
       <div class="lig-item-row">
         <label>Dano +
@@ -563,7 +570,7 @@
           <input type="text" value="{{act.variableCost.label}}" title="O que aparece escrito na caixa que pergunta o gasto. Vazio = o sistema resume sozinho." name="system.actions.{{i}}.variableCost.label" placeholder="Cada PM amplia a explosão"/>
         </label>
       </div>
-      <p class="lig-hint">Nas fórmulas, <strong>@gasto</strong> é quanto a pessoa escolheu gastar, e valem as @variáveis do personagem (@nivel, @mente...). O gasto se soma ao custo fixo acima quando os dois são do mesmo recurso.</p>
+      <p class="lig-hint">Nas fórmulas, <strong>@gasto</strong> é quanto a pessoa escolheu gastar, e valem as @variáveis do personagem (@nivel, @mente...). O gasto se soma ao custo fixo acima quando os dois são do mesmo recurso.{{#if (eq act.variableCost.resource "none")}} Com <strong>Nenhum</strong>, a caixa só pergunta o valor: ele amplia o que estiver marcado aqui, e nenhum recurso sai da ficha.{{/if}}</p>
     </div>
 
     {{!-- ATIVAÇÕES PRÉVIAS: o que entra em jogo antes desta ação rolar --}}
@@ -1204,13 +1211,46 @@
     {{!-- CONJURAÇÃO DE EQUIPAMENTOS: o mesmo arranjo, para coisas --}}
     <div class="lig-summon-section">
       <div class="lig-subtitle">Conjuração (invocar equipamentos)</div>
-      {{#if act.itemSummons.length}}
+      <div class="lig-item-row lig-itemsummon-conj">
+        <label class="lig-inline-check" title="Põe no cardápio os equipamentos marcados como conjuráveis — o botão 🎒 no topo da ficha de um equipamento da barra lateral de Itens.">
+          <input type="checkbox" name="system.actions.{{i}}.itemSummonConjuraveis" {{checked act.itemSummonConjuraveis}}/> Oferecer os equipamentos conjuráveis (🎒)
+        </label>
+      </div>
+      {{#if (or act.itemSummons.length act.itemSummonConjuraveis)}}
       <div class="lig-item-row lig-summon-geral">
-        <label title="Vale para todo equipamento que marcar &quot;geral&quot;. Aceita fórmula: @nivel, ceil(@nivel/3), @gasto.">Quantos (geral)
+        <label title="O que acontece ao usar a ação: sai tudo o que está na lista, ou uma caixa pergunta qual (apenas 1) ou quais (vários) conjurar.">Na hora de usar
+          <select name="system.actions.{{i}}.itemSummonPick">
+            {{#unless act.itemSummonConjuraveis}}<option value="all" {{#if (eq act.itemSummonPick "all")}}selected{{/if}}>Sai tudo o que está na lista</option>{{/unless}}
+            <option value="one" {{#if (eq act.itemSummonPick "one")}}selected{{/if}}>Escolher apenas 1</option>
+            <option value="many" {{#if (eq act.itemSummonPick "many")}}selected{{/if}}>Escolher vários</option>
+          </select>
+        </label>
+        <label title="Vale para os conjuráveis e para todo equipamento que marcar &quot;geral&quot;. Aceita fórmula: @nivel, ceil(@nivel/3), @gasto.">Quantos (geral)
           <input type="text" name="system.actions.{{i}}.itemSummonCount" value="{{act.itemSummonCount}}"/>
         </label>
-        <p class="lig-hint">Cada equipamento segue este número ou o próprio, pela caixinha "geral" da linha dele.</p>
       </div>
+      {{/if}}
+      {{#if act.itemSummonConjuraveis}}
+      <div class="lig-item-row lig-itemsummon-conj-cfg">
+        <label title="Onde os equipamentos conjuráveis aparecem.">Onde (conjuráveis)
+          <select name="system.actions.{{i}}.itemSummonWhere">
+            <option value="self" {{#if (eq act.itemSummonWhere "self")}}selected{{/if}}>Na minha ficha</option>
+            <option value="target" {{#if (eq act.itemSummonWhere "target")}}selected{{/if}}>Na ficha do alvo</option>
+            <option value="ground" {{#if (eq act.itemSummonWhere "ground")}}selected{{/if}}>No chão (token no mapa)</option>
+          </select>
+        </label>
+        <label title="Quanto o equipamento conjurável dura. Vencido o prazo, ele some sozinho — da ficha ou do mapa.">Duração
+          <select name="system.actions.{{i}}.itemSummonDurationMode">
+            {{selectOptions ../durationModes selected=act.itemSummonDurationMode}}
+          </select>
+        </label>
+        {{#if (eq act.itemSummonDurationMode "rounds")}}
+        <label title="Quantas rodadas. 0 = fica até ser removido à mão.">Rodadas
+          <input type="text" name="system.actions.{{i}}.itemSummonRounds" value="{{act.itemSummonRounds}}"/>
+        </label>
+        {{/if}}
+      </div>
+      <p class="lig-hint">Os conjuráveis entram no cardápio com este lugar, esta duração e o número geral. Um equipamento que também esteja na lista abaixo usa a configuração da linha dele.</p>
       {{/if}}
       {{#each act.itemSummons as |isum isi|}}
       <div class="lig-summon-row {{#unless isum.enabled}}off{{/unless}}">
@@ -1259,8 +1299,8 @@
       <div class="lig-itemsummon-drop" data-action-index="{{i}}">
         Arraste aqui os equipamentos que esta ação conjura
       </div>
-      {{#if act.itemSummons.length}}
-      <p class="lig-hint">Sai um de cada entrada ativa, na quantidade dela. No chão, você escolhe onde cada cópia cai — e ela vira um token com o ícone do equipamento, que dá para pegar, mover e quebrar como qualquer equipamento largado.</p>
+      {{#if (or act.itemSummons.length act.itemSummonConjuraveis)}}
+      <p class="lig-hint">{{#if (eq act.itemSummonPick "many")}}Na hora de usar, uma caixa pergunta <strong>quais</strong> conjurar — marque quantos quiser; cada um sai na quantidade dele.{{else if (or act.itemSummonConjuraveis (eq act.itemSummonPick "one"))}}Na hora de usar, uma caixa pergunta <strong>qual</strong> equipamento conjurar — sai um só, na quantidade dele.{{else}}Sai um de cada entrada ativa, na quantidade dela.{{/if}} No chão, você escolhe onde cada cópia cai — e ela vira um token com o ícone do equipamento, que dá para pegar, mover e quebrar como qualquer equipamento largado.</p>
       {{/if}}
     </div>
 

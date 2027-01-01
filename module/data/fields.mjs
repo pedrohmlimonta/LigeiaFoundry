@@ -939,13 +939,15 @@ export function actionEntryField() {
     // magia que "você pode canalizar mais mana para ampliar".
     variableCost: new fields.SchemaField({
       enabled: new fields.BooleanField({ initial: false }),
-      // Qual recurso é gasto na escolha.
+      // Qual recurso é gasto na escolha. "none" = NENHUM: a caixa pergunta o
+      // valor (entre o mínimo e o máximo) e o @gasto amplia o que tiver de
+      // ampliar, mas nada sai da ficha — o custo básico já pagou tudo.
       resource: new fields.StringField({
         initial: "mp",
-        choices: ["mp", "hp", "hpTemp", "heroic"],
+        choices: ["mp", "hp", "hpTemp", "heroic", "none"],
       }),
       // Mínimo e máximo que a caixa aceita (fórmula com @variáveis).
-      // Máximo vazio ou 0 = o que o personagem tiver.
+      // Máximo vazio ou 0 = o que o personagem tiver (sem recurso: sem teto).
       min: new fields.StringField({ blank: true, initial: "1" }),
       max: new fields.StringField({ blank: true, initial: "" }),
       // Rótulo da caixa, para explicar o que o gasto faz.
@@ -1036,6 +1038,18 @@ export function actionEntryField() {
     // e ONDE ele aparece: na ficha de quem conjurou, na do alvo, ou no chão
     // (e aí vira um token no mapa, como um equipamento largado).
     itemSummonCount: new fields.StringField({ blank: true, initial: "1" }),
+    // NA HORA DE USAR: sai tudo o que está na lista ("all", o de sempre) ou
+    // uma caixa pergunta — apenas 1 ("one") ou vários ("many").
+    itemSummonPick: new fields.StringField({ initial: "all", choices: ["all", "one", "many"] }),
+    // Oferece também os equipamentos marcados como CONJURÁVEIS (o 🎒 no topo
+    // da ficha do item), com o lugar e a duração abaixo e o número geral.
+    itemSummonConjuraveis: new fields.BooleanField({ initial: false }),
+    itemSummonWhere: new fields.StringField({ initial: "self", choices: ["self", "target", "ground"] }),
+    itemSummonDurationMode: new fields.StringField({
+      initial: "scene",
+      choices: ["rounds", "turns", "scene", "hour", "day", "week", "month", "year", "permanent"],
+    }),
+    itemSummonRounds: new fields.StringField({ blank: true, initial: "0" }),
     itemSummons: new fields.ArrayField(
       new fields.SchemaField({
         itemUuid: new fields.StringField({ blank: true, initial: "" }),

@@ -1844,6 +1844,8 @@ export async function promptVariableCost(actor, item, action) {
 
   const min = Math.max(0, Math.round(resolveEffectValue(vc.min, actor)));
   const maxCfg = Math.max(0, Math.round(resolveEffectValue(vc.max, actor)));
+  // Com "Nenhum" recurso a caixa nem olha o disponível: o teto é o máximo
+  // da ação (ver pedirGastoVariavel).
   const disponivel = recursoAtual(actor, vc.resource);
 
   // Sem permissão para gastar (o Mestre rolando pelo NPC de outro, por
@@ -1869,8 +1871,9 @@ export function resumoDoGasto(vc) {
   if (String(vc?.areaBonus || "").trim()) partes.push(`área +${vc.areaBonus}m`);
   if (String(vc?.rangeBonus || "").trim()) partes.push(`alcance +${vc.rangeBonus}m`);
   if (String(vc?.rollBonus || "").trim()) partes.push(`rolagem +${vc.rollBonus}`);
-  if (!partes.length) return "Escolha quanto gastar.";
-  return `Cada escolha amplia: ${partes.join(", ")} (@gasto = o que você gastar).`;
+  const semRecurso = vc?.resource === "none";
+  if (!partes.length) return semRecurso ? "Escolha o valor." : "Escolha quanto gastar.";
+  return `Cada escolha amplia: ${partes.join(", ")} (@gasto = ${semRecurso ? "o valor escolhido" : "o que você gastar"}).`;
 }
 
 /**
@@ -2014,8 +2017,14 @@ export async function spendActionCosts(actor, action, gastoVar = null) {
   somar("hp", resolveEffectValue(action.costHp, actor));
   somar("heroic", resolveEffectValue(action.costHeroic, actor));
   const canalizado = Math.max(0, Math.round(Number(gastoVar?.amount) || 0));
-  if (canalizado > 0) somar(gastoVar.resource, canalizado);
-  if (!total.size) return "";
+  // Sem recurso, o valor escolhido não sai de lugar nenhum: só aparece no
+  // cartão, para a mesa saber quanto a ação ampliou.
+  const semRecurso = gastoVar?.resource === "none";
+  if (canalizado > 0 && !semRecurso) somar(gastoVar.resource, canalizado);
+  const escolha = semRecurso && canalizado > 0
+    ? `<div class="lig-cost-line">Valor escolhido: <strong>${canalizado}</strong> <span class="lig-cond-note">(sem gastar recurso)</span></div>`
+    : "";
+  if (!total.size) return escolha;
 
   const rotulo = (key) => (canalizado > 0 && key === gastoVar.resource
     ? `${total.get(key)} ${resLabel(key)} <span class="lig-cond-note">(${canalizado} canalizado)</span>`
@@ -2023,7 +2032,7 @@ export async function spendActionCosts(actor, action, gastoVar = null) {
   const parts = [...total.keys()].map(rotulo);
 
   if (!actor.isOwner) {
-    return `<div class="lig-cost-line muted">Custo: ${parts.join(", ")} (não aplicado)</div>`;
+    return `<div class="lig-cost-line muted">Custo: ${parts.join(", ")} (não aplicado)</div>${escolha}`;
   }
 
   const update = {};
@@ -2036,7 +2045,7 @@ export async function spendActionCosts(actor, action, gastoVar = null) {
     else if (actor.system?.resources?.[key]) update[`system.resources.${key}.value`] = alvo;
   }
   if (Object.keys(update).length) await actor.update(update);
-  return `<div class="lig-cost-line">Custo: ${parts.join(", ")}${insufficient ? ' <span class="lig-insufficient">(recurso insuficiente!)</span>' : ""}</div>`;
+  return `<div class="lig-cost-line">Custo: ${parts.join(", ")}${insufficient ? ' <span class="lig-insufficient">(recurso insuficiente!)</span>' : ""}</div>${escolha}`;
 }
 
 /**

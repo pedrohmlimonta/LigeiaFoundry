@@ -67,19 +67,34 @@ export function currentTargetActors() {
  * @returns {Promise<number|null>} quanto gastar, ou null se cancelou
  */
 export async function pedirGastoVariavel(actor, { titulo, recurso, min, max, disponivel, explica }) {
+  // NENHUM RECURSO: a caixa só pergunta o valor — nada a descontar, nada a
+  // conferir na ficha; o teto é o máximo da ação (sem ele, não há teto).
+  const semRecurso = recurso === "none";
   const nomes = { mp: "PM", hp: "PV", hpTemp: "PV temporário", heroic: "PH" };
-  const curto = nomes[recurso] || recurso;
-  const teto = max > 0 ? Math.min(max, disponivel) : disponivel;
+  const curto = semRecurso ? "" : (nomes[recurso] || recurso);
+  const teto = semRecurso
+    ? (max > 0 ? max : Infinity)
+    : (max > 0 ? Math.min(max, disponivel) : disponivel);
 
   // Sem recurso suficiente nem para o mínimo, nem adianta perguntar.
   if (teto < min) {
-    ui.notifications?.warn(`${actor?.name || "O personagem"} não tem ${min} ${curto} para usar ${titulo}.`);
+    ui.notifications?.warn(semRecurso
+      ? `${titulo}: o máximo (${max}) é menor que o mínimo (${min}).`
+      : `${actor?.name || "O personagem"} não tem ${min} ${curto} para usar ${titulo}.`);
     return null;
   }
 
+  const limite = Number.isFinite(teto) ? ` max="${teto}"` : "";
   const escolhido = await foundry.applications.api.DialogV2.wait({
-    window: { title: `${titulo} — quanto gastar` },
-    content: `
+    window: { title: `${titulo} — ${semRecurso ? "escolha o valor" : "quanto gastar"}` },
+    content: semRecurso
+      ? `
+      <p class="lig-hint">${explica || "Escolha o valor."}</p>
+      <label>Valor
+        <input type="number" name="gasto" value="${min}" min="${min}"${limite} step="1" autofocus/>
+      </label>
+      <p class="lig-hint">Não gasta recurso · mínimo ${min}${max > 0 ? ` · máximo ${max}` : ""}</p>`
+      : `
       <p class="lig-hint">${explica || `Escolha quanto ${curto} canalizar.`}</p>
       <label>Gastar (${curto})
         <input type="number" name="gasto" value="${min}" min="${min}" max="${teto}" step="1" autofocus/>
@@ -245,6 +260,79 @@ export async function pedirCriaturaConjurada(cardapio, marcado = 0) {
   }).catch(() => null);
 
   return typeof out === "number" ? out : null;
+}
+
+/**
+ * O cardápio de EQUIPAMENTOS de uma ação, na hora de usar.
+ *
+ * "one": um só — rádio, com o primeiro já marcado. "many": vários —
+ * caixinhas, com os da própria ação já marcados e os conjuráveis não (eles
+ * são o "a mais" que se escolhe). Cada linha diz onde o equipamento aparece.
+ */
+export function htmlDoCardapioDeEquipamentos(menu, modo = "one") {
+  const esc = (s) => (foundry?.utils?.escapeHTML ? foundry.utils.escapeHTML(String(s ?? "")) : String(s ?? ""));
+  const ONDE = { self: "na sua ficha", target: "na ficha do alvo", ground: "no chão" };
+  const tipo = modo === "one" ? "radio" : "checkbox";
+  let ordem = 0;
+  const linha = (e) => {
+    const k = ordem++;
+    const marcado = modo === "one" ? k === 0 : !e.conjuravel;
+    const quantas = String(e.countEff ?? e.count ?? "1").trim();
+    const nQuantas = quantas && quantas !== "1" ? ` <span class="lig-rd-sub">(${esc(quantas)})</span>` : "";
+    const img = e.img ? `<img src="${esc(e.img)}" alt="" width="22" height="22" style="border:none;vertical-align:middle"/> ` : "";
+    return `
+      <label class="lig-rd-pick">
+        <input type="${tipo}" name="equipamento" value="${esc(String(e.index))}" ${marcado ? "checked" : ""}/>
+        <span>${img}<strong>${esc(e.itemName || "(item removido)")}</strong>${nQuantas} <span class="lig-rd-sub">· ${ONDE[e.where] || ONDE.self}</span></span>
+      </label>`;
+  };
+  const grupo = (titulo, lista) => (lista.length
+    ? `<p class="lig-rd-hint"><strong>${titulo}</strong></p>${lista.map(linha).join("")}`
+    : "");
+  const proprios = menu.filter((e) => !e.conjuravel);
+  const conjuraveis = menu.filter((e) => e.conjuravel);
+  const dica = modo === "one"
+    ? "Escolha o equipamento que esta ativação conjura."
+    : "Marque os equipamentos que esta ativação conjura — quantos quiser.";
+  return `<form class="lig-roll-dialog" autocomplete="off">
+      <p class="lig-rd-hint">${dica}</p>
+      ${grupo("Da ação", proprios)}
+      ${grupo("Conjuráveis", conjuraveis)}
+    </form>`;
+}
+
+/** O que foi marcado na caixa do cardápio de equipamentos (as chaves). */
+export function lerEquipamentosEscolhidos(form) {
+  return [...(form?.querySelectorAll?.('input[name="equipamento"]:checked') ?? [])].map((el) => String(el.value));
+}
+
+/**
+ * Pergunta QUAIS equipamentos conjurar (um só, ou vários).
+ * @returns {Promise<string[]|null>} as chaves escolhidas, ou null se desistiu
+ */
+export async function pedirEquipamentosConjurados(menu, modo = "one") {
+  const DV2 = foundry?.applications?.api?.DialogV2;
+  // Sem caixa: o que viria marcado nela.
+  if (!DV2?.wait) {
+    return modo === "one"
+      ? [String(menu[0]?.index)]
+      : menu.filter((e) => !e.conjuravel).map((e) => String(e.index));
+  }
+  const out = await DV2.wait({
+    window: { title: modo === "one" ? "Conjuração — qual equipamento?" : "Conjuração — quais equipamentos?" },
+    classes: ["ligeia", "lig-roll-dialog-window"],
+    content: htmlDoCardapioDeEquipamentos(menu, modo),
+    buttons: [
+      {
+        action: "ok", label: "Conjurar", icon: "fas fa-wand-sparkles", default: true,
+        callback: (event, button) => lerEquipamentosEscolhidos(button.form),
+      },
+      { action: "cancel", label: "Cancelar", icon: "fas fa-times", callback: () => null },
+    ],
+    rejectClose: false,
+    close: () => null,
+  }).catch(() => null);
+  return Array.isArray(out) ? out : null;
 }
 
 /**

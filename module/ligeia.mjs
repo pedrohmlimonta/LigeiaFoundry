@@ -7,6 +7,7 @@ import { LigeiaActor } from "./documents/actor.mjs";
 import { LigeiaItem } from "./documents/item.mjs";
 import { LigeiaCombatant } from "./documents/combatant.mjs";
 import { LigeiaCharacterSheet } from "./sheets/character-sheet.mjs";
+import { LigeiaObjetoSheet } from "./sheets/objeto-sheet.mjs";
 // Ficha alternativa "Elegante" (abas + barras + favoritos). Agora parte do
 // sistema: importar aqui faz ela se registrar (init) e pré-carregar partials.
 import "./sheets/ficha-elegante.mjs";
@@ -467,9 +468,18 @@ Hooks.once("init", function () {
   // A ficha básica continua disponível, mas NÃO é mais a padrão: a "Ficha
   // Elegante" (registrada em ./sheets/ficha-elegante.mjs) é a padrão.
   DSC.registerSheet(Actor, "ligeia-rpg", LigeiaCharacterSheet, {
-    types: ["personagem", "npc", "veiculo", "objeto"],
+    types: ["personagem", "npc", "veiculo"],
     makeDefault: false,
     label: "Ligeia — Ficha de Personagem (clássica)",
+  });
+
+  // EQUIPAMENTO NO CHÃO: a ficha do objeto é a ficha do equipamento que ele
+  // carrega, a mesma dos equipamentos nas fichas (ver objeto-sheet.mjs). É a
+  // única registrada para "objeto", para nenhuma ficha de criatura abrir.
+  DSC.registerSheet(Actor, "ligeia-rpg", LigeiaObjetoSheet, {
+    types: ["objeto"],
+    makeDefault: true,
+    label: "Ligeia — Equipamento no chão (ficha do equipamento)",
   });
 
   // Folhas de Item

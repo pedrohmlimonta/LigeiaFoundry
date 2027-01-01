@@ -224,6 +224,49 @@ async function pastaDoChao() {
   }
 }
 
+/**
+ * O equipamento no chão mudou de NOME ou de IMAGEM — pela ficha dele, que é
+ * a que abre para o que está no chão. A ficha avulsa e o token acompanham,
+ * para o mapa seguir mostrando o que ele é.
+ *
+ * @returns {Promise<boolean>} se havia o que acompanhar
+ */
+export async function sincronizarChaoComEquipamento(item, mudou = {}) {
+  const chao = item?.parent;
+  if (!isGroundItem(chao) || item.type !== "equipamento") return false;
+  const doAtor = {};
+  const doToken = {};
+  if (mudou?.name !== undefined) {
+    doAtor.name = item.name;
+    doToken.name = item.name;
+  }
+  if (mudou?.img !== undefined) {
+    doAtor.img = item.img;
+    doToken["texture.src"] = item.img;
+  }
+  if (!Object.keys(doAtor).length) return false;
+
+  // Token não ligado (o normal): a ficha do token mora nele; muda ela e o
+  // próprio token, que é o que aparece no mapa.
+  if (chao.isToken) {
+    await chao.update(doAtor);
+    if (chao.token) await chao.token.update(doToken);
+    return true;
+  }
+  // A ficha avulsa do mundo (aberta pela barra lateral): ela, o protótipo e
+  // o token que aponta para ela.
+  const proto = {};
+  if (doToken.name !== undefined) proto["prototypeToken.name"] = doToken.name;
+  if (doToken["texture.src"] !== undefined) proto["prototypeToken.texture.src"] = doToken["texture.src"];
+  await chao.update({ ...doAtor, ...proto });
+  for (const sc of globalThis.game?.scenes ?? []) {
+    const daFicha = [...(sc.tokens ?? [])].filter((t) =>
+      (t.getFlag?.(FLAG, "groundActorId") ?? t.flags?.[FLAG]?.groundActorId) === chao.id);
+    if (daFicha.length) await sc.updateEmbeddedDocuments("Token", daFicha.map((t) => ({ _id: t.id, ...doToken })));
+  }
+  return true;
+}
+
 /* ======================================================================== */
 /*  Pegar                                                                   */
 /* ======================================================================== */
@@ -599,6 +642,14 @@ export function registerGroundItemHooks() {
 
   // O botão de pegar, no HUD do equipamento.
   Hooks.on("renderTokenHUD", (hud, html) => montarBotaoDeMao(hud, html));
+
+  // A FICHA DO CHÃO É A DO EQUIPAMENTO: mudar o nome ou a imagem dele ali
+  // muda também o token. Só quem fez a mudança acompanha (e pode).
+  Hooks.on("updateItem", (item, mudou, opcoes, userId) => {
+    if (userId !== globalThis.game?.user?.id) return;
+    sincronizarChaoComEquipamento(item, mudou).catch((e) =>
+      console.warn("Ligeia RPG | o token no chão não acompanhou o equipamento:", e));
+  });
 
   // UM EQUIPAMENTO NÃO ENTRA EM COMBATE. Sem isto, um Ctrl+A seguido de
   // "adicionar ao combate" encheria a iniciativa de tralha do chão.

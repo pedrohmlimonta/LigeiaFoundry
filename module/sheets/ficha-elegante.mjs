@@ -217,8 +217,9 @@ Hooks.once("init", () => {
   if (!Handlebars.helpers.or) Handlebars.registerHelper("or", (...args) => args.slice(0, -1).some(Boolean));
 
   const DSC = foundry.applications.apps.DocumentSheetConfig;
+  // Sem "objeto": o equipamento no chão abre a ficha do equipamento.
   DSC.registerSheet(Actor, "ligeia-rpg", LigeiaFichaElegante, {
-    types: ["personagem", "npc", "veiculo", "objeto"],
+    types: ["personagem", "npc", "veiculo"],
     makeDefault: true,
     label: "Ligéia — Ficha Elegante (abas)",
   });
