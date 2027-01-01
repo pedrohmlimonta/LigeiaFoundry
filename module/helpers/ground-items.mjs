@@ -25,8 +25,10 @@
  *
  * PEGAR
  * ---------------------------------------------------------------------------
- * Quem fica adjacente ao equipamento vê uma mãozinha sobre ele. Um clique
- * leva o equipamento para a ficha e apaga o que estava no mapa.
+ * Botão direito no equipamento: no HUD aparece uma MÃO, com a cara dos
+ * outros controles. Jogador: o equipamento vai para a ficha dele que está ao
+ * lado. Mestre: uma caixa lista as fichas ao lado do equipamento e ele
+ * escolhe quem recebe. Na ficha, ele sai do mapa — nada fica em dobro.
  */
 
 import { metersToPx, centerOf, pickPoint } from "./movement.mjs";
@@ -370,64 +372,80 @@ export function tokenDoAtor(actor) {
   return ativos[0]?.document || ativos[0] || null;
 }
 
-/**
- * Os equipamentos no chão que este usuário pode pegar agora: os que estão
- * ao lado de algum token dele.
- * @returns {Array<{token:object, dono:Actor}>}
- */
-export function aoAlcanceDaMao() {
-  const meus = (globalThis.canvas?.tokens?.placeables || []).filter(
-    (t) => t.actor && !isGroundItem(t.actor) && t.actor.isOwner,
-  );
-  if (!meus.length) return [];
-  const out = [];
-  for (const t of globalThis.canvas?.tokens?.placeables || []) {
-    if (!isGroundItem(t.actor)) continue;
-    const perto = meus.find((m) => tokensAdjacent(m, t));
-    if (perto) out.push({ token: t, dono: perto.actor });
-  }
-  return out;
-}
-
 /* ======================================================================== */
-/*  A mãozinha e o arraste                                                  */
+/*  A mão no HUD (botão direito no equipamento)                             */
 /* ======================================================================== */
 
-/** Nome do filho PIXI que marca "dá para pegar". */
-const MARCA = "ligeiaMarcaPegar";
-
 /**
- * Os candidatos a receber um equipamento do chão: todo token da cena que
- * não seja tralha. O que está ao lado vem primeiro, e marcado como tal.
+ * As fichas AO LADO de um equipamento no chão — quem pode recebê-lo. Cada
+ * ficha uma vez (um personagem com dois tokens não aparece duas vezes), e a
+ * tralha do chão nunca conta.
+ *
+ * @param {Token} alvoToken  o token do equipamento
+ * @param {object} [opts]
+ * @param {boolean} [opts.soAsMinhas=false]  só as fichas de quem clica
+ * @returns {Array<{actor:Actor, nome:string}>}
  */
-export function candidatosParaReceber(alvoToken) {
+export function fichasAoLado(alvoToken, { soAsMinhas = false } = {}) {
   const vistos = new Set();
   const out = [];
   for (const t of globalThis.canvas?.tokens?.placeables || []) {
     const a = t.actor;
-    if (!a || isGroundItem(a) || vistos.has(a.id)) continue;
-    vistos.add(a.id);
-    out.push({
-      actor: a,
-      nome: t.document?.name || a.name,
-      perto: alvoToken ? tokensAdjacent(t, alvoToken) : false,
-    });
+    if (!a || isGroundItem(a)) continue;
+    const chave = a.uuid || a.id;
+    if (vistos.has(chave)) continue;
+    if (soAsMinhas && !a.isOwner) continue;
+    if (!tokensAdjacent(t, alvoToken)) continue;
+    vistos.add(chave);
+    out.push({ actor: a, nome: t.document?.name || a.name });
   }
-  out.sort((x, y) => (y.perto ? 1 : 0) - (x.perto ? 1 : 0));
   return out;
 }
 
 /**
- * O CLIQUE NA MÃOZINHA, de ponta a ponta.
+ * Quem recebe o equipamento ao clicar na mão.
  *
- * Jogador: o equipamento vai para a ficha dele — a do token que ele tem ao
- * lado da coisa no chão. Mestre: ele não está pegando, está entregando, e a
- * caixa pergunta para quem dos tokens da cena vai.
+ * Mestre: ele não está pegando, está entregando — a caixa lista as fichas ao
+ * lado do equipamento e ele escolhe uma. Jogador: vai para a ficha DELE que
+ * está ao lado (a do personagem dele, se estiver); com mais de uma ficha sua
+ * ao lado, a caixa pergunta qual.
  *
- * Qualquer tropeço vira aviso na tela. Um clique que não faz nada e não diz
+ * @param {Token} alvoToken
+ * @param {string} nomeDoItem
+ * @param {object} [opts]
+ * @param {Function} [opts.escolher]  a caixa (lista, nome, textos) → Actor|null
+ * @returns {Promise<Actor|null>}
+ */
+export async function quemRecebe(alvoToken, nomeDoItem = "o equipamento", { escolher = null } = {}) {
+  const mestre = !!globalThis.game?.user?.isGM;
+  const lista = fichasAoLado(alvoToken, { soAsMinhas: !mestre });
+  if (!lista.length) {
+    ui.notifications?.warn(mestre
+      ? `Não há nenhuma ficha ao lado de ${nomeDoItem} para receber.`
+      : `Chegue ao lado de ${nomeDoItem} com um token seu para pegar.`);
+    return null;
+  }
+  if (!mestre) {
+    const meu = globalThis.game?.user?.character;
+    const doPersonagem = meu ? lista.find((c) => c.actor === meu || c.actor?.id === meu.id) : null;
+    if (doPersonagem) return doPersonagem.actor;
+    if (lista.length === 1) return lista[0].actor;
+  }
+  const caixa = escolher ?? (await import("../apps/pickup-dialog.mjs")).escolherQuemRecebe;
+  return caixa(lista, nomeDoItem, mestre
+    ? { titulo: "Entregar equipamento", botao: "Entregar" }
+    : { titulo: "Pegar equipamento", botao: "Pegar" });
+}
+
+/**
+ * O CLIQUE NA MÃO, de ponta a ponta: decide quem recebe, põe o equipamento
+ * na ficha dele e tira o token do mapa (pegarEquipamento faz as duas coisas,
+ * nessa ordem — se a ficha não aceitar, nada some do chão).
+ *
+ * Qualquer tropeço vira aviso na tela: um clique que não faz nada e não diz
  * por quê é pior do que um que recusa.
  */
-export async function cliqueDaMao(alvoToken) {
+export async function cliqueDaMao(alvoToken, { escolher = null } = {}) {
   try {
     const tokenDoc = alvoToken?.document || alvoToken;
     if (!isGroundItem(tokenDoc?.actor)) {
@@ -439,25 +457,8 @@ export async function cliqueDaMao(alvoToken) {
       ui.notifications?.warn("Não há equipamento nesta ficha para pegar.");
       return;
     }
-
-    let dono = null;
-    if (globalThis.game?.user?.isGM) {
-      const candidatos = candidatosParaReceber(alvoToken);
-      if (!candidatos.length) {
-        ui.notifications?.warn("Não há nenhum token na cena para receber.");
-        return;
-      }
-      const { escolherQuemRecebe } = await import("../apps/pickup-dialog.mjs");
-      dono = await escolherQuemRecebe(candidatos, eq.name);
-      if (!dono) return; // desistiu
-    } else {
-      dono = quemPega(alvoToken);
-      if (!dono) {
-        ui.notifications?.warn("Chegue ao lado com um token seu para pegar isto.");
-        return;
-      }
-    }
-
+    const dono = await quemRecebe(alvoToken, eq.name, { escolher });
+    if (!dono) return; // ninguém ao lado, ou desistiu na caixa
     const r = await pegarEquipamento(dono, tokenDoc);
     if (r?.ok) ui.notifications?.info(`${dono.name} pegou ${r.nome}.`);
     else ui.notifications?.warn(`Não deu para pegar: ${r?.motivo || "motivo desconhecido"}.`);
@@ -468,112 +469,38 @@ export async function cliqueDaMao(alvoToken) {
 }
 
 /**
- * Quem recebe o equipamento ao clicar na mãozinha.
+ * O BOTÃO DIREITO NO EQUIPAMENTO DO CHÃO vale para todos.
  *
- * O token SELECIONADO tem a palavra final — é assim que o Mestre põe uma
- * coisa do mapa na ficha de um jogador: marca o token dele e clica. Sem nada
- * selecionado, vale o token próprio que estiver ao lado.
+ * O Foundry só abre o HUD de um token para quem é dono dele — e da tralha do
+ * chão só o Mestre é dono. Sem isto, o jogador não teria onde clicar para
+ * pegar. Para quem não é dono, o HUD mostra só a mão (montarBotaoDeMao).
  *
- * @param {Token} alvoToken  o token do equipamento
- * @returns {Actor|null}
+ * @returns {boolean} se aplicou agora
  */
-export function quemPega(alvoToken) {
-  const marcado = (globalThis.canvas?.tokens?.controlled || [])
-    .find((t) => t.actor && !isGroundItem(t.actor));
-  if (marcado?.actor) return marcado.actor;
-  const perto = (globalThis.canvas?.tokens?.placeables || []).find(
-    (t) => t.actor && !isGroundItem(t.actor) && t.actor.isOwner && tokensAdjacent(t, alvoToken),
-  );
-  return perto?.actor || null;
+export function liberarHudDoChao(TokenClass = globalThis.CONFIG?.Token?.objectClass) {
+  const proto = TokenClass?.prototype;
+  if (!proto || proto._ligeiaHudDoChao) return false;
+  const original = proto._canHUD;
+  if (typeof original !== "function") return false;
+  proto._canHUD = function (user, event) {
+    if (isGroundItem(this.actor) && !this.document?.hidden) return true;
+    return original.call(this, user, event);
+  };
+  proto._ligeiaHudDoChao = true;
+  return true;
 }
 
 /**
- * Desenha (ou tira) a mãozinha sobre o token do equipamento.
+ * Põe a MÃO no HUD de um equipamento no chão.
  *
- * É desenhada com a MESMA CARA dos controles do HUD — quadrado escuro de
- * cantos redondos, borda clara, símbolo no meio — porque é o que ela é: um
- * botão. E é clicável: a área de toque é declarada à mão, que é justamente o
- * que faltava para o clique chegar antes.
+ * Ela sai com a cara dos outros controles: copia a tag e as classes de um
+ * botão que já está no HUD (o de alvo, de preferência) e entra na mesma
+ * coluna, depois dos outros — sem fixar nomes de classe que mudam de versão
+ * para versão do Foundry. NÃO leva data-action: o HUD é uma aplicação V2 e
+ * engole cliques em ações que não conhece; sem o atributo, o clique é nosso.
  *
- * Mesmo assim ela é o caminho confortável, não o único: o botão do HUD do
- * token faz a mesma coisa e não depende do desenho dar certo.
- */
-function desenharMao(tokenObj, mostrar) {
-  try {
-    const velho = tokenObj.children?.find?.((c) => c?.name === MARCA);
-    if (!mostrar) {
-      if (velho) velho.destroy({ children: true });
-      return;
-    }
-    if (velho) return;
-
-    const gs = globalThis.canvas?.grid?.size || 100;
-    const lado = Math.max(24, Math.round(gs * 0.34));
-    const botao = new PIXI.Container();
-    botao.name = MARCA;
-
-    const fundo = new PIXI.Graphics();
-    fundo.beginFill(0x000000, 0.65);
-    fundo.lineStyle(2, 0xf0f0e0, 0.85);
-    fundo.drawRoundedRect(0, 0, lado, lado, 5);
-    fundo.endFill();
-    botao.addChild(fundo);
-
-    const glifo = new PIXI.Text("✋", {
-      fontSize: Math.round(lado * 0.6),
-      fill: 0xf0f0e0,
-    });
-    glifo.anchor?.set?.(0.5, 0.5);
-    glifo.x = lado / 2;
-    glifo.y = lado / 2;
-    botao.addChild(glifo);
-
-    // Em cima do token, centralizado.
-    botao.x = Math.round(((tokenObj.w ?? gs) - lado) / 2);
-    botao.y = -lado - 4;
-
-    // Sem hitArea o clique não chega: um Container não tem área própria.
-    botao.hitArea = new PIXI.Rectangle(0, 0, lado, lado);
-    botao.eventMode = "static";
-    botao.cursor = "pointer";
-    const pegar = (ev) => {
-      ev?.stopPropagation?.();
-      cliqueDaMao(tokenObj);
-    };
-    botao.on("pointerdown", pegar);
-    botao.on("click", pegar);
-
-    tokenObj.addChild(botao);
-  } catch (e) {
-    // A mãozinha é conforto: sem ela, o botão do HUD continua lá.
-    console.warn("Ligeia RPG | não foi possível desenhar a mãozinha:", e);
-  }
-}
-
-/** Reavalia a marca de todos os equipamentos da cena. */
-export function atualizarMaos() {
-  const perto = new Map(aoAlcanceDaMao().map((p) => [p.token.id, p.dono]));
-  // O Mestre vê a mãozinha em tudo que está no chão: ele não precisa estar
-  // ao lado de nada para entregar uma coisa a alguém.
-  const mestre = !!globalThis.game?.user?.isGM;
-  for (const t of globalThis.canvas?.tokens?.placeables || []) {
-    if (!isGroundItem(t.actor)) continue;
-    desenharMao(t, mestre || perto.has(t.id));
-  }
-}
-
-/**
- * Põe o botão da mãozinha no HUD de um equipamento no chão.
- *
- * Duas coisas aqui são deliberadas:
- *
- * 1. O botão COPIA as classes de um irmão já existente no HUD. É o único
- *    jeito de ele sair idêntico aos outros sem fixar nomes de classe que
- *    mudam de versão para versão do Foundry.
- * 2. NÃO leva `data-action`. O HUD é uma aplicação V2 e intercepta cliques
- *    em elementos com esse atributo para despachá-los pela lista de ações
- *    dela; um nome que não está nessa lista é engolido, e o clique não
- *    chega aqui. Sem o atributo, o clique é nosso.
+ * Quem não é dono do equipamento (o jogador) vê SÓ a mão: os outros
+ * controles mexeriam numa ficha que não é dele.
  *
  * @param {TokenHUD} hud
  * @param {HTMLElement|jQuery} html
@@ -581,47 +508,68 @@ export function atualizarMaos() {
 export function montarBotaoDeMao(hud, html) {
   try {
     const tokenObj = hud?.object;
-    if (!isGroundItem(tokenObj?.actor)) return;
-    const raiz = html?.[0] ?? html;
+    const actor = hud?.actor ?? tokenObj?.actor;
+    if (!isGroundItem(actor)) return;
+    const raiz = html?.[0] ?? html ?? hud?.element;
     if (!raiz?.querySelector) return;
     if (raiz.querySelector(".lig-pick-up")) return;
 
-    // Um irmão para copiar: é o que garante o mesmo tamanho, a mesma borda
-    // e o mesmo fundo dos outros controles.
-    const irmao = raiz.querySelector(".control-icon");
-    const col = irmao?.parentElement
-      || raiz.querySelector(".col.left") || raiz.querySelector(".col.right")
-      || raiz.querySelector(".col") || raiz;
+    const irmao = raiz.querySelector(".col.right .control-icon")
+      ?? raiz.querySelector('[data-action="target"]')
+      ?? raiz.querySelector(".control-icon")
+      ?? raiz.querySelector("button[data-action]");
+    const coluna = irmao?.parentElement ?? raiz.querySelector(".col.right") ?? raiz;
 
-    const botao = document.createElement("div");
-    botao.className = irmao ? `${irmao.className} lig-pick-up` : "control-icon lig-pick-up";
+    const tag = String(irmao?.tagName || "BUTTON").toLowerCase() === "div" ? "div" : "button";
+    const botao = document.createElement(tag);
+    if (tag === "button") botao.type = "button";
+    botao.className = irmao?.className || "control-icon";
     botao.classList.remove("active");
+    botao.classList.add("lig-pick-up");
     botao.setAttribute("role", "button");
-    botao.innerHTML = '<i class="fa-solid fa-hand"></i>';
-
-    botao.dataset.tooltip = globalThis.game?.user?.isGM
-      ? "Entregar este equipamento a alguém da cena"
-      : "Pegar este equipamento (precisa estar ao lado)";
-    botao.title = botao.dataset.tooltip;
+    const mestre = !!globalThis.game?.user?.isGM;
+    botao.dataset.tooltip = mestre ? "Entregar a uma ficha ao lado" : "Pegar para a sua ficha";
+    botao.setAttribute("aria-label", botao.dataset.tooltip);
+    botao.innerHTML = '<i class="fa-solid fa-hand" inert></i>';
 
     const pegar = async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      ev.stopImmediatePropagation();
-      hud?.clear?.();
+      ev.stopImmediatePropagation?.();
+      try { await hud?.close?.(); } catch (e) { /* o HUD já fechou */ }
       await cliqueDaMao(tokenObj);
     };
-    // Os dois: o HUD do Foundry responde a um ou a outro conforme a versão.
     botao.addEventListener("click", pegar);
     botao.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-    col.appendChild(botao);
+    coluna.appendChild(botao);
+
+    if (!mestre && !actor.isOwner) soAMao(raiz, botao);
   } catch (e) {
-    console.warn("Ligeia RPG | não foi possível montar o botão de pegar:", e);
+    console.warn("Ligeia RPG | não foi possível montar a mão no HUD:", e);
   }
 }
 
-/** Liga o arraste para o mapa, a marca e o botão do HUD. */
+/**
+ * Esconde tudo do HUD menos a mão: em cada nível, do botão até a raiz, os
+ * irmãos somem. Funciona seja qual for o desenho das colunas do HUD.
+ */
+function soAMao(raiz, botao) {
+  raiz.classList?.add?.("lig-hud-so-mao");
+  let el = botao;
+  while (el && el !== raiz) {
+    const pai = el.parentElement;
+    for (const outro of pai?.children ?? []) {
+      if (outro !== el) outro.style.display = "none";
+    }
+    el = pai;
+  }
+}
+
+/** Liga o arraste para o mapa, a mão do HUD e o HUD para todos no chão. */
 export function registerGroundItemHooks() {
+  // O botão direito no equipamento do chão abre o HUD para qualquer um.
+  liberarHudDoChao();
+
   // ARRASTAR da ficha para o mapa: o equipamento cai onde for solto, desde
   // que dentro do alcance da Força de quem o largou.
   Hooks.on("dropCanvasData", (cv, data) => {
@@ -640,7 +588,7 @@ export function registerGroundItemHooks() {
     return false;
   });
 
-  // O botão de pegar, no HUD do equipamento.
+  // A mão de pegar, no HUD do equipamento (botão direito nele).
   Hooks.on("renderTokenHUD", (hud, html) => montarBotaoDeMao(hud, html));
 
   // A FICHA DO CHÃO É A DO EQUIPAMENTO: mudar o nome ou a imagem dele ali
@@ -658,20 +606,5 @@ export function registerGroundItemHooks() {
       || globalThis.canvas?.scene?.tokens?.get?.(dados?.tokenId)?.actor;
     if (isGroundItem(ator)) return false;
     return true;
-  });
-
-  // A marca acompanha quem anda, quem chega e quem sai.
-  for (const gancho of ["canvasReady", "createToken", "deleteToken", "controlToken"]) {
-    Hooks.on(gancho, () => atualizarMaos());
-  }
-  Hooks.on("updateToken", (doc, mudou) => {
-    if (mudou?.x === undefined && mudou?.y === undefined) return;
-    atualizarMaos();
-  });
-  Hooks.on("refreshToken", (tk) => {
-    if (!isGroundItem(tk?.actor)) return;
-    const pode = !!globalThis.game?.user?.isGM
-      || aoAlcanceDaMao().some((p) => p.token.id === tk.id);
-    desenharMao(tk, pode);
   });
 }

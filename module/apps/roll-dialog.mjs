@@ -283,7 +283,7 @@ export function htmlDoCardapioDeEquipamentos(menu, modo = "one") {
     return `
       <label class="lig-rd-pick">
         <input type="${tipo}" name="equipamento" value="${esc(String(e.index))}" ${marcado ? "checked" : ""}/>
-        <span>${img}<strong>${esc(e.itemName || "(item removido)")}</strong>${nQuantas} <span class="lig-rd-sub">· ${ONDE[e.where] || ONDE.self}</span></span>
+        <span>${img}<strong>${esc(e.itemName || "(item removido)")}</strong>${nQuantas}${e.dono ? ` <span class="lig-rd-sub">· de ${esc(e.dono)}</span>` : ""} <span class="lig-rd-sub">· ${ONDE[e.where] || ONDE.self}</span></span>
       </label>`;
   };
   const grupo = (titulo, lista) => (lista.length

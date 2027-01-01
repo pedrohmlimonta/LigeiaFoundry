@@ -2,9 +2,10 @@
  * PARA QUEM VAI O EQUIPAMENTO
  * ===========================================================================
  * Quando o Mestre pega uma coisa do chão, ele não está pegando para si: está
- * entregando. A caixa lista os tokens da cena e ele escolhe o dono.
+ * entregando. A caixa lista as fichas AO LADO do equipamento e ele escolhe.
  *
- * Jogador não vê esta caixa — o equipamento vai para a ficha dele e pronto.
+ * O jogador só vê esta caixa quando tem mais de uma ficha sua ao lado; com
+ * uma só, o equipamento vai para ela e pronto.
  */
 
 /** Escapa texto que vai para dentro do HTML da caixa. */
@@ -19,11 +20,15 @@ function esc(s) {
 /**
  * Pergunta para quem vai o equipamento.
  *
- * @param {Array<{actor:Actor, nome:string, img:string, perto:boolean}>} candidatos
+ * @param {Array<{actor:Actor, nome:string}>} candidatos  as fichas ao lado
  * @param {string} nomeDoItem
+ * @param {object} [textos]
+ * @param {string} [textos.titulo="Entregar equipamento"]
+ * @param {string} [textos.botao="Entregar"]
  * @returns {Promise<Actor|null>} nulo se desistir
  */
-export async function escolherQuemRecebe(candidatos, nomeDoItem = "o equipamento") {
+export async function escolherQuemRecebe(candidatos, nomeDoItem = "o equipamento",
+  { titulo = "Entregar equipamento", botao = "Entregar" } = {}) {
   const lista = (candidatos || []).filter((c) => c?.actor);
   if (!lista.length) return null;
 
@@ -31,7 +36,6 @@ export async function escolherQuemRecebe(candidatos, nomeDoItem = "o equipamento
     <label class="lig-def-option">
       <input type="radio" name="quem" value="${i}" ${i === 0 ? "checked" : ""}/>
       <span class="lig-def-name">${esc(c.nome)}</span>
-      ${c.perto ? '<span class="lig-def-from">ao lado</span>' : ""}
     </label>`).join("");
 
   const content = `
@@ -49,12 +53,12 @@ export async function escolherQuemRecebe(candidatos, nomeDoItem = "o equipamento
   const DV2 = globalThis.foundry?.applications?.api?.DialogV2;
   if (DV2?.wait) {
     const out = await DV2.wait({
-      window: { title: "Entregar equipamento" },
+      window: { title: titulo },
       classes: ["ligeia"],
       content,
       buttons: [
         {
-          action: "ok", label: "Entregar", icon: "fa-solid fa-hand", default: true,
+          action: "ok", label: botao, icon: "fa-solid fa-hand", default: true,
           callback: (event, button) => ({ actor: escolher(button.form) }),
         },
         { action: "no", label: "Deixar no chão", icon: "fa-solid fa-xmark", callback: () => ({ actor: null }) },
@@ -71,11 +75,11 @@ export async function escolherQuemRecebe(candidatos, nomeDoItem = "o equipamento
   if (!DialogAntigo) return null;
   return new Promise((resolve) => {
     new DialogAntigo({
-      title: "Entregar equipamento",
+      title: titulo,
       content,
       buttons: {
         ok: {
-          label: "Entregar",
+          label: botao,
           callback: (html) => resolve(escolher(html?.[0]?.querySelector?.("form") || html?.[0])),
         },
         no: { label: "Deixar no chão", callback: () => resolve(null) },

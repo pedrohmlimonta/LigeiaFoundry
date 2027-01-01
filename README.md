@@ -812,14 +812,19 @@ o atingiu mande rolar outra coisa — não há esquiva nem bloqueio num objeto
 parado, nem reação. Cada acerto com dano tira **1 ponto**; em 0 ele quebra, e
 o token e a ficha avulsa somem com ele.
 
-**Pegar.** Quem fica adjacente vê uma **mãozinha** sobre o equipamento no
-mapa — desenhada com a cara dos controles do HUD, e clicável. O mesmo botão
-aparece também no **HUD do token** dele, junto dos outros controles e com as
-classes deles, para sair idêntico. Dois caminhos para a mesma coisa: se o
-desenho no mapa falhar numa versão do Foundry, o do HUD continua lá. Quem recebe é o token **selecionado** — é assim que o Mestre põe
-uma coisa do chão na ficha de um jogador: marca o token dele e clica. Sem
-nada selecionado, vale o token próprio que estiver ao lado. A adjacência é
-conferida na hora de pegar; só o Mestre entrega de qualquer distância.
+**Pegar.** **Botão direito** no equipamento: no HUD aparece uma **mão**,
+com a mesma cara dos outros controles (nada fica desenhado sobre o item no
+mapa). O HUD do que está no chão abre para todo mundo — para quem não é o
+Mestre, ele mostra só a mão.
+
+- **Jogador:** o equipamento vai para a **ficha dele que está ao lado** (a do
+  personagem dele, se estiver); com mais de uma ficha sua ao lado, uma caixa
+  pergunta qual. Sem nenhuma ao lado, um aviso pede para chegar perto.
+- **Mestre:** uma caixa lista as **fichas ao lado do equipamento** e ele
+  escolhe quem recebe.
+
+Ao entrar no inventário, o equipamento **sai do mapa** — token e ficha
+avulsa —, para não haver dois. Se a ficha não aceitar, nada some do chão.
 
 Um equipamento no chão **não entra em combate**: um Ctrl+A seguido de
 "adicionar ao combate" ignora o que é tralha do mapa.
@@ -887,15 +892,16 @@ Com uma opção só no cardápio, ela sai direto, sem caixa. Cada escolhido sai
 na quantidade dele (o número geral ou o próprio da linha).
 
 **Conjuráveis.** Como o 🐾 nas fichas de criatura, o botão **🎒 no topo da
-ficha** de um equipamento da barra lateral de Itens o marca como
-**conjurável** (o Mestre ou o dono; aceso, ele brilha). Uma ação com
+ficha** de um equipamento o marca como **conjurável** (o Mestre ou o dono;
+aceso, ele brilha) — tanto um da barra lateral de Itens quanto um que está
+dentro da ficha de alguém (a caixa mostra de quem é). Cópias iguais, com o
+mesmo nome e imagem, aparecem uma vez só. Uma ação com
 **"Oferecer os equipamentos conjuráveis"** marcada põe todos eles no
 cardápio, ao lado dos arrastados para ela — e aí a escolha é sempre na hora
 (apenas 1 ou vários). Os conjuráveis aparecem **onde** a ação mandar (na sua
 ficha, na do alvo ou no chão), com a duração dela e o número geral; um
 equipamento que também esteja na lista arrastada usa a configuração da linha
-dele. Vale para os equipamentos da barra lateral — os de compêndio, importe
-antes de marcar.
+dele. Os de compêndio não têm o botão: importe antes de marcar.
 
 ### Bônus em um item (e numa ação dele)
 O alvo **"Item desta ficha"** dá o efeito às ações de um item. O campo ao

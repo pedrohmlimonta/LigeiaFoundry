@@ -13,10 +13,11 @@
  * O que é conjurado leva uma marca com a duração. Quando o prazo vence, some
  * sozinho — da ficha onde estava ou do mapa, conforme onde nasceu.
  *
- * CONJURÁVEIS: o botão 🎒 no topo da ficha de um equipamento da barra lateral
- * o marca como conjurável, como o 🐾 faz com as criaturas. Uma ação que
- * "oferece os conjuráveis" põe esses equipamentos no cardápio, ao lado dos
- * arrastados para ela — com o lugar, a duração e o número geral da ação.
+ * CONJURÁVEIS: o botão 🎒 no topo da ficha de um equipamento o marca como
+ * conjurável, como o 🐾 faz com as criaturas — seja ele da barra lateral de
+ * Itens, seja de dentro da ficha de alguém. Uma ação que "oferece os
+ * conjuráveis" põe esses equipamentos no cardápio, ao lado dos arrastados
+ * para ela — com o lugar, a duração e o número geral da ação.
  *
  * NA HORA DE USAR, a ação pode soltar tudo o que está na lista (o de sempre)
  * ou perguntar: apenas 1, ou vários.
@@ -63,15 +64,21 @@ export function ehItemConjuravel(item) {
   return !!(item?.getFlag?.(FLAG, "conjuravel") ?? item?.flags?.[FLAG]?.conjuravel);
 }
 
+/** A ficha é uma das que guardam conjuráveis? (do mundo — não a do chão, nem a de um token avulso) */
+function fichaQueGuarda(actor) {
+  return !!actor && actor.documentName === "Actor" && actor.type !== "objeto" && !actor.isToken;
+}
+
 /**
  * Quem pode marcar, e onde: o Mestre ou o dono, num EQUIPAMENTO da barra
- * lateral — como o 🐾 das criaturas, que vale para as fichas do mundo. Não
- * num item dentro de uma ficha, nem de compêndio, nem numa cópia que já
- * nasceu de uma conjuração.
+ * lateral de Itens ou dentro de uma ficha do mundo. Não num de compêndio,
+ * nem no que está no chão, nem na ficha avulsa de um token, nem numa cópia
+ * que já nasceu de uma conjuração.
  */
 export function podeMarcarConjuravel(item, user = globalThis.game?.user) {
   if (!item || item.documentName !== "Item" || item.type !== "equipamento") return false;
-  if (item.parent || item.pack) return false;
+  if (item.pack) return false;
+  if (item.parent && !fichaQueGuarda(item.parent)) return false;
   if (marcaDe(item)?.conjurado) return false;
   return !!(user?.isGM || item.isOwner);
 }
@@ -96,11 +103,34 @@ export async function alternarItemConjuravel(item) {
   return novo;
 }
 
-/** Os equipamentos conjuráveis do mundo, por ordem de nome. */
-export function itensConjuraveis(itens = globalThis.game?.items) {
-  return [...(itens ?? [])]
-    .filter((i) => i?.type === "equipamento" && !i.parent && ehItemConjuravel(i) && !marcaDe(i)?.conjurado)
-    .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt"));
+/**
+ * Os equipamentos conjuráveis, por ordem de nome: os da barra lateral de
+ * Itens e os de dentro das fichas do mundo.
+ *
+ * Cópias iguais (mesmo nome e imagem — a espada do mundo que foi arrastada
+ * para três fichas) aparecem UMA vez: a do mundo, senão a de quem conjura,
+ * senão a primeira.
+ *
+ * @param {Iterable<Item>} [itens]   os da barra lateral
+ * @param {Iterable<Actor>} [atores] as fichas do mundo
+ * @param {Actor} [conjurador]       quem conjura (a cópia dele tem a vez)
+ */
+export function itensConjuraveis(itens = globalThis.game?.items, atores = globalThis.game?.actors, conjurador = null) {
+  const valido = (i) => i?.type === "equipamento" && ehItemConjuravel(i) && !marcaDe(i)?.conjurado;
+  const doMundo = [...(itens ?? [])].filter((i) => valido(i) && !i.parent);
+  const dasFichas = [];
+  for (const a of atores ?? []) {
+    if (!fichaQueGuarda(a)) continue;
+    for (const i of a.items ?? []) if (valido(i)) dasFichas.push(i);
+  }
+  const vez = (i) => (!i.parent ? 0 : (conjurador && i.parent === conjurador ? 1 : 2));
+  const unicos = new Map();
+  for (const i of [...doMundo, ...dasFichas]) {
+    const chave = `${i.name}\u0000${i.img || ""}`;
+    const ja = unicos.get(chave);
+    if (!ja || vez(i) < vez(ja)) unicos.set(chave, i);
+  }
+  return [...unicos.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), "pt"));
 }
 
 /**
@@ -126,6 +156,8 @@ export function entradasConjuraveis(action, itens = itensConjuraveis()) {
   const onde = ["self", "target", "ground"].includes(action?.itemSummonWhere) ? action.itemSummonWhere : "self";
   return [...(itens ?? [])].filter((i) => i?.uuid && !arrastados.has(i.uuid)).map((i, k) => ({
     itemUuid: i.uuid, itemName: i.name, img: i.img || "",
+    // De dentro de uma ficha: a caixa diz de quem é.
+    dono: i.parent?.name || "",
     where: onde,
     durationMode: action?.itemSummonDurationMode || "scene",
     rounds: String(action?.itemSummonRounds ?? "0"),
@@ -135,10 +167,10 @@ export function entradasConjuraveis(action, itens = itensConjuraveis()) {
 }
 
 /** O cardápio inteiro: a lista da ação e, se ela oferece, os conjuráveis. */
-export function cardapioCompleto(action, itens) {
+export function cardapioCompleto(action, itens, conjurador = null) {
   const proprios = cardapioDeEquipamentos(action);
   if (!action?.itemSummonConjuraveis) return proprios;
-  return [...proprios, ...entradasConjuraveis(action, itens ?? itensConjuraveis())];
+  return [...proprios, ...entradasConjuraveis(action, itens ?? itensConjuraveis(undefined, undefined, conjurador))];
 }
 
 /**
@@ -153,11 +185,12 @@ export function cardapioCompleto(action, itens) {
  * @param {boolean} [opts.perguntar=true]  quem usa pode responder à caixa?
  * @param {Function} [opts.pedir]  a caixa (menu, modo) → chaves | null
  * @param {Item[]} [opts.itens]    os conjuráveis (padrão: os do mundo)
+ * @param {Actor} [opts.conjurador] quem conjura (a cópia dele tem a vez)
  * @returns {Promise<object[]|null>} as entradas ([] = cardápio vazio; null =
  *          desistiu na caixa)
  */
-export async function escolherEquipamentos(action, { perguntar = true, pedir = null, itens } = {}) {
-  const menu = cardapioCompleto(action, itens);
+export async function escolherEquipamentos(action, { perguntar = true, pedir = null, itens, conjurador = null } = {}) {
+  const menu = cardapioCompleto(action, itens, conjurador);
   if (!menu.length) return [];
   const modo = modoDeEscolha(action);
   if (modo === "all") return menu;
@@ -200,11 +233,11 @@ export function marcaDeConjuracao(actor, action, prazo) {
  * @returns {Promise<string>}  as linhas para o cartão
  */
 export async function executarConjuracaoDeItens({ actor, action, alvos = [], gasto = 0, pedir = null }) {
-  const escolhidos = await escolherEquipamentos(action, { perguntar: !!actor?.isOwner, pedir });
+  const escolhidos = await escolherEquipamentos(action, { perguntar: !!actor?.isOwner, pedir, conjurador: actor });
   if (escolhidos === null) return ""; // desistiu na caixa
   if (!escolhidos.length) {
     return action?.itemSummonConjuraveis && !cardapioDeEquipamentos(action).length
-      ? `<div class="lig-summon-line muted">Nenhum equipamento conjurável — marque um com o 🎒 no topo da ficha dele (barra lateral de Itens).</div>`
+      ? `<div class="lig-summon-line muted">Nenhum equipamento conjurável — marque um com o 🎒 no topo da ficha dele.</div>`
       : "";
   }
 
