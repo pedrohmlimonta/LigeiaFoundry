@@ -1041,7 +1041,7 @@ export function actionEntryField() {
     // NA HORA DE USAR: sai tudo o que está na lista ("all", o de sempre) ou
     // uma caixa pergunta — apenas 1 ("one") ou vários ("many").
     itemSummonPick: new fields.StringField({ initial: "all", choices: ["all", "one", "many"] }),
-    // Oferece também os equipamentos marcados como CONJURÁVEIS (o 🎒 no topo
+    // Oferece também os equipamentos marcados como CONJURÁVEIS (a varinha no topo
     // da ficha do item), com o lugar e a duração abaixo e o número geral.
     itemSummonConjuraveis: new fields.BooleanField({ initial: false }),
     itemSummonWhere: new fields.StringField({ initial: "self", choices: ["self", "target", "ground"] }),

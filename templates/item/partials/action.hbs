@@ -1212,8 +1212,8 @@
     <div class="lig-summon-section">
       <div class="lig-subtitle">Conjuração (invocar equipamentos)</div>
       <div class="lig-item-row lig-itemsummon-conj">
-        <label class="lig-inline-check" title="Põe no cardápio os equipamentos marcados como conjuráveis — o botão 🎒 no topo da ficha de um equipamento da barra lateral de Itens.">
-          <input type="checkbox" name="system.actions.{{i}}.itemSummonConjuraveis" {{checked act.itemSummonConjuraveis}}/> Oferecer os equipamentos conjuráveis (🎒)
+        <label class="lig-inline-check" title="Põe no cardápio os equipamentos marcados como conjuráveis — o botão da varinha no topo da ficha de um equipamento.">
+          <input type="checkbox" name="system.actions.{{i}}.itemSummonConjuraveis" {{checked act.itemSummonConjuraveis}}/> Oferecer os equipamentos conjuráveis <i class="fa-solid fa-wand-sparkles" inert></i>
         </label>
       </div>
       {{#if (or act.itemSummons.length act.itemSummonConjuraveis)}}
@@ -1255,7 +1255,7 @@
       {{#each act.itemSummons as |isum isi|}}
       <div class="lig-summon-row {{#unless isum.enabled}}off{{/unless}}">
         <div class="lig-summon-head">
-          <span class="lig-summon-name" title="{{isum.itemUuid}}">🎒 {{#if isum.itemName}}{{isum.itemName}}{{else}}(item removido){{/if}}</span>
+          <span class="lig-summon-name" title="{{isum.itemUuid}}"><i class="fa-solid fa-box-open" inert></i> {{#if isum.itemName}}{{isum.itemName}}{{else}}(item removido){{/if}}</span>
           <label class="lig-inline-check" title="Desmarcado, este equipamento fica na lista mas não é oferecido.">
             <input type="checkbox" name="system.actions.{{i}}.itemSummons.{{isi}}.enabled" {{checked isum.enabled}}/> ativo
           </label>

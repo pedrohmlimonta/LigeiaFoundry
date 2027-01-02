@@ -494,25 +494,27 @@ export function liberarHudDoChao(TokenClass = globalThis.CONFIG?.Token?.objectCl
  * Põe a MÃO no HUD de um equipamento no chão.
  *
  * Ela sai com a cara dos outros controles: copia a tag e as classes de um
- * botão que já está no HUD (o de alvo, de preferência) e entra na mesma
- * coluna, depois dos outros — sem fixar nomes de classe que mudam de versão
- * para versão do Foundry. NÃO leva data-action: o HUD é uma aplicação V2 e
- * engole cliques em ações que não conhece; sem o atributo, o clique é nosso.
+ * botão que já está no HUD e entra no TOPO da mesma coluna (a da direita) —
+ * sem fixar nomes de classe que mudam de versão para versão do Foundry. NÃO
+ * leva data-action: o clique é tratado aqui, não pela lista de ações do HUD.
  *
  * Quem não é dono do equipamento (o jogador) vê SÓ a mão: os outros
  * controles mexeriam numa ficha que não é dele.
  *
+ * Pode ser chamada quantas vezes for: se a mão já está lá, não faz nada.
+ *
  * @param {TokenHUD} hud
  * @param {HTMLElement|jQuery} html
+ * @returns {boolean} se a mão está no HUD ao sair
  */
 export function montarBotaoDeMao(hud, html) {
   try {
     const tokenObj = hud?.object;
     const actor = hud?.actor ?? tokenObj?.actor;
-    if (!isGroundItem(actor)) return;
+    if (!isGroundItem(actor)) return false;
     const raiz = html?.[0] ?? html ?? hud?.element;
-    if (!raiz?.querySelector) return;
-    if (raiz.querySelector(".lig-pick-up")) return;
+    if (!raiz?.querySelector) return false;
+    if (raiz.querySelector(".lig-pick-up")) return true;
 
     const irmao = raiz.querySelector(".col.right .control-icon")
       ?? raiz.querySelector('[data-action="target"]')
@@ -541,12 +543,42 @@ export function montarBotaoDeMao(hud, html) {
     };
     botao.addEventListener("click", pegar);
     botao.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-    coluna.appendChild(botao);
+    // No TOPO da coluna: é onde ela aparece sempre, por mais que a coluna
+    // cresça para baixo do token.
+    coluna.insertBefore(botao, coluna.firstElementChild ?? null);
 
     if (!mestre && !actor.isOwner) soAMao(raiz, botao);
+    return true;
   } catch (e) {
     console.warn("Ligeia RPG | não foi possível montar a mão no HUD:", e);
+    return false;
   }
+}
+
+/**
+ * Confere o HUD de token aberto agora e, se ele mostra um equipamento do
+ * chão sem a mão, põe a mão. É a rede de segurança do gancho de render:
+ * se o Foundry redesenhar o HUD depois do gancho (ou sem ele), a mão volta.
+ */
+export function conferirMaoNoHud(hud = globalThis.canvas?.hud?.token) {
+  // montarBotaoDeMao já recusa o que não é do chão (e o HUD fechado, que não
+  // tem ator) e não duplica a mão: aqui é só entregar o HUD de agora a ela.
+  if (!hud?.element) return false;
+  return montarBotaoDeMao(hud, hud.element);
+}
+
+/**
+ * Vigia o contêiner dos HUDs (#hud): a cada mudança nele, confere a mão.
+ * Barato — o HUD muda pouco —, e pega qualquer caminho de desenho do HUD.
+ */
+export function vigiarHud(raiz = globalThis.canvas?.hud?.element ?? globalThis.document?.getElementById?.("hud")) {
+  if (!raiz || raiz._ligeiaVigiaMao || typeof MutationObserver === "undefined") return false;
+  const vigia = new MutationObserver(() => {
+    try { conferirMaoNoHud(); } catch (e) { /* o HUD está no meio do desenho */ }
+  });
+  vigia.observe(raiz, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+  raiz._ligeiaVigiaMao = vigia;
+  return true;
 }
 
 /**
@@ -588,8 +620,15 @@ export function registerGroundItemHooks() {
     return false;
   });
 
-  // A mão de pegar, no HUD do equipamento (botão direito nele).
-  Hooks.on("renderTokenHUD", (hud, html) => montarBotaoDeMao(hud, html));
+  // A mão de pegar, no HUD do equipamento (botão direito nele). Três
+  // caminhos para a mesma coisa: o gancho de render, uma conferida no quadro
+  // seguinte (se o HUD se redesenhar logo depois) e o vigia do #hud.
+  Hooks.on("renderTokenHUD", (hud, html) => {
+    montarBotaoDeMao(hud, html);
+    globalThis.requestAnimationFrame?.(() => conferirMaoNoHud(hud));
+  });
+  Hooks.on("canvasReady", () => vigiarHud());
+  Hooks.once("ready", () => vigiarHud());
 
   // A FICHA DO CHÃO É A DO EQUIPAMENTO: mudar o nome ou a imagem dele ali
   // muda também o token. Só quem fez a mudança acompanha (e pode).

@@ -812,9 +812,10 @@ o atingiu mande rolar outra coisa — não há esquiva nem bloqueio num objeto
 parado, nem reação. Cada acerto com dano tira **1 ponto**; em 0 ele quebra, e
 o token e a ficha avulsa somem com ele.
 
-**Pegar.** **Botão direito** no equipamento: no HUD aparece uma **mão**,
-com a mesma cara dos outros controles (nada fica desenhado sobre o item no
-mapa). O HUD do que está no chão abre para todo mundo — para quem não é o
+**Pegar.** **Botão direito** no equipamento: no HUD aparece uma **mão**, no
+topo da coluna da direita, branca e com a mesma cara dos outros controles
+(nada fica desenhado sobre o item no mapa). Se o HUD se redesenhar, a mão
+volta sozinha. O HUD do que está no chão abre para todo mundo — para quem não é o
 Mestre, ele mostra só a mão.
 
 - **Jogador:** o equipamento vai para a **ficha dele que está ao lado** (a do
@@ -891,9 +892,10 @@ da ficha onde estava ou do mapa, conforme onde nasceu.
 Com uma opção só no cardápio, ela sai direto, sem caixa. Cada escolhido sai
 na quantidade dele (o número geral ou o próprio da linha).
 
-**Conjuráveis.** Como o 🐾 nas fichas de criatura, o botão **🎒 no topo da
-ficha** de um equipamento o marca como **conjurável** (o Mestre ou o dono;
-aceso, ele brilha) — tanto um da barra lateral de Itens quanto um que está
+**Conjuráveis.** Como o 🐾 nas fichas de criatura, o botão da **varinha no
+topo da ficha** de um equipamento o marca como **conjurável** (o Mestre ou o
+dono). Como todo ícone, ele é branco: apagado, um branco fraco; aceso, branco
+cheio — tanto um da barra lateral de Itens quanto um que está
 dentro da ficha de alguém (a caixa mostra de quem é). Cópias iguais, com o
 mesmo nome e imagem, aparecem uma vez só. Uma ação com
 **"Oferecer os equipamentos conjuráveis"** marcada põe todos eles no

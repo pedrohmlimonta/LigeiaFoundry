@@ -13,7 +13,7 @@
  * O que é conjurado leva uma marca com a duração. Quando o prazo vence, some
  * sozinho — da ficha onde estava ou do mapa, conforme onde nasceu.
  *
- * CONJURÁVEIS: o botão 🎒 no topo da ficha de um equipamento o marca como
+ * CONJURÁVEIS: o botão da varinha no topo da ficha de um equipamento o marca como
  * conjurável, como o 🐾 faz com as criaturas — seja ele da barra lateral de
  * Itens, seja de dentro da ficha de alguém. Uma ação que "oferece os
  * conjuráveis" põe esses equipamentos no cardápio, ao lado dos arrastados
@@ -59,7 +59,7 @@ export function conjuraEquipamento(action) {
 /*  Conjuráveis: os equipamentos marcados no topo da ficha                  */
 /* ======================================================================== */
 
-/** O equipamento está marcado como CONJURÁVEL (o 🎒 no topo da ficha)? */
+/** O equipamento está marcado como CONJURÁVEL (a varinha no topo da ficha)? */
 export function ehItemConjuravel(item) {
   return !!(item?.getFlag?.(FLAG, "conjuravel") ?? item?.flags?.[FLAG]?.conjuravel);
 }
@@ -237,7 +237,7 @@ export async function executarConjuracaoDeItens({ actor, action, alvos = [], gas
   if (escolhidos === null) return ""; // desistiu na caixa
   if (!escolhidos.length) {
     return action?.itemSummonConjuraveis && !cardapioDeEquipamentos(action).length
-      ? `<div class="lig-summon-line muted">Nenhum equipamento conjurável — marque um com o 🎒 no topo da ficha dele.</div>`
+      ? `<div class="lig-summon-line muted">Nenhum equipamento conjurável — marque um com a varinha no topo da ficha dele.</div>`
       : "";
   }
 

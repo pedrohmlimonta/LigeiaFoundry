@@ -2544,17 +2544,12 @@ select.lig-xpsource:hover {
   opacity: .85;
 }
 
-/* 🎒 CONJURÁVEL: o botão no topo da ficha de um equipamento da barra lateral.
-   Apagado, fica cinza; aceso, brilha — como uma lâmpada de "ligado". */
-.window-header .lig-conjuravel-btn {
-  font-size: 14px;
-  line-height: 1;
-  filter: grayscale(1);
-  opacity: 0.55;
-}
-.window-header .lig-conjuravel-btn:hover { opacity: 0.85; }
+/* CONJURÁVEL: a varinha no topo da ficha de um equipamento. Os ícones são
+   SEMPRE brancos: apagada, é um branco fraco; acesa, branco cheio com um
+   halo branco — nada de cor. */
+.window-header .lig-conjuravel-btn { opacity: 0.4; }
+.window-header .lig-conjuravel-btn:hover { opacity: 0.75; }
 .window-header .lig-conjuravel-btn.ativo {
-  filter: none;
   opacity: 1;
-  text-shadow: 0 0 6px rgba(255, 200, 80, 0.9);
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
 }

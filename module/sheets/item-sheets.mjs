@@ -236,9 +236,10 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   };
 
   /**
-   * O 🎒 CONJURÁVEL no topo da ficha de um equipamento da barra lateral —
-   * o mesmo papel do 🐾 nas fichas de criatura: marcado, o equipamento entra
-   * no cardápio das ações que oferecem os conjuráveis.
+   * O botão CONJURÁVEL (a varinha, branca como os outros ícones) no topo da
+   * ficha de um equipamento — o mesmo papel do 🐾 nas fichas de criatura:
+   * marcado, o equipamento entra no cardápio das ações que oferecem os
+   * conjuráveis.
    */
   static async _onToggleConjuravel(event, target) {
     event?.preventDefault?.();
@@ -250,7 +251,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
       : `${item.name} deixou de ser conjurável.`);
   }
 
-  /** Desenha (ou tira) o 🎒 no cabeçalho da janela — a cada render, aceso ou apagado. */
+  /** Desenha (ou tira) a varinha no cabeçalho da janela — a cada render, acesa ou apagada. */
   _desenharBotaoConjuravel() {
     const header = this.element?.querySelector?.(".window-header");
     if (!header) return;
@@ -259,12 +260,13 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     if (!dados) return;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `header-control lig-conjuravel-btn${dados.ativo ? " ativo" : ""}`;
+    // Um ícone como os do cabeçalho: branco, do Font Awesome — nada de
+    // emoji colorido. Aceso ou apagado muda só a intensidade do branco.
+    btn.className = `header-control icon fa-solid fa-wand-sparkles lig-conjuravel-btn${dados.ativo ? " ativo" : ""}`;
     btn.dataset.action = "toggleConjuravel";
     btn.dataset.tooltip = dados.dica;
     btn.setAttribute("aria-label", dados.dica);
     btn.setAttribute("aria-pressed", String(dados.ativo));
-    btn.textContent = "🎒";
     const antes = header.querySelector('[data-action="toggleControls"]') ?? header.querySelector('[data-action="close"]');
     header.insertBefore(btn, antes ?? null);
   }
@@ -954,7 +956,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
     const root = this.element;
     if (!root) return;
 
-    // O 🎒 CONJURÁVEL no cabeçalho (só em equipamento da barra lateral).
+    // O botão CONJURÁVEL (a varinha) no cabeçalho dos equipamentos.
     try {
       this._desenharBotaoConjuravel();
     } catch (e) {
