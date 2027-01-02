@@ -575,10 +575,11 @@ body.theme-light #interface:not(.theme-dark) .chat-message .lig-ico,
   line-height: 1;
 }
 
+/* Ligado: dourado por dentro e por fora (a bolinha cheia diz o estado). */
 .lig-item-toggle.on {
-  background: linear-gradient(135deg, #2d5a3a, #1f4a2e) !important;
-  color: #6ee7a4 !important;
-  border-color: #10b981 !important;
+  background: linear-gradient(135deg, #5c4717, var(--lig-gold-dark)) !important;
+  color: var(--lig-gold-soft) !important;
+  border-color: var(--lig-gold-soft) !important;
 }
 
 .lig-mini-btn {
@@ -1211,9 +1212,9 @@ body.theme-light #interface:not(.theme-dark) .chat-message .lig-ico,
 }
 
 .lig-fx-toggle.on {
-  background: linear-gradient(135deg, #2d5a3a, #1f4a2e);
-  color: #6ee7a4;
-  border-color: #10b981;
+  background: linear-gradient(135deg, #5c4717, var(--lig-gold-dark));
+  color: var(--lig-gold-soft);
+  border-color: var(--lig-gold-soft);
 }
 
 .lig-fx-toggle:hover {
