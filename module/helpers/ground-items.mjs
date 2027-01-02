@@ -33,6 +33,7 @@
 
 import { metersToPx, centerOf, pickPoint } from "./movement.mjs";
 import { tokensAdjacent } from "./dice.mjs";
+import { elementoDaJanela } from "./compat.mjs";
 
 const FLAG = "ligeia-rpg";
 
@@ -512,7 +513,8 @@ export function montarBotaoDeMao(hud, html) {
     const tokenObj = hud?.object;
     const actor = hud?.actor ?? tokenObj?.actor;
     if (!isGroundItem(actor)) return false;
-    const raiz = html?.[0] ?? html ?? hud?.element;
+    // O HUD do token é um <form>: html[0] seria a caixinha de elevação.
+    const raiz = elementoDaJanela(html, hud);
     if (!raiz?.querySelector) return false;
     if (raiz.querySelector(".lig-pick-up")) return true;
 

@@ -21,7 +21,7 @@
         {{#if editable}}
         <button type="button" class="lig-token-img-btn"
                 data-action="editImage" data-target="prototypeToken.texture.src"
-                title="Trocar a imagem do token">⛀ token</button>
+                title="Trocar a imagem do token"><i class="fa-solid fa-circle-user lig-ico" inert></i> token</button>
         {{/if}}
       </div>
 
@@ -45,21 +45,21 @@
         {{#if isGM}}
         <label class="lig-hidden-toggle" title="Rolar ocultamente (resultado vai só para o Narrador)">
           <input type="checkbox" name="system.rollHidden" {{#if system.rollHidden}}checked{{/if}}/>
-          🕶 oculto
+          <span><i class="fa-solid fa-user-secret lig-ico" inert></i> oculto</span>
         </label>
         {{#if isNpc}}
         <label class="lig-hidden-toggle" title="Este NPC conta como INIMIGO nos filtros de área 'só aliados/só inimigos' (desmarcado = aliado do grupo), independente da disposição do token.">
           <input type="checkbox" name="system.isEnemy" {{#if system.isEnemy}}checked{{/if}}/>
-          ⚔ inimigo
+          <span><i class="fa-solid fa-swords lig-ico" inert></i> inimigo</span>
         </label>
         {{/if}}
         {{/if}}
         <label class="lig-hidden-toggle" title="Não abrir a caixa de configuração antes das rolagens deste personagem">
           <input type="checkbox" name="system.skipRollDialog" {{#if system.skipRollDialog}}checked{{/if}}/>
-          🎲 sem caixa
+          <span><i class="fa-solid fa-dice-d6 lig-ico" inert></i> sem caixa</span>
         </label>
-        <button type="button" class="lig-mini-btn" data-action="rest" title="Descanso de 8 horas: recupera PV (Vigor), PM (Mente) e todos os Pontos Heroicos, respeitando o nível de ferimento.">🛏 descansar</button>
-        <button type="button" class="lig-mini-btn" data-action="medicalCare" title="Cuidados médicos: rolagem de Mente que reduz o nível de ferimento do alvo mirado (ou de você mesmo).">⚕ cuidados</button>
+        <button type="button" class="lig-mini-btn" data-action="rest" title="Descanso de 8 horas: recupera PV (Vigor), PM (Mente) e todos os Pontos Heroicos, respeitando o nível de ferimento."><i class="fa-solid fa-bed lig-ico" inert></i> descansar</button>
+        <button type="button" class="lig-mini-btn" data-action="medicalCare" title="Cuidados médicos: rolagem de Mente que reduz o nível de ferimento do alvo mirado (ou de você mesmo)."><i class="fa-solid fa-kit-medical lig-ico" inert></i> cuidados</button>
         <button type="button" class="lig-mini-btn lig-vars-btn" data-action="showRollVars" title="Variáveis deste personagem para usar em fórmulas de dano/cura — @forca, @nivel, floor(@nivel/2)...">ƒx variáveis</button>
       </div>
     </header>
@@ -68,7 +68,7 @@
     {{#if isGM}}{{#if isNpc}}
     <label class="lig-bars-players" title="Por padrão, só o Narrador enxerga as barras deste NPC no mapa. Marque para que os jogadores também as vejam.">
       <input type="checkbox" name="system.tokenBars.players" {{#if system.tokenBars.players}}checked{{/if}}/>
-      👁 barras deste NPC visíveis aos jogadores
+      <span><i class="fa-solid fa-eye lig-ico" inert></i> barras deste NPC visíveis aos jogadores</span>
     </label>
     {{/if}}{{/if}}
     <div class="lig-bars">
@@ -133,7 +133,7 @@
       {{#each tabs as |t|}}
       <button type="button" class="lig-tab {{#if t.active}}active{{/if}}"
               data-tab="{{t.id}}" title="{{t.label}}">
-        <i class="{{t.icon}}"></i>
+        <i class="{{t.icon}} lig-ico" inert></i>
         <span class="lig-tab-label">{{t.label}}</span>
       </button>
       {{/each}}
@@ -159,10 +159,10 @@
             <span class="lig-item-tag fav-kind">{{item.kindLabel}}</span>
             {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
             {{#if (eq item.system.mode "active")}}
-            <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
+            <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
             {{/if}}
-            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-            <button type="button" class="lig-fav-btn on" title="Remover dos favoritos">★</button>
+            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+            <button type="button" class="lig-fav-btn on" title="Remover dos favoritos"><i class="fa-solid fa-star lig-ico" inert></i></button>
           </div>
           {{/each}}
         </div>
@@ -176,14 +176,14 @@
             <div class="lig-applied-head">
               <img src="{{ae.icon}}" alt="" class="lig-applied-icon"/>
               <span class="lig-applied-label">{{ae.label}}</span>
-              <button type="button" class="lig-mini-btn" data-action="toggleAppliedEffect" data-index="{{ae.index}}" title="Ligar/desligar">{{#if ae.disabled}}○{{else}}●{{/if}}</button>
+              <button type="button" class="lig-mini-btn" data-action="toggleAppliedEffect" data-index="{{ae.index}}" title="Ligar/desligar">{{#if ae.disabled}}<i class="fa-regular fa-circle lig-ico" inert></i>{{else}}<i class="fa-solid fa-circle lig-ico" inert></i>{{/if}}</button>
               {{#if ae.hasDuration}}
-              <button type="button" class="lig-mini-btn" data-action="tickAppliedEffect" data-index="{{ae.index}}" title="Passar 1 rodada">⏱ {{ae.durationLeft}}</button>
+              <button type="button" class="lig-mini-btn" data-action="tickAppliedEffect" data-index="{{ae.index}}" title="Passar 1 rodada"><i class="fa-solid fa-stopwatch lig-ico" inert></i> {{ae.durationLeft}}</button>
               {{/if}}
               {{#if ae.endRoll.enabled}}
-              <button type="button" class="lig-mini-btn" data-action="rollEndEffect" data-index="{{ae.index}}" title="Rolar para encerrar">🎲</button>
+              <button type="button" class="lig-mini-btn" data-action="rollEndEffect" data-index="{{ae.index}}" title="Rolar para encerrar"><i class="fa-solid fa-dice-d6 lig-ico" inert></i></button>
               {{/if}}
-              <button type="button" class="lig-fav-effect on" data-fav-effect="{{ae.label}}" title="Remover dos favoritos">★</button>
+              <button type="button" class="lig-fav-effect on" data-fav-effect="{{ae.label}}" title="Remover dos favoritos"><i class="fa-solid fa-star lig-ico" inert></i></button>
             </div>
             {{#if ae.summary}}<div class="lig-applied-summary">{{ae.summary}}</div>{{/if}}
           </div>
@@ -193,7 +193,7 @@
 
       {{else}}
       <div class="lig-empty lig-fav-empty">
-        Nenhum favorito ainda. Clique na <strong>☆</strong> ao lado de uma habilidade, magia, traço, equipamento ou efeito para fixá-lo aqui — com as ações dele à mão.
+        Nenhum favorito ainda. Clique na <strong><i class="fa-regular fa-star lig-ico" inert></i></strong> ao lado de uma habilidade, magia, traço, equipamento ou efeito para fixá-lo aqui — com as ações dele à mão.
       </div>
       {{/if}}
     </section>
@@ -329,8 +329,8 @@
           <div class="lig-item-entry def" data-item-id="{{item.id}}" draggable="true">
             <span class="lig-def-kind">Raça</span>
             <span class="lig-item-title">{{item.name}}</span>
-            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
           </div>
           {{/each}}
           {{#each itemGroups.heranca as |item|}}
@@ -340,32 +340,32 @@
             {{#with (lookup @root.heritageCosts item.id) as |custo|}}{{#if custo}}{{#unless @root.isNpc}}
             <span class="lig-cost-tag creation" title="Custo da herança, em XP de criação de personagem. Herança se paga só com esse XP.">{{custo}} XP criação</span>
             {{/unless}}{{/if}}{{/with}}
-            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
           </div>
           {{/each}}
           {{#each itemGroups.vocacao as |item|}}
           <div class="lig-item-entry def" data-item-id="{{item.id}}" draggable="true">
             <span class="lig-def-kind">Vocação</span>
             <span class="lig-item-title">{{item.name}}</span>
-            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
           </div>
           {{/each}}
           {{#each itemGroups.carreira as |item|}}
           <div class="lig-item-entry def" data-item-id="{{item.id}}" draggable="true">
             <span class="lig-def-kind">Carreira</span>
             <span class="lig-item-title">{{item.name}}</span>
-            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
           </div>
           {{/each}}
           {{#each itemGroups.organizacao as |item|}}
           <div class="lig-item-entry def" data-item-id="{{item.id}}" draggable="true">
             <span class="lig-def-kind">Organização</span>
             <span class="lig-item-title">{{item.name}}</span>
-            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+            <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+            {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
           </div>
           {{/each}}
         </div>
@@ -422,12 +422,12 @@
           {{#with (lookup @root.itemPrices item.id) as |preco|}}<span class="lig-price-tag" title="Preço deste equipamento. Arrastar um para a ficha cobra da bolsa, com troco.">{{preco}}</span>{{/with}}
           {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
           {{#if (eq item.system.mode "active")}}
-          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
+          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
           {{/if}}
-          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}★{{else}}☆{{/if}}</button>
-          <button type="button" class="lig-mini-btn" data-action="itemDrop" title="Largar no chão: vira um token no mapa, até a distância da sua Força.">⤓</button>
-          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-          {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}<i class="fa-solid fa-star lig-ico" inert></i>{{else}}<i class="fa-regular fa-star lig-ico" inert></i>{{/if}}</button>
+          <button type="button" class="lig-mini-btn" data-action="itemDrop" title="Largar no chão: vira um token no mapa, até a distância da sua Força."><i class="fa-solid fa-download lig-ico" inert></i></button>
+          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+          {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
         </div>
         {{> systems/ligeia-rpg/templates/actor/partials/item-effects-inline.hbs item=item effectTypeLabels=../effectTypeLabels effectTargetLabels=../effectTargetLabels editable=../editable}}
         {{else}}<div class="lig-empty">Nenhum equipamento.</div>{{/each}}
@@ -475,11 +475,11 @@
           {{/unless}}{{/if}}
           {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
           {{#if (eq item.system.mode "active")}}
-          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
+          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
           {{/if}}
-          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}★{{else}}☆{{/if}}</button>
-          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-          {{#if ../../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}<i class="fa-solid fa-star lig-ico" inert></i>{{else}}<i class="fa-regular fa-star lig-ico" inert></i>{{/if}}</button>
+          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+          {{#if ../../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
         </div>
         {{> systems/ligeia-rpg/templates/actor/partials/item-effects-inline.hbs item=item effectTypeLabels=../../effectTypeLabels effectTargetLabels=../../effectTargetLabels editable=../../editable}}
         {{/with}}
@@ -513,11 +513,11 @@
           {{/unless}}{{/if}}
           {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
           {{#if (eq item.system.mode "active")}}
-          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
+          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
           {{/if}}
-          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}★{{else}}☆{{/if}}</button>
-          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-          {{#if ../../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}<i class="fa-solid fa-star lig-ico" inert></i>{{else}}<i class="fa-regular fa-star lig-ico" inert></i>{{/if}}</button>
+          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+          {{#if ../../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
         </div>
         {{> systems/ligeia-rpg/templates/actor/partials/item-effects-inline.hbs item=item effectTypeLabels=../../effectTypeLabels effectTargetLabels=../../effectTargetLabels editable=../../editable}}
         {{/with}}
@@ -539,11 +539,11 @@
           <span class="lig-item-tag">{{item.system.tier}}</span>
           {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
           {{#if (eq item.system.mode "active")}}
-          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
+          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
           {{/if}}
-          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}★{{else}}☆{{/if}}</button>
-          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-          {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}<i class="fa-solid fa-star lig-ico" inert></i>{{else}}<i class="fa-regular fa-star lig-ico" inert></i>{{/if}}</button>
+          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+          {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
         </div>
         {{> systems/ligeia-rpg/templates/actor/partials/item-effects-inline.hbs item=item effectTypeLabels=../effectTypeLabels effectTargetLabels=../effectTargetLabels editable=../editable}}
         {{else}}<div class="lig-empty">Nenhuma magia.</div>{{/each}}
@@ -561,14 +561,14 @@
         <div class="lig-item-entry" data-item-id="{{item.id}}" draggable="true">
           <img class="lig-item-icon" src="{{item.img}}" alt=""/>
           <span class="lig-item-title">{{item.name}}</span>
-          {{#if item.system.isWeapon}}<span class="lig-item-tag weapon">⚔</span>{{/if}}
+          {{#if item.system.isWeapon}}<span class="lig-item-tag weapon"><i class="fa-solid fa-swords lig-ico" inert></i></span>{{/if}}
           {{> systems/ligeia-rpg/templates/actor/partials/item-actions.hbs item=item}}
           {{#if (eq item.system.mode "active")}}
-          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}●{{else}}○{{/if}}</button>
+          <button type="button" class="lig-item-toggle {{#if item.system.active}}on{{/if}}" data-action="itemToggle" title="Ativar/desativar">{{#if item.system.active}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
           {{/if}}
-          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}★{{else}}☆{{/if}}</button>
-          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar">✎</button>
-          {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover">✕</button>{{/if}}
+          <button type="button" class="lig-fav-btn {{#if item.isFav}}on{{/if}}" title="{{#if item.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if item.isFav}}<i class="fa-solid fa-star lig-ico" inert></i>{{else}}<i class="fa-regular fa-star lig-ico" inert></i>{{/if}}</button>
+          <button type="button" class="lig-mini-btn" data-action="itemEdit" title="Editar"><i class="fa-solid fa-pen lig-ico" inert></i></button>
+          {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="itemDelete" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
         </div>
         {{> systems/ligeia-rpg/templates/actor/partials/item-effects-inline.hbs item=item effectTypeLabels=../effectTypeLabels effectTargetLabels=../effectTargetLabels editable=../editable}}
         {{else}}<div class="lig-empty">Nenhum traço.</div>{{/each}}
@@ -589,18 +589,18 @@
           <div class="lig-applied-head">
             <img src="{{ae.icon}}" alt="" class="lig-applied-icon"/>
             <input type="text" name="system.appliedEffects.{{ae.index}}.label" value="{{ae.label}}" class="lig-applied-label" placeholder="Nome do efeito"/>
-            <button type="button" class="lig-mini-btn" data-action="toggleAppliedEffect" data-index="{{ae.index}}" title="Ligar/desligar">{{#if ae.disabled}}○{{else}}●{{/if}}</button>
+            <button type="button" class="lig-mini-btn" data-action="toggleAppliedEffect" data-index="{{ae.index}}" title="Ligar/desligar">{{#if ae.disabled}}<i class="fa-regular fa-circle lig-ico" inert></i>{{else}}<i class="fa-solid fa-circle lig-ico" inert></i>{{/if}}</button>
             {{#if ae.hasDuration}}
-            <button type="button" class="lig-mini-btn" data-action="tickAppliedEffect" data-index="{{ae.index}}" title="Passar 1 rodada">⏱ {{ae.durationLeft}}</button>
+            <button type="button" class="lig-mini-btn" data-action="tickAppliedEffect" data-index="{{ae.index}}" title="Passar 1 rodada"><i class="fa-solid fa-stopwatch lig-ico" inert></i> {{ae.durationLeft}}</button>
             {{/if}}
             {{#if ae.endRoll.enabled}}
-            <button type="button" class="lig-mini-btn" data-action="rollEndEffect" data-index="{{ae.index}}" title="Rolar para encerrar">🎲</button>
+            <button type="button" class="lig-mini-btn" data-action="rollEndEffect" data-index="{{ae.index}}" title="Rolar para encerrar"><i class="fa-solid fa-dice-d6 lig-ico" inert></i></button>
             {{/if}}
-            <button type="button" class="lig-fav-effect {{#if ae.isFav}}on{{/if}}" data-fav-effect="{{ae.label}}" title="{{#if ae.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if ae.isFav}}★{{else}}☆{{/if}}</button>
-            <button type="button" class="lig-mini-btn danger" data-action="removeAppliedEffect" data-index="{{ae.index}}" title="Remover">✕</button>
+            <button type="button" class="lig-fav-effect {{#if ae.isFav}}on{{/if}}" data-fav-effect="{{ae.label}}" title="{{#if ae.isFav}}Remover dos favoritos{{else}}Favoritar{{/if}}">{{#if ae.isFav}}<i class="fa-solid fa-star lig-ico" inert></i>{{else}}<i class="fa-regular fa-star lig-ico" inert></i>{{/if}}</button>
+            <button type="button" class="lig-mini-btn danger" data-action="removeAppliedEffect" data-index="{{ae.index}}" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
           </div>
           {{#if ae.summary}}<div class="lig-applied-summary">{{ae.summary}}</div>{{/if}}
-          {{#if ae.isSustain}}<div class="lig-sustain-note">⛓ {{ae.sustainNote}}</div>{{/if}}
+          {{#if ae.isSustain}}<div class="lig-sustain-note"><i class="fa-solid fa-link lig-ico" inert></i> {{ae.sustainNote}}</div>{{/if}}
           <div class="lig-applied-config lig-fx-class-row">
             <label title="Polaridade do efeito: benéfico ou prejudicial. É o que uma dissipação lê para saber se pode anulá-lo.">Polaridade
               <select name="system.appliedEffects.{{ae.index}}.polarity">
@@ -768,12 +768,12 @@
           </div>
           {{#if ae.fxAaName}}
           <div class="lig-macro-bound">
-            <span class="lig-macro-name">🎞️ {{ae.fxAaName}}</span>
-            <button type="button" class="lig-mini-btn danger" data-action="clearEffectAnim" data-index="{{ae.index}}" title="Remover a animação puxada">✕</button>
+            <span class="lig-macro-name"><i class="fa-solid fa-film lig-ico" inert></i> {{ae.fxAaName}}</span>
+            <button type="button" class="lig-mini-btn danger" data-action="clearEffectAnim" data-index="{{ae.index}}" title="Remover a animação puxada"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
           </div>
           {{else}}
           <button type="button" class="lig-mini-btn" data-action="pullEffectAnim" data-index="{{ae.index}}"
-                    title="Copia para este efeito a animação do Automated Animations de um item deste personagem. O personagem é conjurador e alvo, e o visual dura enquanto o efeito durar.">🎞️ Puxar animação de um item</button>
+                    title="Copia para este efeito a animação do Automated Animations de um item deste personagem. O personagem é conjurador e alvo, e o visual dura enquanto o efeito durar."><i class="fa-solid fa-film lig-ico" inert></i> Puxar animação de um item</button>
           {{/if}}
           <label class="lig-inline-check" title="Mantém o visual no token enquanto o efeito estiver ativo, e o retira quando ele sai. Vale tanto para a animação puxada quanto para o caminho digitado. Desmarcada, o visual toca uma vez só, como numa ação.">
             <input type="checkbox" name="system.appliedEffects.{{ae.index}}.fxAaPersist" {{checked ae.fxAaPersist}}/>
@@ -785,12 +785,12 @@
           </label>
           {{#if ae.enchant}}
           <div class="lig-macro-bound">
-            <span class="lig-macro-name">{{#if ae.enchantItemName}}✨ {{ae.enchantItemName}}{{else}}nenhum item encantado ainda{{/if}}</span>
-            <button type="button" class="lig-mini-btn" data-action="enchantItem" data-index="{{ae.index}}" title="Escolher o item a encantar">✨</button>
-            <button type="button" class="lig-mini-btn danger" data-action="unenchantItem" data-index="{{ae.index}}" title="Desfazer o encantamento">✕</button>
+            <span class="lig-macro-name">{{#if ae.enchantItemName}}<i class="fa-solid fa-wand-magic-sparkles lig-ico" inert></i> {{ae.enchantItemName}}{{else}}nenhum item encantado ainda{{/if}}</span>
+            <button type="button" class="lig-mini-btn" data-action="enchantItem" data-index="{{ae.index}}" title="Escolher o item a encantar"><i class="fa-solid fa-wand-magic-sparkles lig-ico" inert></i></button>
+            <button type="button" class="lig-mini-btn danger" data-action="unenchantItem" data-index="{{ae.index}}" title="Desfazer o encantamento"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
           </div>
           <div class="lig-item-row lig-ench-config">
-            <label title="Cada uso de uma ação do item encantado gasta um; no zero o encantamento acaba e este efeito sai da ficha. Vazio ou 0 = sem limite. Vale a partir do próximo ✨.">Usos
+            <label title="Cada uso de uma ação do item encantado gasta um; no zero o encantamento acaba e este efeito sai da ficha. Vazio ou 0 = sem limite. Vale a partir do próximo encantamento.">Usos
               <input type="text" class="lig-narrow" name="system.appliedEffects.{{ae.index}}.enchantUses" value="{{ae.enchantUses}}" placeholder="sem limite"/>
             </label>
             <label title="Quando o uso é gasto: a cada vez que a ação é usada, ou só quando ela acerta alguém.">Gastar
@@ -829,7 +829,7 @@
                 <input type="checkbox" name="system.appliedEffects.{{ae.index}}.enchantDamage.{{di}}.scaling" {{checked xd.scaling}}/>
                 Escalonado
               </label>
-              <button type="button" class="lig-mini-btn danger" data-action="removeEnchantDamageFx" data-index="{{ae.index}}" data-damage-index="{{di}}" title="Remover este dano extra">✕</button>
+              <button type="button" class="lig-mini-btn danger" data-action="removeEnchantDamageFx" data-index="{{ae.index}}" data-damage-index="{{di}}" title="Remover este dano extra"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
             </div>
             {{/each}}
             <button type="button" class="lig-mini-btn" data-action="addEnchantDamageFx" data-index="{{ae.index}}">+ dano extra</button>
@@ -985,7 +985,7 @@
                    placeholder="{{#if row.inheritedFrom}}herda: {{row.inheritedFrom}}{{else}}caminho da imagem{{/if}}"/>
             <button type="button" class="lig-mini-btn" data-action="editImage"
                     data-target="system.tokenArt.{{row.key}}" title="Escolher a imagem desta faixa">
-              <i class="fa-solid fa-folder-open"></i>
+              <i class="fa-solid fa-folder-open lig-ico" inert></i>
             </button>
           </div>
         </div>
@@ -1018,7 +1018,7 @@
                    placeholder="{{#if row.inheritedFrom}}herda: {{row.inheritedFrom}}{{else}}caminho da imagem{{/if}}"/>
             <button type="button" class="lig-mini-btn" data-action="editImage"
                     data-target="system.theatreArt.{{row.key}}" title="Escolher o retrato desta faixa">
-              <i class="fa-solid fa-folder-open"></i>
+              <i class="fa-solid fa-folder-open lig-ico" inert></i>
             </button>
           </div>
         </div>

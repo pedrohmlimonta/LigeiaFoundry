@@ -483,7 +483,8 @@
 /*  FAVORITOS                                                          */
 /* ================================================================== */
 
-/* Botão-estrela (em itens e em efeitos). Vazia = discreta; cheia = ouro. */
+/* Botão-estrela (em itens e em efeitos). Vazia = discreta; cheia = acesa.
+   Como todo ícone, é branca — quem diz o estado é o preenchimento e o halo. */
 .ligeia-fe .lig-fav-btn,
 .ligeia-fe .lig-fav-effect {
   flex: 0 0 auto;
@@ -494,21 +495,19 @@
   line-height: 1;
   padding: 2px 5px;
   border-radius: 6px;
-  color: var(--fe-ink-soft);
-  opacity: 0.7;
-  transition: transform 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+  color: #fff;
+  opacity: 0.55;
+  transition: transform 0.12s ease, opacity 0.12s ease;
 }
 .ligeia-fe .lig-fav-btn:hover,
 .ligeia-fe .lig-fav-effect:hover {
   transform: scale(1.18);
-  color: var(--fe-gold);
   opacity: 1;
 }
 .ligeia-fe .lig-fav-btn.on,
 .ligeia-fe .lig-fav-effect.on {
-  color: var(--fe-gold);
   opacity: 1;
-  text-shadow: 0 0 6px var(--fe-gold-soft);
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
 }
 
 /* Selo do tipo do item dentro da aba de favoritos. */

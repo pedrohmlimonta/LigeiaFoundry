@@ -74,7 +74,7 @@
         {{selectOptions ../arcaneWords selected=meta.wordId}}
       </select>
       <input type="text" name="system.metamagics.{{i}}.description" value="{{meta.description}}" placeholder="Efeito"/>
-      {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="removeMeta" data-index="{{i}}">✕</button>{{/if}}
+      {{#if ../editable}}<button type="button" class="lig-mini-btn danger" data-action="removeMeta" data-index="{{i}}"><i class="fa-solid fa-xmark lig-ico" inert></i></button>{{/if}}
     </div>
     {{else}}
     <div class="lig-empty">Sem metamagias.</div>

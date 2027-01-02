@@ -5,7 +5,7 @@
 <span class="lig-action-buttons">
   {{#each item._actionsView as |act|}}
   <button type="button" class="lig-roll-btn" data-action="itemRoll" data-action-index="{{act.index}}"
-          title="{{#if act.label}}{{act.label}}{{else}}Ação {{act.index}}{{/if}}">🎲<span class="lig-roll-lbl">{{act.label}}</span></button>
+          title="{{#if act.label}}{{act.label}}{{else}}Ação {{act.index}}{{/if}}"><i class="fa-solid fa-dice-d6 lig-ico" inert></i><span class="lig-roll-lbl">{{act.label}}</span></button>
   {{/each}}
 </span>
 {{/if}}

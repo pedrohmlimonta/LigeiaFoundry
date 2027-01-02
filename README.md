@@ -460,9 +460,9 @@ O cartão mostra de qual encantamento veio cada parcela.
 Os três jeitos de encantar têm usos, modo de gasto e dano extra:
 - **Ação** ("Encantar um item do alvo"): duração própria, usos, gasto e
   dano extra no próprio efeito da ação.
-- **Aba Efeitos da ficha** (o ✨): usos, gasto e dano extra no efeito; a duração é a do
+- **Aba Efeitos da ficha** (o botão da varinha): usos, gasto e dano extra no efeito; a duração é a do
   próprio efeito, que segura o encantamento. Esgotados os usos, o efeito sai
-  da ficha junto. Trocar de item ou apertar ✨ de novo **não** recarrega os
+  da ficha junto. Trocar de item ou apertar a varinha de novo **não** recarrega os
   usos gastos (e não duplica o encantamento).
 - **Efeito de item marcado "encantar"** (ao ligar o item): a ficha do item
   ganha o bloco **"Encantamento que este item cria"** — duração (padrão:
@@ -797,7 +797,7 @@ há uma ficha avulsa do tipo *objeto* que carrega o equipamento como item —
 pegá-lo do chão é, literalmente, mudá-lo de ficha. Como token, ele é alvo de
 tudo: telecinese e teleporte o movem, ações o atingem, dano o quebra.
 
-**Largar.** Pelo botão ⤓ na linha do equipamento, ou arrastando o
+**Largar.** Pelo botão da seta para baixo na linha do equipamento, ou arrastando o
 equipamento da ficha para o mapa. O alcance é a sua **Força em metros** — o
 círculo aparece no mapa e o clique fora dele não vale; no arraste, a
 distância é conferida do mesmo jeito. O equipamento só sai da ficha depois

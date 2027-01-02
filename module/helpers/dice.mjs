@@ -57,6 +57,7 @@ import { defenseReactionsOf } from "./defense-reaction.mjs";
 import { isGroundItem, durezaOf, gastarDureza, removerDoChao, equipmentOf } from "./ground-items.mjs";
 import { filtrarPorAntiMagia, isMagicSource } from "./anti-magic.mjs";
 import { areaPorId } from "./areas.mjs";
+import { icone } from "./icons.mjs";
 
 /**
  * Executa uma rolagem do Ligeia e devolve um objeto Roll do Foundry
@@ -713,13 +714,13 @@ export function critFor(actor, key, category = null) {
 export function buildRollFlavor({ label, result }) {
   let tag = "";
   if (result.isCritSuccess) {
-    tag = `<span class="ligeia-crit success">✦ Sucesso Crítico${result.critForced ? " garantido" : ""} ✦</span>`;
+    tag = `<span class="ligeia-crit success">${icone("star")} Sucesso Crítico${result.critForced ? " garantido" : ""} ${icone("star")}</span>`;
   } else if (result.isCritFail) {
-    tag = `<span class="ligeia-crit fail">✗ Falha Crítica ✗</span>`;
+    tag = `<span class="ligeia-crit fail">${icone("xmark")} Falha Crítica ${icone("xmark")}</span>`;
   } else if (result.outcome === "success") {
-    tag = `<span class="ligeia-outcome ok">✓ Sucesso (DC ${result.difficulty})</span>`;
+    tag = `<span class="ligeia-outcome ok">${icone("check")} Sucesso (DC ${result.difficulty})</span>`;
   } else if (result.outcome === "fail") {
-    tag = `<span class="ligeia-outcome ko">✗ Falha (DC ${result.difficulty})</span>`;
+    tag = `<span class="ligeia-outcome ko">${icone("xmark")} Falha (DC ${result.difficulty})</span>`;
   }
   return `<div class="ligeia-roll-flavor"><strong>${label || "Rolagem"}</strong>${
     tag ? " " + tag : ""
@@ -1176,15 +1177,15 @@ export async function resolveHitOnActor(action, tActor, { damageRoll, extraDamag
         // o dano causado, logo abaixo, continua visível para todos.
         const estado = `${resLabel}: ${applied.newValue}/${applied.newMax}${parts.length ? " — " + parts.join(", ") : ""}`;
         const marca = applied.wound
-          ? ` <span class="lig-wound lig-wound-${applied.wound.key}">⚠ ${applied.wound.label}</span>`
-          : (applied.downed ? ' <span class="lig-downed">⚠ Caído!</span>' : "");
+          ? ` <span class="lig-wound lig-wound-${applied.wound.key}">${icone("triangle-exclamation")} ${applied.wound.label}</span>`
+          : (applied.downed ? ` <span class="lig-downed">${icone("triangle-exclamation")} Caído!</span>` : "");
         applyNote = `<div class="lig-dmg-applied">${privateResource(tActor, estado, resource)}${marca}</div>`;
       } else if (applied.noPermission) {
         applyNote = `<div class="lig-dmg-applied muted">${relayFailNote(applied)}</div>`;
       }
       // Parcela de encantamento diz qual; a da própria ação, só "extra".
       const tag = isMain ? "" : (origem
-        ? ` <span class="lig-extra-tag">✨ ${foundry.utils.escapeHTML?.(String(origem)) ?? origem}</span>`
+        ? ` <span class="lig-extra-tag">${icone("wand-magic-sparkles")} ${foundry.utils.escapeHTML?.(String(origem)) ?? origem}</span>`
         : ' <span class="lig-extra-tag">extra</span>');
       return `<div class="lig-atk-dmg">${resWord}: <strong>${dealt}</strong>${typeNote}${tag}${scaleNote}${critNote}${sizeNote}${enchNote}${rdNote}${vulnNote}${isMain ? multNote : ""}</div>${applyNote}`;
     };
@@ -3110,8 +3111,8 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     : "";
   const atkHeader = atkRoll
     ? `<span class="lig-atk-attr">${atkLabel} → ${atkRoll.total}${atkCondNote}${dcHeader}</span>
-       ${atkRoll.isCritSuccess ? `<span class="ligeia-crit success">✦ Crítico${atkRoll.critForced ? " garantido" : ""} ✦</span>` : ""}
-       ${atkRoll.isCritFail ? '<span class="ligeia-crit fail">✗ Falha Crítica ✗</span>' : ""}`
+       ${atkRoll.isCritSuccess ? `<span class="ligeia-crit success">${icone("star")} Crítico${atkRoll.critForced ? " garantido" : ""} ${icone("star")}</span>` : ""}
+       ${atkRoll.isCritFail ? `<span class="ligeia-crit fail">${icone("xmark")} Falha Crítica ${icone("xmark")}</span>` : ""}`
     : (isFrozen
         ? `<span class="lig-atk-attr lig-emanation-tag">Emanação · CD ${atkTotal} (ataque da criação)</span>`
         : "");
@@ -3499,7 +3500,7 @@ export async function rollItemAction({ actor, item, action, hidden = false, over
     if (damageRoll) lines.push(dmgLine(damageRoll.total, action.damageType || "", action.damageResource || "hp"));
     for (const ex of (extraDamageRolls || [])) {
       lines.push(dmgLine(ex.roll.total, ex.type || "", ex.resource || "hp")
-        + (ex.origem ? ` <span class="lig-extra-tag">✨ ${foundry.utils.escapeHTML?.(String(ex.origem)) ?? ex.origem}</span>` : ' <span class="lig-extra-tag">extra</span>'));
+        + (ex.origem ? ` <span class="lig-extra-tag">${icone("wand-magic-sparkles")} ${foundry.utils.escapeHTML?.(String(ex.origem)) ?? ex.origem}</span>` : ' <span class="lig-extra-tag">extra</span>'));
     }
     if (healRoll) {
       const hRes = action.healResource || "hp";

@@ -12,7 +12,7 @@
             data-item-id="{{../item.id}}"
             data-effect-index="{{ei}}"
             title="{{#if eff.enabled}}Desativar este efeito{{else}}Ativar este efeito{{/if}}">
-      {{#if eff.enabled}}●{{else}}○{{/if}}
+      {{#if eff.enabled}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}
     </button>
     <span class="lig-fx-desc">
       <span class="lig-fx-type">{{lookup ../effectTypeLabels eff.type}}</span>

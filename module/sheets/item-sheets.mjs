@@ -112,7 +112,7 @@ export function htmlDeOpcoesPre(grupos, escolhido, perdido) {
   let out = `<option value=""${escolhido ? "" : " selected"}>— escolha o que ativar —</option>`;
   if (perdido) {
     const { itemName } = parsePreActivation(escolhido);
-    out += `<option value="${esc(escolhido)}" selected>⚠ ${esc(itemName || escolhido)} (fora desta ficha)</option>`;
+    out += `<option value="${esc(escolhido)}" selected>⚠\uFE0E ${esc(itemName || escolhido)} (fora desta ficha)</option>`;
   }
   for (const g of grupos) {
     const linhas = g.entradas

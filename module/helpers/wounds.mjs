@@ -16,6 +16,7 @@
 import { rollLigeia, postRollToChat, resolveAttr } from "./dice.mjs";
 import { updateActorAsGM, canAffectActor } from "./gm-proxy.mjs";
 import { privateResource } from "./chat-privacy.mjs";
+import { icone } from "./icons.mjs";
 
 /** PV em que o personagem morre automaticamente. */
 export const DEATH_HP = -7;
@@ -145,7 +146,7 @@ export async function setWoundLevel(actor, key, { announce = true, reason = "" }
   const fromLevel = woundOf(actor);
   await updateActorAsGM(actor, { "system.resources.hp.value": level.hp });
   if (announce) {
-    const arrow = key === "morto" ? "☠" : "→";
+    const arrow = key === "morto" ? icone("skull") : "→";
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="ligeia-roll-flavor"><strong>${actor.name}</strong>: ${arrow} <span class="lig-wound lig-wound-${key}">${level.label}</span>${reason ? ` <span class="lig-cond-note">(${reason})</span>` : ""}</div>`,

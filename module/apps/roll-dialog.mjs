@@ -594,7 +594,8 @@ function actionCostBlock(pool, atual) {
     // Quantas restam, para a escolha ser informada. Livre e "nenhuma" não
     // têm contagem: não se esgotam.
     const resta = slot ? ` (${slot.available} de ${slot.max})` : "";
-    const vazio = slot && slot.available <= 0 ? " ⚠" : "";
+    // \uFE0E: o sinal sai como texto, na cor da lista — nunca como emoji colorido.
+    const vazio = slot && slot.available <= 0 ? " ⚠\uFE0E" : "";
     return `<option value="${k}" ${k === atual ? "selected" : ""}>${rotulo}${resta}${vazio}</option>`;
   }).join("");
   return `

@@ -23,6 +23,30 @@ export function isV14Plus() {
   return foundryGeneration() >= 14;
 }
 
+/**
+ * O ELEMENTO RAIZ da janela que um gancho de render entrega.
+ *
+ * Do V13 em diante o gancho passa o próprio elemento; antes vinha um jQuery,
+ * e o elemento era o [0] dele. O teste não pode ser "tem [0]? então usa": o
+ * HUD do token é um <form>, e num <form> o [0] é o PRIMEIRO CAMPO, não o
+ * formulário. Foi assim que a mão de pegar nascia dentro da caixinha de
+ * elevação do HUD — criada, mas com tamanho zero, sem ninguém ver.
+ *
+ * Confere por nodeType, e não por instanceof: uma janela destacada do V14
+ * mora noutro documento, com outras classes.
+ *
+ * @param {HTMLElement|jQuery} html  o que o gancho passou
+ * @param {Application} [app]        a janela, se o gancho não passou nada útil
+ * @returns {HTMLElement|null}
+ */
+export function elementoDaJanela(html, app = null) {
+  for (const x of [html, app?.element]) {
+    if (x?.nodeType === 1) return x;
+    if (x?.[0]?.nodeType === 1) return x[0];
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Classes que mudaram de namespace no V13                            */
 /* ------------------------------------------------------------------ */

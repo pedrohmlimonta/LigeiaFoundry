@@ -6,7 +6,7 @@
     Ações
     <button type="button" class="lig-mini-btn" data-action="addAction">+ ação</button>
   </div>
-  <p class="lig-hint">Cada ação é uma rolagem/efeito independente (ex.: um golpe corpo-a-corpo, uma onda em área, um toque que aplica condição). Mostra um botão 🎲 por ação na ficha.</p>
+  <p class="lig-hint">Cada ação é uma rolagem/efeito independente (ex.: um golpe corpo-a-corpo, uma onda em área, um toque que aplica condição). Mostra um botão <i class="fa-solid fa-dice-d6 lig-ico" inert></i> por ação na ficha.</p>
 
   {{#each actions as |act i|}}
   <div class="lig-action-block">
@@ -30,8 +30,8 @@
         <option value="E" {{#if (eq act.level "E")}}selected{{/if}}>Épico</option>
       </select>
       {{/if}}
-      <button type="button" class="lig-mini-btn" data-action="duplicateAction" data-index="{{i}}" title="Duplicar esta ação (cria uma cópia logo abaixo)">⧉</button>
-      <button type="button" class="lig-mini-btn danger" data-action="removeAction" data-index="{{i}}" title="Remover ação">✕</button>
+      <button type="button" class="lig-mini-btn" data-action="duplicateAction" data-index="{{i}}" title="Duplicar esta ação (cria uma cópia logo abaixo)"><i class="fa-solid fa-clone lig-ico" inert></i></button>
+      <button type="button" class="lig-mini-btn danger" data-action="removeAction" data-index="{{i}}" title="Remover ação"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
     </div>
 
     <label class="lig-inline-check">
@@ -432,7 +432,7 @@
           <input type="checkbox" name="system.actions.{{i}}.extraDamage.{{di}}.scaling" {{checked xd.scaling}}/>
           Escalonado
         </label>
-        <button type="button" class="lig-mini-btn danger" data-action="removeExtraDamage" data-action-index="{{i}}" data-index="{{di}}" title="Remover este dano extra">✕</button>
+        <button type="button" class="lig-mini-btn danger" data-action="removeExtraDamage" data-action-index="{{i}}" data-index="{{di}}" title="Remover este dano extra"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
       </div>
       {{/each}}
       <button type="button" class="lig-mini-btn" data-action="addExtraDamage" data-action-index="{{i}}">+ dano extra</button>
@@ -587,9 +587,9 @@
         <label class="lig-inline-check" title="Ativa">
           <input type="checkbox" name="system.actions.{{i}}.preActivations.{{pi}}.enabled" {{checked pre.enabled}}/>
         </label>
-        <button type="button" class="lig-mini-btn danger" data-action="removePreActivation" data-action-index="{{i}}" data-index="{{pi}}" title="Remover">✕</button>
+        <button type="button" class="lig-mini-btn danger" data-action="removePreActivation" data-action-index="{{i}}" data-index="{{pi}}" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
       </div>
-      {{#if pre.aviso}}<p class="lig-hint lig-preact-warn">⚠ {{pre.aviso}}</p>{{/if}}
+      {{#if pre.aviso}}<p class="lig-hint lig-preact-warn"><i class="fa-solid fa-triangle-exclamation lig-ico" inert></i> {{pre.aviso}}</p>{{/if}}
       {{/each}}
       {{#if act.preActivations.length}}
       <p class="lig-hint">Ligadas na ordem, antes de gastar custos e rolar. Item ou efeito
@@ -636,7 +636,7 @@
         <label class="lig-inline-check" title="Ativa">
           <input type="checkbox" name="system.actions.{{i}}.removesEffects.{{ri}}.enabled" {{checked rm.enabled}}/>
         </label>
-        <button type="button" class="lig-mini-btn danger" data-action="removeRemoveEffect" data-action-index="{{i}}" data-index="{{ri}}" title="Remover esta regra">✕</button>
+        <button type="button" class="lig-mini-btn danger" data-action="removeRemoveEffect" data-action-index="{{i}}" data-index="{{ri}}" title="Remover esta regra"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
       </div>
       {{/each}}
       {{#if act.removesEffects.length}}
@@ -668,9 +668,9 @@
         <label class="lig-inline-check" title="Ativa">
           <input type="checkbox" name="system.actions.{{i}}.chainActions.{{ci}}.enabled" {{checked elo.enabled}}/>
         </label>
-        <button type="button" class="lig-mini-btn danger" data-action="removeChainAction" data-action-index="{{i}}" data-index="{{ci}}" title="Remover">✕</button>
+        <button type="button" class="lig-mini-btn danger" data-action="removeChainAction" data-action-index="{{i}}" data-index="{{ci}}" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
       </div>
-      {{#if elo.aviso}}<p class="lig-hint lig-preact-warn">⚠ {{elo.aviso}}</p>{{/if}}
+      {{#if elo.aviso}}<p class="lig-hint lig-preact-warn"><i class="fa-solid fa-triangle-exclamation lig-ico" inert></i> {{elo.aviso}}</p>{{/if}}
       {{/each}}
       {{#if act.chainActions.length}}
       <p class="lig-hint">Disparam depois desta ação resolver, na ordem. Cada uma roda por
@@ -696,7 +696,7 @@
       <div class="lig-applies-fx-row">
         <div class="lig-item-row">
           <input type="text" name="system.actions.{{i}}.appliesEffects.{{fi}}.label" value="{{fx.label}}" placeholder="Nome do efeito" class="lig-fx-name"/>
-          <button type="button" class="lig-mini-btn danger" data-action="removeAppliesEffect" data-action-index="{{i}}" data-index="{{fi}}" title="Remover">✕</button>
+          <button type="button" class="lig-mini-btn danger" data-action="removeAppliesEffect" data-action-index="{{i}}" data-index="{{fi}}" title="Remover"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
         </div>
         <div class="lig-item-row">
           <label>Tipo
@@ -879,7 +879,7 @@
             <label class="lig-inline-check" title="Marcado, o item FICA na ficha mesmo depois que o efeito passar. Sem isso, ele sai junto com o efeito.">
               <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.permanent" {{checked gr.permanent}}/> permanente
             </label>
-            <button type="button" class="lig-mini-btn danger" data-action="removeFxGrant" data-action-index="{{i}}" data-fx-index="{{fi}}" data-index="{{gi}}" title="Não conceder mais">✕</button>
+            <button type="button" class="lig-mini-btn danger" data-action="removeFxGrant" data-action-index="{{i}}" data-fx-index="{{fi}}" data-index="{{gi}}" title="Não conceder mais"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
             <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.itemUuid" value="{{gr.itemUuid}}"/>
             <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.itemName" value="{{gr.itemName}}"/>
             <input type="hidden" name="system.actions.{{i}}.appliesEffects.{{fi}}.grants.{{gi}}.itemType" value="{{gr.itemType}}"/>
@@ -891,7 +891,7 @@
           </div>
           {{#if fx.grants.length}}
           <p class="lig-hint">Enquanto este efeito estiver na ficha do alvo, ele pode usar estes itens.
-            Quando o efeito sair — pelo ✕, pela duração acabando, por uma dissipação —, eles saem
+            Quando o efeito sair — pelo <i class="fa-solid fa-xmark lig-ico" inert></i>, pela duração acabando, por uma dissipação —, eles saem
             junto. A duração é a <strong>deste efeito</strong>; marque <strong>permanente</strong> no
             item que deve ficar mesmo depois. Habilidade concedida <strong>não cobra XP</strong> de
             quem a recebeu.</p>
@@ -979,12 +979,12 @@
         </div>
         {{#if fx.fxAaName}}
         <div class="lig-macro-bound">
-          <span class="lig-macro-name">🎞️ {{fx.fxAaName}}</span>
-          <button type="button" class="lig-mini-btn" data-action="pullFxAnim" data-action-index="{{i}}" data-index="{{fi}}" title="Atualizar: copiar de novo a animação atual do item">↻</button>
-          <button type="button" class="lig-mini-btn danger" data-action="clearFxAnim" data-action-index="{{i}}" data-index="{{fi}}" title="Remover a animação puxada">✕</button>
+          <span class="lig-macro-name"><i class="fa-solid fa-film lig-ico" inert></i> {{fx.fxAaName}}</span>
+          <button type="button" class="lig-mini-btn" data-action="pullFxAnim" data-action-index="{{i}}" data-index="{{fi}}" title="Atualizar: copiar de novo a animação atual do item"><i class="fa-solid fa-arrows-rotate lig-ico" inert></i></button>
+          <button type="button" class="lig-mini-btn danger" data-action="clearFxAnim" data-action-index="{{i}}" data-index="{{fi}}" title="Remover a animação puxada"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
         </div>
         {{else}}
-        <button type="button" class="lig-mini-btn" data-action="pullFxAnim" data-action-index="{{i}}" data-index="{{fi}}">🎞️ Puxar animação do item para este efeito</button>
+        <button type="button" class="lig-mini-btn" data-action="pullFxAnim" data-action-index="{{i}}" data-index="{{fi}}"><i class="fa-solid fa-film lig-ico" inert></i> Puxar animação do item para este efeito</button>
         <p class="lig-hint">Cada efeito pode ter a sua: configure o item no <strong>Automated Animations</strong> e puxe. Quem recebe o efeito é <strong>conjurador e alvo</strong>.</p>
         {{/if}}
         <label class="lig-inline-check" title="Mantém o visual no token enquanto o efeito estiver ativo, e o retira quando ele sai. Vale tanto para a animação puxada quanto para o caminho digitado. Desmarcada, o visual toca uma vez só, como numa ação.">
@@ -1052,7 +1052,7 @@
               <input type="checkbox" name="system.actions.{{i}}.appliesEffects.{{fi}}.fxEnchantDamage.{{di}}.scaling" {{checked xd.scaling}}/>
               Escalonado
             </label>
-            <button type="button" class="lig-mini-btn danger" data-action="removeEnchantDamage" data-action-index="{{i}}" data-fx-index="{{fi}}" data-index="{{di}}" title="Remover este dano extra">✕</button>
+            <button type="button" class="lig-mini-btn danger" data-action="removeEnchantDamage" data-action-index="{{i}}" data-fx-index="{{fi}}" data-index="{{di}}" title="Remover este dano extra"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
           </div>
           {{/each}}
           <button type="button" class="lig-mini-btn" data-action="addEnchantDamage" data-action-index="{{i}}" data-fx-index="{{fi}}">+ dano extra</button>
@@ -1111,11 +1111,11 @@
       {{#each act.transforms as |tf ti|}}
       <div class="lig-summon-row {{#unless tf.enabled}}off{{/unless}}">
         <div class="lig-summon-head">
-          <span class="lig-summon-name" title="{{tf.actorUuid}}">🎭 {{#if tf.actorName}}{{tf.actorName}}{{else}}(ficha removida){{/if}}</span>
+          <span class="lig-summon-name" title="{{tf.actorUuid}}"><i class="fa-solid fa-masks-theater lig-ico" inert></i> {{#if tf.actorName}}{{tf.actorName}}{{else}}(ficha removida){{/if}}</span>
           <label class="lig-inline-check" title="No cardápio: desmarcada, esta forma não pode ser escolhida.">
             <input type="checkbox" name="system.actions.{{i}}.transforms.{{ti}}.enabled" {{checked tf.enabled}}/>
           </label>
-          <button type="button" class="lig-mini-btn danger" data-action="removeTransform" data-action-index="{{i}}" data-index="{{ti}}" title="Remover esta forma">✕</button>
+          <button type="button" class="lig-mini-btn danger" data-action="removeTransform" data-action-index="{{i}}" data-index="{{ti}}" title="Remover esta forma"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
         </div>
         <input type="hidden" name="system.actions.{{i}}.transforms.{{ti}}.actorUuid" value="{{tf.actorUuid}}"/>
         <input type="hidden" name="system.actions.{{i}}.transforms.{{ti}}.actorName" value="{{tf.actorName}}"/>
@@ -1143,11 +1143,11 @@
       {{#each act.summons as |sum si|}}
       <div class="lig-summon-row {{#unless sum.enabled}}off{{/unless}}">
         <div class="lig-summon-head">
-          <span class="lig-summon-name" title="{{sum.actorUuid}}">🧿 {{#if sum.actorName}}{{sum.actorName}}{{else}}(ficha removida){{/if}}</span>
+          <span class="lig-summon-name" title="{{sum.actorUuid}}"><i class="fa-solid fa-paw lig-ico" inert></i> {{#if sum.actorName}}{{sum.actorName}}{{else}}(ficha removida){{/if}}</span>
           <label class="lig-inline-check" title="No cardápio: desmarcada, esta criatura não pode ser escolhida.">
             <input type="checkbox" name="system.actions.{{i}}.summons.{{si}}.enabled" {{checked sum.enabled}}/>
           </label>
-          <button type="button" class="lig-mini-btn danger" data-action="removeSummon" data-action-index="{{i}}" data-index="{{si}}" title="Remover esta conjuração">✕</button>
+          <button type="button" class="lig-mini-btn danger" data-action="removeSummon" data-action-index="{{i}}" data-index="{{si}}" title="Remover esta conjuração"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
         </div>
         <input type="hidden" name="system.actions.{{i}}.summons.{{si}}.actorUuid" value="{{sum.actorUuid}}"/>
         <input type="hidden" name="system.actions.{{i}}.summons.{{si}}.actorName" value="{{sum.actorName}}"/>
@@ -1213,7 +1213,7 @@
       <div class="lig-subtitle">Conjuração (invocar equipamentos)</div>
       <div class="lig-item-row lig-itemsummon-conj">
         <label class="lig-inline-check" title="Põe no cardápio os equipamentos marcados como conjuráveis — o botão da varinha no topo da ficha de um equipamento.">
-          <input type="checkbox" name="system.actions.{{i}}.itemSummonConjuraveis" {{checked act.itemSummonConjuraveis}}/> Oferecer os equipamentos conjuráveis <i class="fa-solid fa-wand-sparkles" inert></i>
+          <input type="checkbox" name="system.actions.{{i}}.itemSummonConjuraveis" {{checked act.itemSummonConjuraveis}}/> Oferecer os equipamentos conjuráveis <i class="fa-solid fa-wand-sparkles lig-ico" inert></i>
         </label>
       </div>
       {{#if (or act.itemSummons.length act.itemSummonConjuraveis)}}
@@ -1255,11 +1255,11 @@
       {{#each act.itemSummons as |isum isi|}}
       <div class="lig-summon-row {{#unless isum.enabled}}off{{/unless}}">
         <div class="lig-summon-head">
-          <span class="lig-summon-name" title="{{isum.itemUuid}}"><i class="fa-solid fa-box-open" inert></i> {{#if isum.itemName}}{{isum.itemName}}{{else}}(item removido){{/if}}</span>
+          <span class="lig-summon-name" title="{{isum.itemUuid}}"><i class="fa-solid fa-box-open lig-ico" inert></i> {{#if isum.itemName}}{{isum.itemName}}{{else}}(item removido){{/if}}</span>
           <label class="lig-inline-check" title="Desmarcado, este equipamento fica na lista mas não é oferecido.">
             <input type="checkbox" name="system.actions.{{i}}.itemSummons.{{isi}}.enabled" {{checked isum.enabled}}/> ativo
           </label>
-          <button type="button" class="lig-mini-btn danger" data-action="removeItemSummon" data-action-index="{{i}}" data-summon-index="{{isi}}" title="Tirar da lista">✕</button>
+          <button type="button" class="lig-mini-btn danger" data-action="removeItemSummon" data-action-index="{{i}}" data-summon-index="{{isi}}" title="Tirar da lista"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
         </div>
         <div class="lig-summon-body">
           <div class="lig-item-row">
@@ -1309,9 +1309,9 @@
       <div class="lig-subtitle">Macro ao executar</div>
       {{#if act.macroUuid}}
       <div class="lig-macro-bound {{#unless act.macroEnabled}}off{{/unless}}">
-        <button type="button" class="lig-mini-btn" data-action="toggleMacro" data-action-index="{{i}}" title="Ativar/desativar">{{#if act.macroEnabled}}●{{else}}○{{/if}}</button>
-        <span class="lig-macro-name" data-action="openMacro" data-action-index="{{i}}" title="Abrir macro">🎬 {{act.macroName}}</span>
-        <button type="button" class="lig-mini-btn danger" data-action="removeMacro" data-action-index="{{i}}" title="Remover macro">✕</button>
+        <button type="button" class="lig-mini-btn" data-action="toggleMacro" data-action-index="{{i}}" title="Ativar/desativar">{{#if act.macroEnabled}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
+        <span class="lig-macro-name" data-action="openMacro" data-action-index="{{i}}" title="Abrir macro"><i class="fa-solid fa-clapperboard lig-ico" inert></i> {{act.macroName}}</span>
+        <button type="button" class="lig-mini-btn danger" data-action="removeMacro" data-action-index="{{i}}" title="Remover macro"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
       </div>
       {{else}}
       <div class="lig-macro-drop" data-action-index="{{i}}">
@@ -1326,14 +1326,14 @@
       {{#if ../aaActive}}
       {{#if act.hasAnim}}
       <div class="lig-macro-bound {{#unless act.aaEnabled}}off{{/unless}}">
-        <button type="button" class="lig-mini-btn" data-action="toggleAnim" data-action-index="{{i}}" title="Ativar/desativar">{{#if act.aaEnabled}}●{{else}}○{{/if}}</button>
-        <span class="lig-macro-name">🎞️ Animação copiada do item</span>
-        <button type="button" class="lig-mini-btn" data-action="pullAnim" data-action-index="{{i}}" title="Atualizar: copiar de novo a animação atual do item">↻</button>
-        <button type="button" class="lig-mini-btn danger" data-action="clearAnim" data-action-index="{{i}}" title="Remover a animação desta ação">✕</button>
+        <button type="button" class="lig-mini-btn" data-action="toggleAnim" data-action-index="{{i}}" title="Ativar/desativar">{{#if act.aaEnabled}}<i class="fa-solid fa-circle lig-ico" inert></i>{{else}}<i class="fa-regular fa-circle lig-ico" inert></i>{{/if}}</button>
+        <span class="lig-macro-name"><i class="fa-solid fa-film lig-ico" inert></i> Animação copiada do item</span>
+        <button type="button" class="lig-mini-btn" data-action="pullAnim" data-action-index="{{i}}" title="Atualizar: copiar de novo a animação atual do item"><i class="fa-solid fa-arrows-rotate lig-ico" inert></i></button>
+        <button type="button" class="lig-mini-btn danger" data-action="clearAnim" data-action-index="{{i}}" title="Remover a animação desta ação"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
       </div>
-      <p class="lig-hint">Esta ação tem uma <strong>cópia</strong> da animação do item. Mudar a animação do item depois não afeta esta cópia. Use ↻ para atualizar de propósito.</p>
+      <p class="lig-hint">Esta ação tem uma <strong>cópia</strong> da animação do item. Mudar a animação do item depois não afeta esta cópia. Use <i class="fa-solid fa-arrows-rotate lig-ico" inert></i> para atualizar de propósito.</p>
       {{else}}
-      <button type="button" class="lig-mini-btn" data-action="pullAnim" data-action-index="{{i}}">🎞️ Puxar animação do item para esta ação</button>
+      <button type="button" class="lig-mini-btn" data-action="pullAnim" data-action-index="{{i}}"><i class="fa-solid fa-film lig-ico" inert></i> Puxar animação do item para esta ação</button>
       <p class="lig-hint">Configure a animação visualmente no menu do <strong>Automated Animations</strong> (na ficha do item) e clique em Puxar — a ação guarda uma cópia própria. Assim você não precisa digitar nada, e cada ação pode ter uma animação diferente (configure o item, puxe para a ação; reconfigure o item, puxe para a outra ação).</p>
       {{/if}}
       {{/if}}
@@ -1366,8 +1366,8 @@
             Acompanhar o token
           </label>
           {{#if ../seqActive}}
-          <button type="button" class="lig-mini-btn" data-action="openAnimDb" title="Procurar efeitos disponíveis">🔎 Procurar</button>
-          <button type="button" class="lig-mini-btn" data-action="testAnim" data-action-index="{{i}}" title="Testar com o token selecionado e os alvos atuais">▶ Testar</button>
+          <button type="button" class="lig-mini-btn" data-action="openAnimDb" title="Procurar efeitos disponíveis"><i class="fa-solid fa-magnifying-glass lig-ico" inert></i> Procurar</button>
+          <button type="button" class="lig-mini-btn" data-action="testAnim" data-action-index="{{i}}" title="Testar com o token selecionado e os alvos atuais"><i class="fa-solid fa-play lig-ico" inert></i> Testar</button>
           {{/if}}
         </div>
         <p class="lig-hint">Opção para quem quer digitar o caminho direto. Se a animação foi puxada do item (acima), ela tem prioridade sobre este campo.</p>

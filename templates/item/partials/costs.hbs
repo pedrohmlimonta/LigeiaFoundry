@@ -17,7 +17,7 @@
     </select>
     {{/if}}
     <input type="text" name="system.costs.{{i}}.label" value="{{cost.label}}" placeholder="nota"/>
-    <button type="button" class="lig-mini-btn danger" data-action="removeCost" data-index="{{i}}">✕</button>
+    <button type="button" class="lig-mini-btn danger" data-action="removeCost" data-index="{{i}}"><i class="fa-solid fa-xmark lig-ico" inert></i></button>
   </div>
   {{else}}
   <div class="lig-empty">Sem custos.</div>

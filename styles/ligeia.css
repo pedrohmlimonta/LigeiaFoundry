@@ -470,6 +470,18 @@ label.lig-bars-players {
 .ligeia-outcome.ok { color: var(--lig-green); }
 .ligeia-outcome.ko { color: var(--lig-red); }
 
+/* ---- Ícones ----
+   SEMPRE brancos: botões, etiquetas, abas, painel de ações e chat. A cor do
+   botão ou do texto ao lado não passa para o ícone. */
+.lig-ico,
+.lig-action-icon { color: #fff; }
+.lig-ico { text-decoration: none; }
+/* Chat no tema CLARO do Foundry: branco sumiria no papel — só ali o ícone
+   vai na cor do texto. */
+#interface.theme-light .chat-message .lig-ico,
+body.theme-light #interface:not(.theme-dark) .chat-message .lig-ico,
+.application.theme-light .chat-message .lig-ico { color: inherit; }
+
 /* ---- Responsividade ---- */
 @media (max-width: 600px) {
   .lig-attributes { grid-template-columns: repeat(2, 1fr); }
@@ -1593,7 +1605,7 @@ label.lig-bars-players {
   color: inherit; font: inherit;
 }
 .lig-action-btn:hover { color: var(--lig-gold, #c9a84a); }
-.lig-action-icon { font-size: 1.1rem; line-height: 1; color: var(--lig-gold, #c9a84a); }
+.lig-action-icon { font-size: 1.1rem; line-height: 1; }
 .lig-action-name { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.02em; }
 .lig-action-pips { display: flex; gap: 0.15rem; min-height: 0.5rem; }
 .lig-pip {

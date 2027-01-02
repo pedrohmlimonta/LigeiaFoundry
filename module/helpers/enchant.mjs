@@ -18,6 +18,7 @@
 
 import { resolveEffectValue, durationFrom, durationExpired, durationLeftLabel, normalizeKey } from "./effects.mjs";
 import { updateItemAsGM, updateActorAsGM } from "./gm-proxy.mjs";
+import { icone } from "./icons.mjs";
 
 /** Tipos de item que fazem sentido encantar (os que têm ações). */
 export const ENCHANTABLE_TYPES = ["equipamento", "habilidade", "magia", "traco", "complicacao"];
@@ -550,9 +551,9 @@ export async function gastarUsosDosEncantamentos(item, action, { acertou = false
   if (esgotados.length) await retirarEfeitosQueSeguravam(item, esgotados);
   const esc = (s) => foundry.utils.escapeHTML?.(String(s ?? "")) ?? String(s ?? "");
   const linhas = [];
-  if (restam.length) linhas.push(`<div class="lig-atk-fx">✨ Usos: ${esc(restam.join(" · "))}</div>`);
+  if (restam.length) linhas.push(`<div class="lig-atk-fx">${icone("wand-magic-sparkles")} Usos: ${esc(restam.join(" · "))}</div>`);
   for (const e of esgotados) {
-    linhas.push(`<div class="lig-atk-fx">✨ <strong>${esc(e.label)}</strong> se esgotou — ${esc(item.name)} não está mais encantado por ele</div>`);
+    linhas.push(`<div class="lig-atk-fx">${icone("wand-magic-sparkles")} <strong>${esc(e.label)}</strong> se esgotou — ${esc(item.name)} não está mais encantado por ele</div>`);
   }
   return linhas.join("");
 }
