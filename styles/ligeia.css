@@ -471,16 +471,14 @@ label.lig-bars-players {
 .ligeia-outcome.ko { color: var(--lig-red); }
 
 /* ---- Ícones ----
-   SEMPRE brancos: botões, etiquetas, abas, painel de ações e chat. A cor do
-   botão ou do texto ao lado não passa para o ícone. */
-.lig-ico,
-.lig-action-icon { color: #fff; }
-.lig-ico { text-decoration: none; }
-/* Chat no tema CLARO do Foundry: branco sumiria no papel — só ali o ícone
-   vai na cor do texto. */
+   DOURADOS nas fichas, nas janelas de item e no chat, seja qual for a cor do
+   botão ou do texto ao lado. BRANCOS só os dos menus — o topo das janelas e
+   o HUD do botão direito —, que não levam esta classe e seguem o Foundry. */
+.lig-ico { color: var(--lig-gold-soft); text-decoration: none; }
+/* Chat no tema CLARO do Foundry: um dourado mais escuro, que se lê no papel. */
 #interface.theme-light .chat-message .lig-ico,
 body.theme-light #interface:not(.theme-dark) .chat-message .lig-ico,
-.application.theme-light .chat-message .lig-ico { color: inherit; }
+.application.theme-light .chat-message .lig-ico { color: var(--lig-gold); }
 
 /* ---- Responsividade ---- */
 @media (max-width: 600px) {
@@ -1605,7 +1603,7 @@ body.theme-light #interface:not(.theme-dark) .chat-message .lig-ico,
   color: inherit; font: inherit;
 }
 .lig-action-btn:hover { color: var(--lig-gold, #c9a84a); }
-.lig-action-icon { font-size: 1.1rem; line-height: 1; }
+.lig-action-icon { font-size: 1.1rem; line-height: 1; color: var(--lig-gold, #c9a84a); }
 .lig-action-name { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.02em; }
 .lig-action-pips { display: flex; gap: 0.15rem; min-height: 0.5rem; }
 .lig-pip {
@@ -2556,9 +2554,8 @@ select.lig-xpsource:hover {
   opacity: .85;
 }
 
-/* CONJURÁVEL: a varinha no topo da ficha de um equipamento. Os ícones são
-   SEMPRE brancos: apagada, é um branco fraco; acesa, branco cheio com um
-   halo branco — nada de cor. */
+/* CONJURÁVEL: a varinha no topo da janela de um equipamento. Ícone de menu é
+   branco: apagada, um branco fraco; acesa, branco cheio com um halo branco. */
 .window-header .lig-conjuravel-btn { opacity: 0.4; }
 .window-header .lig-conjuravel-btn:hover { opacity: 0.75; }
 .window-header .lig-conjuravel-btn.ativo {

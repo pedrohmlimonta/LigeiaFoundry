@@ -1,9 +1,11 @@
 /**
  * ÍCONES DO SISTEMA
  *
- * São sempre brancos e vêm do Font Awesome que o Foundry já traz — nada de
- * emoji, que cada computador pinta de um jeito. A cor é da classe .lig-ico
- * (styles/ligeia.css); nas telas o mesmo <i> está escrito direto no .hbs.
+ * Vêm do Font Awesome que o Foundry já traz — nada de emoji, que cada
+ * computador pinta de um jeito. Nas fichas, nos itens e no chat são dourados:
+ * a cor é da classe .lig-ico (styles/ligeia.css), e nas telas o mesmo <i>
+ * está escrito direto no .hbs. Os dos menus (topo das janelas e HUD) são
+ * brancos e não usam esta classe.
  */
 
 /**

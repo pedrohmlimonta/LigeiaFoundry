@@ -236,7 +236,7 @@ class LigeiaItemSheetBase extends HandlebarsApplicationMixin(ItemSheetV2) {
   };
 
   /**
-   * O botão CONJURÁVEL (a varinha, branca como os outros ícones) no topo da
+   * O botão CONJURÁVEL (a varinha, branca como os ícones do menu) no topo da
    * ficha de um equipamento — o mesmo papel do 🐾 nas fichas de criatura:
    * marcado, o equipamento entra no cardápio das ações que oferecem os
    * conjuráveis.

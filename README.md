@@ -894,7 +894,7 @@ na quantidade dele (o número geral ou o próprio da linha).
 
 **Conjuráveis.** Como o 🐾 nas fichas de criatura, o botão da **varinha no
 topo da ficha** de um equipamento o marca como **conjurável** (o Mestre ou o
-dono). Como todo ícone, ele é branco: apagado, um branco fraco; aceso, branco
+dono). Como os ícones do menu, ele é branco: apagado, um branco fraco; aceso, branco
 cheio — tanto um da barra lateral de Itens quanto um que está
 dentro da ficha de alguém (a caixa mostra de quem é). Cópias iguais, com o
 mesmo nome e imagem, aparecem uma vez só. Uma ação com
